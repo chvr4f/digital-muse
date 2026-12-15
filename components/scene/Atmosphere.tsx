@@ -156,8 +156,18 @@ export function DustParticles({ count = 1100 }: { count?: number }) {
   return <points geometry={geometry} material={material} frustumCulled={false} />;
 }
 
+/** Past this depth the lobby — the only place the sun's shadow lands — is behind the camera. */
+const SHADOW_UPDATE_UNTIL_Z = -34;
+
 /** All static lights for the museum. */
 export function Lights() {
+  // The sun's shadow only falls on the lobby, so redraw the shadow map (for
+  // the turning sculpture) only while the camera is close enough to see it.
+  useFrame(({ gl, camera }) => {
+    gl.shadowMap.autoUpdate = false;
+    if (camera.position.z > SHADOW_UPDATE_UNTIL_Z) gl.shadowMap.needsUpdate = true;
+  }, -1);
+
   // light targets must live in the scene graph or their matrices never update
   const sunTarget = useMemo(() => {
     const o = new THREE.Object3D();
@@ -179,7 +189,8 @@ export function Lights() {
         target={sunTarget}
         intensity={3.2}
         color="#ffc890"
-        shadow-mapSize={[2048, 2048]}
+        // 1024 with radius 3 blurs the same world-space width as 2048 with radius 6
+        shadow-mapSize={[1024, 1024]}
         shadow-camera-near={4}
         shadow-camera-far={40}
         shadow-camera-left={-14}
@@ -187,8 +198,8 @@ export function Lights() {
         shadow-camera-top={14}
         shadow-camera-bottom={-14}
         shadow-bias={-0.0004}
-        shadow-radius={6}
-        shadow-blurSamples={20}
+        shadow-radius={3}
+        shadow-blurSamples={8}
       />
 
       {/* room fills — warm, dim, no shadows */}

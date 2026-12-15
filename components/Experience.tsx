@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { world } from "@/lib/world";
+import { world, tickerTime } from "@/lib/world";
 import Nav from "./ui/Nav";
 import Overlay from "./ui/Overlay";
 import Loader from "./ui/Loader";
@@ -40,18 +40,24 @@ export default function Experience() {
     setWebgl(webglAvailable());
   }, []);
 
-  // smooth scrolling: Lenis drives both ScrollTrigger and the camera dolly
+  // smooth scrolling: Lenis drives both ScrollTrigger and the camera dolly.
+  // `lerp` keeps the wheel responsive — the camera adds its own easing on top,
+  // so a long fixed-duration glide here made every scroll feel sluggish.
   useEffect(() => {
     if (!webgl) return;
-    const lenis = new Lenis({ duration: 1.35, smoothWheel: true });
+    const lenis = new Lenis({ lerp: 0.1, smoothWheel: true });
     lenisRef.current = lenis;
 
     lenis.on("scroll", (l: Lenis) => {
       world.progress = l.limit > 0 ? l.scroll / l.limit : 0;
+      world.lastInput = performance.now();
       ScrollTrigger.update();
     });
-    const raf = (time: number) => lenis.raf(time * 1000);
-    gsap.ticker.add(raf);
+    // feed Lenis the display-synced rAF timestamp rather than GSAP's Date.now() clock
+    const raf = (_time: number, _delta: number, _frame: number, rafTime?: unknown) =>
+      lenis.raf(tickerTime(rafTime));
+    // prioritized: the 3D frame (FrameDriver) renders after the scroll advances
+    gsap.ticker.add(raf, false, true);
     gsap.ticker.lagSmoothing(0);
 
     return () => {
@@ -66,9 +72,15 @@ export default function Experience() {
     const onMove = (e: PointerEvent) => {
       world.mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
       world.mouse.y = (e.clientY / window.innerHeight) * 2 - 1;
+      world.lastInput = performance.now();
     };
+    const onResize = () => (world.lastInput = performance.now());
     window.addEventListener("pointermove", onMove, { passive: true });
-    return () => window.removeEventListener("pointermove", onMove);
+    window.addEventListener("resize", onResize);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   // paintings in the 3D layer open the DOM viewing room through this hook
@@ -79,8 +91,9 @@ export default function Experience() {
     };
   }, []);
 
-  // freeze the walk while a piece is being viewed
+  // freeze the walk — and stop rendering the hidden scene — while a piece is viewed
   useEffect(() => {
+    world.paused = artworkId !== null;
     const lenis = lenisRef.current;
     if (!lenis) return;
     if (artworkId !== null) lenis.stop();

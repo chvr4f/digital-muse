@@ -14,6 +14,12 @@ export const world = {
   isMobile: false,
   /** DOM callback the 3D layer invokes when a painting is clicked. */
   openArtwork: null as ((id: number) => void) | null,
+  /** performance.now() of the last scroll, pointer, or resize input. */
+  lastInput: 0,
+  /** The camera is still easing toward its scroll / cursor / intro target. */
+  cameraMoving: true,
+  /** Stop rendering entirely (the artwork viewer covers the canvas). */
+  paused: false,
 };
 
 export function clamp01(v: number) {
@@ -23,6 +29,16 @@ export function clamp01(v: number) {
 export function smoothstep(edge0: number, edge1: number, x: number) {
   const t = clamp01((x - edge0) / (edge1 - edge0));
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * Timestamp (ms) for a GSAP ticker listener. GSAP's own `time` argument is
+ * Date.now() when the callback happens to run; its fourth argument is the rAF
+ * timestamp, locked to the display refresh — except on a manual tick (true)
+ * or when the ticker wakes up (2). Same time origin as performance.now().
+ */
+export function tickerTime(rafTime: unknown) {
+  return typeof rafTime === "number" && rafTime > 2 ? rafTime : performance.now();
 }
 
 /** Frame-rate independent exponential damping. */

@@ -42,6 +42,10 @@ const LOOK_POINTS = [
   new THREE.Vector3(0, 4.2, -138),
 ];
 
+/** How quickly the camera catches up with the scroll position (higher = tighter). */
+const SCROLL_DAMPING = 4;
+const INTRO_SECONDS = 3.2;
+
 function easeInOutCubic(t: number) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
@@ -62,15 +66,17 @@ export default function CameraRig() {
     const cam = state.camera;
 
     // ——— scroll → arc-length position, critically damped ———
-    smoothed.current = damp(smoothed.current, world.progress, 2.4, dt);
+    smoothed.current = damp(smoothed.current, world.progress, SCROLL_DAMPING, dt);
     const t = clamp01(smoothed.current);
     path.getPointAt(t, pos);
     lookPath.getPointAt(t, look);
 
     // ——— cinematic entrance: crane down from above once the loader lifts ———
+    let introRunning = false;
     if (world.revealedAt > 0) {
       const elapsed = (performance.now() - world.revealedAt) / 1000;
-      const e = easeInOutCubic(clamp01(elapsed / 3.2));
+      introRunning = elapsed < INTRO_SECONDS;
+      const e = easeInOutCubic(clamp01(elapsed / INTRO_SECONDS));
       pos.lerpVectors(introFrom, pos, e);
       look.lerpVectors(introLook, look, e);
     } else {
@@ -91,7 +97,16 @@ export default function CameraRig() {
     mouse.current.y = damp(mouse.current.y, world.mouse.y, 3.2, dt);
     cam.rotation.y -= mouse.current.x * 0.032;
     cam.rotation.x -= mouse.current.y * 0.022;
-  });
+    // the floor reflection reads the camera matrix before the main render does
+    cam.updateMatrixWorld();
+
+    // anything left to ease? (the frame driver drops to its idle rate when not)
+    world.cameraMoving =
+      introRunning ||
+      Math.abs(world.progress - smoothed.current) > 1e-4 ||
+      Math.abs(world.mouse.x - mouse.current.x) > 2e-3 ||
+      Math.abs(world.mouse.y - mouse.current.y) > 2e-3;
+  }, -2); // before everything else, so this frame's camera is used everywhere
 
   return null;
 }

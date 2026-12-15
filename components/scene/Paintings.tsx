@@ -121,6 +121,7 @@ export function Painting({
     if (glow.current) {
       const mat = glow.current.material as THREE.MeshBasicMaterial;
       mat.opacity = damp(mat.opacity, hovered && interactive ? 0.55 : 0, 7, dt);
+      glow.current.visible = mat.opacity > 0.002; // don't draw a transparent quad nobody can see
     }
   });
 
@@ -132,10 +133,12 @@ export function Painting({
         <meshBasicMaterial map={shadowTex} transparent depthWrite={false} opacity={0.8} />
       </mesh>
       {/* hover halo */}
-      <mesh ref={glow} position={[0, 0, 0.01]}>
-        <planeGeometry args={[width * 1.9, height * 1.9]} />
-        <meshBasicMaterial map={glowTex} transparent depthWrite={false} opacity={0} toneMapped={false} />
-      </mesh>
+      {interactive && (
+        <mesh ref={glow} position={[0, 0, 0.01]}>
+          <planeGeometry args={[width * 1.9, height * 1.9]} />
+          <meshBasicMaterial map={glowTex} transparent depthWrite={false} opacity={0} toneMapped={false} />
+        </mesh>
+      )}
 
       <group
         ref={inner}

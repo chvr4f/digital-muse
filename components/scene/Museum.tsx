@@ -6,6 +6,7 @@ import { MeshReflectorMaterial } from "@react-three/drei";
 import { getMarbleMaps, getStoneWallMaps } from "@/lib/textures";
 import { CORRIDOR_MODELS } from "@/lib/customModels";
 import UploadedModel from "./UploadedModel";
+import { world } from "@/lib/world";
 
 /**
  * Museum plan (all rooms share long side walls at x = ±13, ceiling y = 12):
@@ -309,7 +310,9 @@ export default function Museum() {
           roughnessMap={marble.roughnessMap}
           normalMap={marble.normalMap}
           normalScale={[0.4, 0.4]}
-          resolution={2048}
+          // the reflection is dimmed and partly blurred, so 1024 looks the same
+          // as 2048 here while re-rendering the scene at a quarter of the pixels
+          resolution={world.isMobile ? 512 : 1024}
           mirror={0.55}
           blur={[180, 60]}
           mixBlur={0.85}

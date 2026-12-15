@@ -1,8 +1,12 @@
 "use client";
 
-import { Suspense } from "react";
+// must run before any material compiles: skips lighting math for out-of-range lights
+import "@/lib/lightCulling";
+import { Suspense, useEffect, useRef } from "react";
+import { useThree } from "@react-three/fiber";
 import { Environment, Lightformer, ContactShadows, useGLTF } from "@react-three/drei";
-import { EffectComposer, Bloom, DepthOfField, Noise, Vignette, N8AO, SMAA } from "@react-three/postprocessing";
+import { EffectComposer, Bloom, Noise, Vignette, N8AO, SMAA } from "@react-three/postprocessing";
+import type { EffectComposer as EffectComposerImpl } from "postprocessing";
 import Museum from "./Museum";
 import Sculpture from "./Sculpture";
 import Paintings from "./Paintings";
@@ -17,6 +21,15 @@ import { customModelFiles, modelUrl } from "@/lib/customModels";
 customModelFiles().forEach((file) => useGLTF.preload(modelUrl(file)));
 
 export default function Scene() {
+  // The composer only resizes its buffers when the canvas size changes; the
+  // frame driver can also lower the pixel ratio, so follow that too.
+  const composer = useRef<EffectComposerImpl>(null);
+  const dpr = useThree((s) => s.viewport.dpr);
+  const size = useThree((s) => s.size);
+  useEffect(() => {
+    composer.current?.setSize(size.width, size.height);
+  }, [dpr, size]);
+
   return (
     <>
       <color attach="background" args={["#09090b"]} />
@@ -96,7 +109,7 @@ export default function Scene() {
       </Suspense>
 
       {world.isMobile ? (
-        <EffectComposer multisampling={0}>
+        <EffectComposer ref={composer} multisampling={0}>
           <Bloom intensity={0.42} luminanceThreshold={0.78} luminanceSmoothing={0.3} mipmapBlur />
           <Noise premultiply opacity={0.05} />
           <Vignette eskil={false} offset={0.2} darkness={0.5} />
@@ -104,10 +117,10 @@ export default function Scene() {
         </EffectComposer>
       ) : (
         // N8AO is incompatible with EffectComposer multisampling — keep it 0 and
-        // let SMAA + a higher device-pixel-ratio handle edge quality.
-        <EffectComposer multisampling={0}>
+        // let SMAA handle edge quality. (Depth of field was dropped: it cost
+        // about a quarter of the frame for a barely visible background blur.)
+        <EffectComposer ref={composer} multisampling={0}>
           <N8AO aoRadius={1.4} intensity={2.6} distanceFalloff={0.6} quality="medium" halfRes color="black" />
-          <DepthOfField focusDistance={0.015} focalLength={0.045} bokehScale={1.1} height={720} />
           <Bloom intensity={0.5} luminanceThreshold={0.78} luminanceSmoothing={0.3} mipmapBlur />
           <Noise premultiply opacity={0.04} />
           <Vignette eskil={false} offset={0.22} darkness={0.5} />

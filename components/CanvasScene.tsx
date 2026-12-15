@@ -2,16 +2,20 @@
 
 import { Canvas } from "@react-three/fiber";
 import Scene from "./scene/Scene";
-import { world } from "@/lib/world";
+import FrameDriver from "./scene/FrameDriver";
 
 /** The fixed 3D layer behind the editorial overlay. Loaded lazily, client-only. */
 export default function CanvasScene() {
   return (
     <div className="fixed inset-0 z-0">
       <Canvas
+        // FrameDriver decides when to render (frame cap, idle throttle, pause)
+        frameloop="never"
         shadows="variance"
         camera={{ fov: 55, near: 0.1, far: 170, position: [0, 6.5, 15.5] }}
-        dpr={world.isMobile ? [1, 1.75] : [1, 2]}
+        // 1.5 looks nearly identical to 2 on Retina screens at ~44% fewer pixels;
+        // FrameDriver lowers it further if the GPU can't keep up
+        dpr={[1, 1.5]}
         gl={{
           antialias: false, // MSAA is done on the EffectComposer instead
           powerPreference: "high-performance",
@@ -22,6 +26,7 @@ export default function CanvasScene() {
           gl.toneMappingExposure = 1.12;
         }}
       >
+        <FrameDriver />
         <Scene />
       </Canvas>
     </div>
