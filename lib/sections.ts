@@ -30,19 +30,36 @@ export function registerScroller(fn: Scroller | null) {
   scroller = fn;
 }
 
-/** The Overlay registers where each section's text is fully on screen, in px of scroll. */
+/** The Overlay registers each section's resting point (middle of its hold), in px of scroll. */
 export function registerSectionTargets(fn: (() => number[]) | null) {
   targets = fn;
 }
 
+/** Each section's resting point, or null before the Overlay has mounted and measured. */
+export function sectionTargets() {
+  const ys = targets?.();
+  return ys && ys.length === SECTION_COUNT && ys.every(Number.isFinite) ? ys : null;
+}
+
+/** The section whose resting point is closest to a scroll offset. */
+export function nearestSection(scrollY: number) {
+  const ys = sectionTargets();
+  if (!ys) return null;
+  let index = 0;
+  ys.forEach((y, i) => {
+    if (Math.abs(y - scrollY) < Math.abs(ys[index] - scrollY)) index = i;
+  });
+  return { index, y: ys[index] };
+}
+
 /**
- * Scroll to where a section's text is fully on screen — through Lenis, so the
- * camera flies there. Returns false when the 3D page isn't mounted, letting a
- * plain `#id` link take over.
+ * Scroll to a section's resting point — through Lenis, so the camera flies
+ * there. Returns false when the 3D page isn't mounted, letting a plain `#id`
+ * link take over.
  */
 export function scrollToSection(id: string, { immediate = false } = {}) {
   const i = sectionIndex(id);
-  const y = i < 0 ? NaN : (targets?.()[i] ?? NaN);
+  const y = i < 0 ? NaN : (sectionTargets()?.[i] ?? NaN);
   if (!Number.isFinite(y)) return false;
   if (scroller) scroller(y, immediate);
   else window.scrollTo(0, y);

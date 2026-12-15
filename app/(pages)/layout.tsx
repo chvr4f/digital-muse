@@ -6,7 +6,7 @@ export default function PagesLayout({ children }: { children: React.ReactNode })
     <div className="relative isolate flex min-h-screen flex-col">
       <div aria-hidden className="skylight fixed inset-0 -z-10" />
 
-      <header className="flex items-center justify-between px-6 py-6 md:px-12 md:py-8">
+      <header className="flex h-(--header-h) items-center justify-between px-6 md:px-12">
         <Link href="/" className="font-display text-2xl tracking-[0.32em] text-bone">
           MUSE
         </Link>

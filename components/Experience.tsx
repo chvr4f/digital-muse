@@ -12,6 +12,7 @@ import Overlay from "./ui/Overlay";
 import Loader from "./ui/Loader";
 import ArtworkModal from "./ui/ArtworkModal";
 import Fallback from "./ui/Fallback";
+import SectionDots from "./ui/SectionDots";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -136,6 +137,7 @@ export default function Experience() {
       <CanvasScene />
       <Nav />
       <Overlay />
+      <SectionDots />
       <ArtworkModal artworkId={artworkId} onClose={() => setArtworkId(null)} />
       <Loader />
     </>

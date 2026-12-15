@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* short windows (laptops, phones in a browser): tighter vertical rhythm so panels fit below the nav */
+@custom-variant short (@media (max-height: 56rem));
+
 @theme {
   --color-ink: #09090b;
   --color-charcoal: #131316;
@@ -11,6 +14,16 @@
 
   --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
   --font-body: var(--font-inter), "Inter", system-ui, sans-serif;
+}
+
+:root {
+  /* height of the fixed nav; text panels and pages start below it */
+  --header-h: 5.5rem;
+}
+@media (min-width: 48rem) {
+  :root {
+    --header-h: 6.5rem;
+  }
 }
 
 html {
@@ -58,6 +71,21 @@ body {
     radial-gradient(ellipse 60% 45% at 50% -5%, rgba(255, 228, 175, 0.14), transparent 70%),
     radial-gradient(ellipse 80% 60% at 50% 110%, rgba(201, 169, 110, 0.06), transparent 70%),
     #09090b;
+}
+
+/* Soft dark halo behind text that can land on bright parts of the scene */
+.text-scrim {
+  position: relative;
+  isolation: isolate;
+  text-shadow: 0 1px 10px rgba(9, 9, 11, 0.85);
+}
+.text-scrim::before {
+  content: "";
+  position: absolute;
+  inset: -1.5rem -3rem;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(9, 9, 11, 0.72), rgba(9, 9, 11, 0.4) 60%, transparent);
 }
 
 /* Museum label small-caps utility */

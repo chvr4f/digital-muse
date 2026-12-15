@@ -9,8 +9,16 @@ import { PLANS, signupHref } from "@/lib/plans";
 
 gsap.registerPlugin(ScrollTrigger);
 
-/** How long (timeline time) each panel holds, fully shown, while the camera crosses its room. */
-const HOLD = 0.35;
+/**
+ * Each panel's share of its own scroll range: rise in, hold fully shown while
+ * the camera crosses the room, dissolve. A long hold means a quick wheel flick
+ * still comes to rest on readable text (and the soft snap aims for its middle).
+ */
+const REVEAL = 0.25;
+const HOLD = 0.5;
+const LEAVE = 0.25;
+/** The hero stays fully shown for this share of its range before dissolving. */
+const HERO_HOLD = 0.35;
 
 /**
  * The editorial layer. Eight invisible spacers give the page its 800vh of
@@ -25,7 +33,8 @@ export default function Overlay() {
     const ctx = gsap.context(() => {
       const spacers = gsap.utils.toArray<HTMLElement>("[data-spacer]");
       const panels = gsap.utils.toArray<HTMLElement>("[data-panel]");
-      const timelines: (gsap.core.Timeline | null)[] = [];
+      // where each panel rests: its timeline and how far along it (0..1)
+      const stops: { tl: gsap.core.Timeline; at: number }[] = [];
 
       panels.forEach((panel) => {
         const index = Number(panel.dataset.panel);
@@ -33,21 +42,21 @@ export default function Overlay() {
         const reveals = panel.querySelectorAll<HTMLElement>("[data-rv]");
 
         if (index === 0) {
-          // hero: visible on load, dissolves upward as the walk begins
+          // hero: visible on load, holds, then dissolves upward as the walk begins
           gsap.set(panel, { autoAlpha: 1 });
-          gsap
-            .timeline({
-              scrollTrigger: { trigger: spacer, start: "top top", end: "bottom 20%", scrub: true },
-            })
-            .to(reveals, {
-              y: -70,
-              opacity: 0,
-              filter: "blur(12px)",
-              stagger: 0.04,
-              ease: "power2.in",
-            })
-            .set(panel, { autoAlpha: 0 });
-          timelines[index] = null; // fully shown at the very top
+          const tl = gsap.timeline({
+            scrollTrigger: { trigger: spacer, start: "top top", end: "bottom 20%", scrub: true },
+          });
+          tl.to(reveals, {
+            y: -70,
+            opacity: 0,
+            filter: "blur(12px)",
+            duration: 1 - HERO_HOLD,
+            stagger: { amount: 0.08 },
+            ease: "power2.in",
+            delay: HERO_HOLD,
+          }).set(panel, { autoAlpha: 0 });
+          stops[index] = { tl, at: 0 };
           return;
         }
 
@@ -63,37 +72,44 @@ export default function Overlay() {
             scrub: true,
           },
         });
-        tl.to(panel, { autoAlpha: 1, duration: 0.25, ease: "none" }).fromTo(
+        tl.to(panel, { autoAlpha: 1, duration: 0.06, ease: "none" }).fromTo(
           reveals,
           { y: 80, opacity: 0, filter: "blur(14px)" },
-          { y: 0, opacity: 1, filter: "blur(0px)", stagger: 0.07, duration: 0.4, ease: "power2.out" },
+          {
+            y: 0,
+            opacity: 1,
+            filter: "blur(0px)",
+            duration: REVEAL - 0.06,
+            stagger: { amount: 0.06 },
+            ease: "power2.out",
+          },
           "<",
         );
-        timelines[index] = tl;
-        if (!isLast) {
-          tl.addLabel("hold")
-            .to({}, { duration: HOLD }) // hold while the visitor crosses the room
-            .to(reveals, {
-              y: -60,
-              opacity: 0,
-              filter: "blur(12px)",
-              stagger: 0.04,
-              duration: 0.35,
-              ease: "power2.in",
-            })
-            .to(panel, { autoAlpha: 0, duration: 0.1 }, "<80%");
+        if (isLast) {
+          // the final room has a short range: reveal over its first half, then rest at the bottom
+          tl.to({}, { duration: REVEAL });
+          stops[index] = { tl, at: 1 };
+          return;
         }
+        tl.to({}, { duration: HOLD })
+          .to(reveals, {
+            y: -60,
+            opacity: 0,
+            filter: "blur(12px)",
+            duration: LEAVE - 0.04,
+            stagger: { amount: 0.04 },
+            ease: "power2.in",
+          })
+          .to(panel, { autoAlpha: 0, duration: 0.04 }, "-=0.04");
+        stops[index] = { tl, at: (REVEAL + HOLD / 2) / tl.duration() };
       });
 
-      // section links aim for the middle of each panel's hold (the last panel
-      // holds from the end of its reveal to the bottom of the page)
+      // section links, dots, and the soft snap aim for the middle of each hold
       registerSectionTargets(() =>
-        timelines.map((tl) => {
-          const st = tl?.scrollTrigger;
-          if (!tl || !st) return 0;
-          const hold = tl.labels.hold;
-          const at = hold === undefined ? 1 : (hold + HOLD / 2) / tl.duration();
-          return Math.round(st.start + at * (st.end - st.start));
+        stops.map(({ tl, at }) => {
+          const st = tl.scrollTrigger;
+          if (!st) return NaN;
+          return at === 0 ? 0 : Math.round(st.start + at * (st.end - st.start));
         }),
       );
     }, root);
@@ -121,9 +137,9 @@ export default function Overlay() {
       </div>
 
       {/* ——— 0 · hero, at the museum doors ——— */}
-      <section data-panel="0" className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center">
+      <section data-panel="0" className="pointer-events-none fixed inset-x-0 top-(--header-h) bottom-0 z-20 flex items-center-safe justify-center">
         <div className="flex max-w-4xl flex-col items-center px-6 text-center">
-          <p data-rv className="museum-label mb-8">
+          <p data-rv className="museum-label mb-8 short:mb-6">
             Welcome to Muse
           </p>
           <h1 data-rv className="headline text-bone" style={{ fontSize: "clamp(3rem, 8.5vw, 7.5rem)" }}>
@@ -131,10 +147,10 @@ export default function Overlay() {
             <br />
             <span className="italic text-bone/90">Your Digital Museum.</span>
           </h1>
-          <p data-rv className="mt-8 max-w-md text-sm font-light leading-relaxed tracking-wide text-bone/60 md:text-base">
+          <p data-rv className="text-scrim mt-8 max-w-md text-sm font-light leading-relaxed tracking-wide text-bone/60 short:mt-6 md:text-base">
             Transform your artwork into immersive digital exhibitions powered by AI.
           </p>
-          <div data-rv className="pointer-events-auto mt-12 flex flex-col items-center gap-4 sm:flex-row">
+          <div data-rv className="pointer-events-auto mt-12 flex flex-col items-center gap-4 short:mt-9 sm:flex-row">
             <Link href={signupHref()} className="btn-primary">
               Start Your Museum
             </Link>
@@ -142,7 +158,7 @@ export default function Overlay() {
               Explore Demo Exhibition
             </Link>
           </div>
-          <div data-rv className="mt-16 flex flex-col items-center gap-3">
+          <div data-rv className="mt-16 flex flex-col items-center gap-3 short:mt-9">
             <span className="text-[0.625rem] uppercase tracking-[0.4em] text-bone/40">Scroll to enter</span>
             <div className="scroll-line" />
           </div>
@@ -150,7 +166,7 @@ export default function Overlay() {
       </section>
 
       {/* ——— 1 · the space (sculpture holds the left of frame) ——— */}
-      <section data-panel="1" className="pointer-events-none fixed inset-0 z-20 flex items-center justify-end">
+      <section data-panel="1" className="pointer-events-none fixed inset-x-0 top-(--header-h) bottom-0 z-20 flex items-center justify-end">
         <div className="max-w-xl px-8 text-right md:px-[9vw]">
           <p data-rv className="museum-label mb-6">
             01 — The Space
@@ -167,7 +183,7 @@ export default function Overlay() {
       </section>
 
       {/* ——— 2 · exhibitions ——— */}
-      <section data-panel="2" className="pointer-events-none fixed inset-0 z-20 flex items-center">
+      <section data-panel="2" className="pointer-events-none fixed inset-x-0 top-(--header-h) bottom-0 z-20 flex items-center">
         <div className="max-w-xl px-8 md:px-[9vw]">
           <p data-rv className="museum-label mb-6">
             02 — Exhibitions
@@ -184,7 +200,7 @@ export default function Overlay() {
       </section>
 
       {/* ——— 3 · the work (interactive wall) ——— */}
-      <section data-panel="3" className="pointer-events-none fixed inset-0 z-20 flex items-end">
+      <section data-panel="3" className="pointer-events-none fixed inset-x-0 top-(--header-h) bottom-0 z-20 flex items-end">
         <div className="max-w-xl px-8 pb-[14vh] md:px-[9vw]">
           <p data-rv className="museum-label mb-6">
             03 — The Work
@@ -203,7 +219,7 @@ export default function Overlay() {
       </section>
 
       {/* ——— 4 · the AI curator ——— */}
-      <section data-panel="4" className="pointer-events-none fixed inset-0 z-20 flex items-end justify-center">
+      <section data-panel="4" className="pointer-events-none fixed inset-x-0 top-(--header-h) bottom-0 z-20 flex items-end justify-center">
         <div className="max-w-2xl px-8 pb-[12vh] text-center">
           <p data-rv className="museum-label mb-6">
             04 — The Curator
@@ -219,17 +235,17 @@ export default function Overlay() {
         </div>
       </section>
 
-      {/* ——— 5 · the store ——— */}
-      <section data-panel="5" className="pointer-events-none fixed inset-0 z-20 flex items-center justify-end">
-        <div className="max-w-xl px-8 text-right md:px-[9vw]">
+      {/* ——— 5 · the store (text on the plain left wall; on phones, the floor below the ring) ——— */}
+      <section data-panel="5" className="pointer-events-none fixed inset-x-0 top-(--header-h) bottom-0 z-20 flex items-end md:items-center">
+        <div className="max-w-xl px-8 pb-[7vh] md:px-[9vw] md:pb-0">
           <p data-rv className="museum-label mb-6">
             05 — The Store
           </p>
           <h2 data-rv className="headline text-bone" style={{ fontSize: "clamp(2.2rem, 4.6vw, 4.2rem)" }}>
             From admiration to acquisition.
           </h2>
-          <div data-rv className="gilt-rule my-8 ml-auto w-24" />
-          <p data-rv className="ml-auto max-w-md text-sm font-light leading-relaxed text-bone/60 md:text-base">
+          <div data-rv className="gilt-rule my-6 w-24 md:my-8" />
+          <p data-rv className="text-scrim max-w-md text-sm font-light leading-relaxed text-bone/60 md:text-base">
             Sell originals, editions, and prints from inside the exhibition itself. Muse handles
             checkout, fulfillment, and payouts — you keep the wall label.
           </p>
@@ -237,9 +253,9 @@ export default function Overlay() {
       </section>
 
       {/* ——— 6 · membership ——— */}
-      <section data-panel="6" className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center">
-        <div className="w-full max-w-5xl px-6 pt-16 md:pt-0">
-          <div className="mb-6 text-center md:mb-14">
+      <section data-panel="6" className="pointer-events-none fixed inset-x-0 top-(--header-h) bottom-0 z-20 flex items-center-safe justify-center">
+        <div className="w-full max-w-5xl px-6">
+          <div className="mb-6 text-center md:mb-14 md:short:mb-8">
             <p data-rv className="museum-label mb-5">
               06 — Membership
             </p>
@@ -247,12 +263,13 @@ export default function Overlay() {
               Choose your wing.
             </h2>
           </div>
-          <div className="grid gap-3 md:grid-cols-3 md:gap-6">
+          {/* phones: one card at a time, swipe sideways (the next card peeks in); md+: three columns */}
+          <div className="pointer-events-auto -mx-6 flex snap-x snap-mandatory scroll-px-6 gap-3 overflow-x-auto px-6 [scrollbar-width:none] md:pointer-events-none md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
             {PLANS.map((p) => (
               <div
                 key={p.tier}
                 data-rv
-                className={`pointer-events-auto rounded-sm border p-5 backdrop-blur-md transition-colors duration-500 md:p-9 ${
+                className={`pointer-events-auto w-[80%] shrink-0 snap-center rounded-sm border p-5 backdrop-blur-md transition-colors duration-500 md:w-auto md:p-9 md:short:p-7 ${
                   p.featured
                     ? "border-gilt/60 bg-[#141210]/70 shadow-[0_0_60px_-20px_rgba(201,169,110,0.35)]"
                     : "border-bone/10 bg-[#0e0e10]/60 hover:border-bone/25"
@@ -261,12 +278,12 @@ export default function Overlay() {
                 <p className={`text-[0.625rem] uppercase tracking-[0.35em] ${p.featured ? "text-gilt" : "text-bone/50"}`}>
                   {p.tier}
                 </p>
-                <p className="font-display mt-3 text-4xl font-light text-bone md:mt-5 md:text-5xl">
+                <p className="font-display mt-3 text-4xl font-light text-bone md:mt-5 md:text-5xl md:short:mt-4">
                   {p.price}
                   <span className="ml-2 align-middle text-xs tracking-widest text-bone/40">{p.cadence}</span>
                 </p>
                 <p className="mt-3 text-[0.8125rem] font-light leading-relaxed text-bone/55 md:mt-4 md:min-h-14">{p.copy}</p>
-                <ul className="mt-6 hidden space-y-2.5 border-t border-bone/10 pt-6 md:block">
+                <ul className="mt-6 hidden space-y-2.5 border-t border-bone/10 pt-6 md:block short:mt-5 short:pt-5">
                   {p.features.map((f) => (
                     <li key={f} className="flex items-baseline gap-3 text-[0.8125rem] font-light text-bone/70">
                       <span className="text-[0.5rem] text-gilt">◆</span>
@@ -276,7 +293,7 @@ export default function Overlay() {
                 </ul>
                 <Link
                   href={signupHref(p.slug)}
-                  className={`mt-5 block rounded-full py-3 text-center text-[0.6875rem] uppercase tracking-[0.28em] transition-all duration-500 md:mt-8 ${
+                  className={`mt-5 block rounded-full py-3 text-center text-[0.6875rem] uppercase tracking-[0.28em] transition-all duration-500 md:mt-8 md:short:mt-6 ${
                     p.featured
                       ? "bg-linear-to-r from-[#ddc294] to-[#b9945c] text-[#0c0b09] hover:brightness-110"
                       : "border border-bone/20 text-bone/80 hover:border-gilt/60 hover:text-gilt"
@@ -291,7 +308,7 @@ export default function Overlay() {
       </section>
 
       {/* ——— 7 · final room ——— */}
-      <section data-panel="7" className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center">
+      <section data-panel="7" className="pointer-events-none fixed inset-x-0 top-(--header-h) bottom-0 z-20 flex items-center-safe justify-center">
         <div className="flex max-w-3xl flex-col items-center px-6 text-center">
           <p data-rv className="museum-label mb-8">
             The doors are open
