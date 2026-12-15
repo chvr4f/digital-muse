@@ -45,6 +45,9 @@ const LOOK_POINTS = [
 /** How quickly the camera catches up with the scroll position (higher = tighter). */
 const SCROLL_DAMPING = 4;
 const INTRO_SECONDS = 3.2;
+/** How far a full touch swipe turns the camera along the wall (radians). */
+const PAN_YAW = 0.45;
+const UP = new THREE.Vector3(0, 1, 0);
 
 function easeInOutCubic(t: number) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -56,6 +59,7 @@ export default function CameraRig() {
 
   const smoothed = useRef(0);
   const mouse = useRef({ x: 0, y: 0 });
+  const pan = useRef(0);
   const pos = useMemo(() => new THREE.Vector3(), []);
   const look = useMemo(() => new THREE.Vector3(), []);
   const introFrom = useMemo(() => new THREE.Vector3(0, 6.5, 15.5), []);
@@ -64,16 +68,22 @@ export default function CameraRig() {
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
     const cam = state.camera;
+    // reduced motion: no flight, sway, or parallax — the camera cuts from room to room
+    const still = world.reducedMotion;
 
     // ——— scroll → arc-length position, critically damped ———
-    smoothed.current = damp(smoothed.current, world.progress, SCROLL_DAMPING, dt);
+    smoothed.current = still
+      ? world.restProgress
+      : damp(smoothed.current, world.progress, SCROLL_DAMPING, dt);
     const t = clamp01(smoothed.current);
     path.getPointAt(t, pos);
     lookPath.getPointAt(t, look);
 
     // ——— cinematic entrance: crane down from above once the loader lifts ———
     let introRunning = false;
-    if (world.revealedAt > 0) {
+    if (still) {
+      // straight into the lobby
+    } else if (world.revealedAt > 0) {
       const elapsed = (performance.now() - world.revealedAt) / 1000;
       introRunning = elapsed < INTRO_SECONDS;
       const e = easeInOutCubic(clamp01(elapsed / INTRO_SECONDS));
@@ -85,16 +95,24 @@ export default function CameraRig() {
     }
 
     // ——— breathing: the camera is held, not locked ———
-    const bt = state.clock.elapsedTime;
-    pos.y += Math.sin(bt * 0.5) * 0.045;
-    pos.x += Math.sin(bt * 0.33 + 1.7) * 0.035;
+    if (!still) {
+      const bt = state.clock.elapsedTime;
+      pos.y += Math.sin(bt * 0.5) * 0.045;
+      pos.x += Math.sin(bt * 0.33 + 1.7) * 0.035;
+    }
 
     cam.position.copy(pos);
     cam.lookAt(look);
 
+    // ——— touch look-around (follows the finger; eases back when leaving the room) ———
+    pan.current = still ? world.pan : damp(pan.current, world.pan, 6, dt);
+    if (pan.current !== 0) cam.rotateOnWorldAxis(UP, -pan.current * PAN_YAW);
+
     // ——— subtle cursor parallax, applied after lookAt ———
-    mouse.current.x = damp(mouse.current.x, world.mouse.x, 3.2, dt);
-    mouse.current.y = damp(mouse.current.y, world.mouse.y, 3.2, dt);
+    const mx = still ? 0 : world.mouse.x;
+    const my = still ? 0 : world.mouse.y;
+    mouse.current.x = still ? 0 : damp(mouse.current.x, mx, 3.2, dt);
+    mouse.current.y = still ? 0 : damp(mouse.current.y, my, 3.2, dt);
     cam.rotation.y -= mouse.current.x * 0.032;
     cam.rotation.x -= mouse.current.y * 0.022;
     // the floor reflection reads the camera matrix before the main render does
@@ -103,9 +121,10 @@ export default function CameraRig() {
     // anything left to ease? (the frame driver drops to its idle rate when not)
     world.cameraMoving =
       introRunning ||
-      Math.abs(world.progress - smoothed.current) > 1e-4 ||
-      Math.abs(world.mouse.x - mouse.current.x) > 2e-3 ||
-      Math.abs(world.mouse.y - mouse.current.y) > 2e-3;
+      (!still && Math.abs(world.progress - smoothed.current) > 1e-4) ||
+      Math.abs(mx - mouse.current.x) > 2e-3 ||
+      Math.abs(my - mouse.current.y) > 2e-3 ||
+      Math.abs(world.pan - pan.current) > 1e-3;
   }, -2); // before everything else, so this frame's camera is used everywhere
 
   return null;

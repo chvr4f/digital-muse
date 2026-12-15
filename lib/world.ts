@@ -20,6 +20,12 @@ export const world = {
   cameraMoving: true,
   /** Stop rendering entirely (the artwork viewer covers the canvas). */
   paused: false,
+  /** prefers-reduced-motion: the camera cuts between rooms instead of flying. */
+  reducedMotion: false,
+  /** Scroll progress (0..1) of the nearest section's resting point. */
+  restProgress: 0,
+  /** Touch look-around in The Work, -1..1 (a sideways swipe; the cursor does this with a mouse). */
+  pan: 0,
 };
 
 export function clamp01(v: number) {

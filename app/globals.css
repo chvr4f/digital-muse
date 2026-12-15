@@ -41,6 +41,11 @@ html.lenis body {
   scroll-behavior: auto !important;
 }
 
+/* Lenis is stopped while the painting viewer is open: keys and the scrollbar can't move the page either */
+html.lenis-stopped {
+  overflow: clip;
+}
+
 body {
   background: var(--color-ink);
   color: var(--color-bone);

@@ -4,7 +4,14 @@ import { useLayoutEffect, useRef } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import { SECTIONS, SECTION_COUNT, registerSectionTargets, scrollToSection, sectionIndex } from "@/lib/sections";
+import {
+  SECTIONS,
+  SECTION_COUNT,
+  nearestSection,
+  registerSectionTargets,
+  scrollToSection,
+  sectionIndex,
+} from "@/lib/sections";
 import { PLANS, signupHref } from "@/lib/plans";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -12,7 +19,7 @@ gsap.registerPlugin(ScrollTrigger);
 /**
  * Each panel's share of its own scroll range: rise in, hold fully shown while
  * the camera crosses the room, dissolve. A long hold means a quick wheel flick
- * still comes to rest on readable text (and the soft snap aims for its middle).
+ * still comes to rest on readable text.
  */
 const REVEAL = 0.25;
 const HOLD = 0.5;
@@ -104,7 +111,7 @@ export default function Overlay() {
         stops[index] = { tl, at: (REVEAL + HOLD / 2) / tl.duration() };
       });
 
-      // section links, dots, and the soft snap aim for the middle of each hold
+      // section links and dots aim for the middle of each hold
       registerSectionTargets(() =>
         stops.map(({ tl, at }) => {
           const st = tl.scrollTrigger;
@@ -114,6 +121,24 @@ export default function Overlay() {
       );
     }, root);
 
+    // only the current room's panel can be focused or read out; the faded ones are inert
+    const panels = root.current?.querySelectorAll<HTMLElement>("[data-panel]") ?? [];
+    let current = -1;
+    const syncCurrent = () => {
+      const index = nearestSection(window.scrollY)?.index ?? 0;
+      if (index === current) return;
+      current = index;
+      panels.forEach((panel) => {
+        const away = Number(panel.dataset.panel) !== index;
+        panel.inert = away;
+        if (away) panel.setAttribute("aria-hidden", "true");
+        else panel.removeAttribute("aria-hidden");
+      });
+    };
+    syncCurrent();
+    window.addEventListener("scroll", syncCurrent, { passive: true });
+    window.addEventListener("resize", syncCurrent);
+
     // arriving on /#membership etc.: start the walk in that room
     const hash = window.location.hash.slice(1);
     if (sectionIndex(hash) > 0) {
@@ -122,6 +147,8 @@ export default function Overlay() {
     }
 
     return () => {
+      window.removeEventListener("scroll", syncCurrent);
+      window.removeEventListener("resize", syncCurrent);
       registerSectionTargets(null);
       ctx.revert();
     };
@@ -213,7 +240,8 @@ export default function Overlay() {
             Deep zoom, provenance, and the story behind every piece.
           </p>
           <p data-rv className="mt-5 text-[0.6875rem] uppercase tracking-[0.3em] text-gilt/80">
-            Move your cursor across the wall — click a piece to step closer
+            <span className="pointer-coarse:hidden">Move your cursor across the wall — click a piece to step closer</span>
+            <span className="hidden pointer-coarse:inline">Swipe across the wall — tap a piece to step closer</span>
           </p>
         </div>
       </section>

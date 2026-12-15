@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useId, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ARTWORKS, getArtworkCanvas } from "@/lib/artworks";
 import { PAINTING_IMAGES, imageUrl } from "@/lib/customModels";
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
 /**
  * Fullscreen viewing room. Clicking a painting on the wall zooms the piece
@@ -33,22 +35,70 @@ export default function ArtworkModal({
     return getArtworkCanvas(artworkId).toDataURL("image/jpeg", 0.92);
   }, [artworkId, custom]);
 
+  const titleId = useId();
+  const dialog = useRef<HTMLDivElement>(null);
+
+  // a modal dialog: focus moves in, Tab cycles inside, Esc closes, focus goes back on close
   useEffect(() => {
     if (artworkId === null) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // the dialog itself takes focus (no ring on the close button for mouse and touch); Tab reaches the controls
+    dialog.current?.focus({ preventScroll: true });
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+        return;
+      }
+      if (e.key !== "Tab" || !dialog.current) return;
+      const items = Array.from(dialog.current.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
+        (el) => el.getClientRects().length > 0,
+      );
+      if (items.length === 0) return e.preventDefault();
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      const inside = dialog.current.contains(active);
+      if (e.shiftKey && (!inside || active === first || active === dialog.current)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (!inside || active === last)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    // focus that lands outside (a click on the page behind, a script) is pulled back in
+    const onFocusIn = (e: FocusEvent) => {
+      if (dialog.current && !dialog.current.contains(e.target as Node)) {
+        dialog.current.focus({ preventScroll: true });
+      }
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocusIn);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocusIn);
+      if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+    };
   }, [artworkId, onClose]);
 
   return (
     <AnimatePresence>
       {art && (
         <motion.div
+          ref={dialog}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          tabIndex={-1}
+          // Lenis is stopped while this is open; let its own scrolling (phones) through
+          data-lenis-prevent
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.6, ease: [0.65, 0, 0.35, 1] }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#060606]/97 backdrop-blur-xl"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#060606]/97 outline-none backdrop-blur-xl"
           onClick={onClose}
         >
           <button
@@ -60,7 +110,7 @@ export default function ArtworkModal({
           </button>
 
           <div
-            className="flex h-full w-full max-w-6xl flex-col items-center gap-8 overflow-y-auto px-6 py-20 md:flex-row md:items-center md:gap-16 md:overflow-visible md:px-16"
+            className="flex h-full w-full max-w-6xl flex-col items-center gap-8 overflow-y-auto overscroll-contain px-6 py-20 md:flex-row md:items-center md:gap-16 md:overflow-visible md:px-16"
             onClick={(e) => e.stopPropagation()}
           >
             <motion.div
@@ -88,7 +138,9 @@ export default function ArtworkModal({
               <p className="museum-label mb-5">
                 {art.artist} — {art.year}
               </p>
-              <h3 className="headline text-4xl text-bone md:text-5xl">{art.title}</h3>
+              <h3 id={titleId} className="headline text-4xl text-bone md:text-5xl">
+                {art.title}
+              </h3>
               <p className="mt-3 text-xs uppercase tracking-[0.25em] text-bone/40">{art.medium}</p>
               <div className="gilt-rule my-7 w-20" />
               <p className="text-sm font-light leading-[1.9] text-bone/65 md:text-[0.9375rem]">{art.story}</p>
