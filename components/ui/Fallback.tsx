@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { signupHref } from "@/lib/plans";
+
 /**
  * Graceful degradation when WebGL is unavailable: a quiet editorial page in
  * the same voice, no 3D. The fixed backdrop suggests the skylight with pure
@@ -7,14 +10,8 @@
  */
 export default function Fallback() {
   return (
-    <div className="relative">
-      <div
-        className="fixed inset-0 -z-10"
-        style={{
-          background:
-            "radial-gradient(ellipse 60% 45% at 50% -5%, rgba(255,228,175,0.14), transparent 70%), radial-gradient(ellipse 80% 60% at 50% 110%, rgba(201,169,110,0.06), transparent 70%), #09090b",
-        }}
-      />
+    <div className="relative isolate">
+      <div className="skylight fixed inset-0 -z-10" />
 
       <section className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
         <p className="museum-label mb-8">Welcome to Muse</p>
@@ -27,12 +24,12 @@ export default function Fallback() {
           Transform your artwork into immersive digital exhibitions powered by AI.
         </p>
         <div className="mt-12 flex flex-col items-center gap-4 sm:flex-row">
-          <a href="#" className="btn-primary">
+          <Link href={signupHref()} className="btn-primary">
             Start Your Museum
-          </a>
-          <a href="#" className="btn-ghost">
+          </Link>
+          <Link href="/demo" className="btn-ghost">
             Explore Demo Exhibition
-          </a>
+          </Link>
         </div>
         <p className="mt-16 max-w-sm text-[0.625rem] uppercase leading-relaxed tracking-[0.3em] text-bone/30">
           Your browser can&rsquo;t render the full museum — the galleries await on a WebGL-enabled
@@ -42,22 +39,25 @@ export default function Fallback() {
 
       {[
         {
+          id: "space",
           label: "01 — The Space",
           title: "Architecture for the digital age.",
           copy: "Every Muse museum is a real place — light, stone, and silence rendered for the browser. Your visitors don't scroll a feed. They walk your halls.",
         },
         {
+          id: "curator",
           label: "02 — The Curator",
           title: "An AI that hangs your show.",
           copy: "Muse reads palette, texture, and theme across your entire body of work — then arranges it into exhibitions with a narrative arc.",
         },
         {
+          id: "store",
           label: "03 — The Store",
           title: "From admiration to acquisition.",
           copy: "Sell originals, editions, and prints from inside the exhibition itself. Muse handles checkout, fulfillment, and payouts.",
         },
       ].map((s) => (
-        <section key={s.label} className="mx-auto max-w-2xl px-6 py-28 text-center">
+        <section key={s.id} id={s.id} className="mx-auto max-w-2xl px-6 py-28 text-center">
           <p className="museum-label mb-6">{s.label}</p>
           <h2 className="headline text-bone" style={{ fontSize: "clamp(2rem, 4.5vw, 3.8rem)" }}>
             {s.title}
@@ -74,9 +74,9 @@ export default function Fallback() {
           <br />
           <span className="italic">your work deserves.</span>
         </h2>
-        <a href="#" className="btn-primary mt-12">
+        <Link href={signupHref()} className="btn-primary mt-12">
           Start Your Museum
-        </a>
+        </Link>
       </section>
     </div>
   );

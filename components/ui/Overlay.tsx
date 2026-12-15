@@ -1,12 +1,16 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
+import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SECTIONS, SECTION_COUNT, registerSectionTargets, scrollToSection, sectionIndex } from "@/lib/sections";
+import { PLANS, signupHref } from "@/lib/plans";
 
 gsap.registerPlugin(ScrollTrigger);
 
-export const SECTION_COUNT = 8;
+/** How long (timeline time) each panel holds, fully shown, while the camera crosses its room. */
+const HOLD = 0.35;
 
 /**
  * The editorial layer. Eight invisible spacers give the page its 800vh of
@@ -21,6 +25,7 @@ export default function Overlay() {
     const ctx = gsap.context(() => {
       const spacers = gsap.utils.toArray<HTMLElement>("[data-spacer]");
       const panels = gsap.utils.toArray<HTMLElement>("[data-panel]");
+      const timelines: (gsap.core.Timeline | null)[] = [];
 
       panels.forEach((panel) => {
         const index = Number(panel.dataset.panel);
@@ -42,6 +47,7 @@ export default function Overlay() {
               ease: "power2.in",
             })
             .set(panel, { autoAlpha: 0 });
+          timelines[index] = null; // fully shown at the very top
           return;
         }
 
@@ -63,8 +69,10 @@ export default function Overlay() {
           { y: 0, opacity: 1, filter: "blur(0px)", stagger: 0.07, duration: 0.4, ease: "power2.out" },
           "<",
         );
+        timelines[index] = tl;
         if (!isLast) {
-          tl.to({}, { duration: 0.35 }) // hold while the visitor crosses the room
+          tl.addLabel("hold")
+            .to({}, { duration: HOLD }) // hold while the visitor crosses the room
             .to(reveals, {
               y: -60,
               opacity: 0,
@@ -76,17 +84,39 @@ export default function Overlay() {
             .to(panel, { autoAlpha: 0, duration: 0.1 }, "<80%");
         }
       });
+
+      // section links aim for the middle of each panel's hold (the last panel
+      // holds from the end of its reveal to the bottom of the page)
+      registerSectionTargets(() =>
+        timelines.map((tl) => {
+          const st = tl?.scrollTrigger;
+          if (!tl || !st) return 0;
+          const hold = tl.labels.hold;
+          const at = hold === undefined ? 1 : (hold + HOLD / 2) / tl.duration();
+          return Math.round(st.start + at * (st.end - st.start));
+        }),
+      );
     }, root);
 
-    return () => ctx.revert();
+    // arriving on /#membership etc.: start the walk in that room
+    const hash = window.location.hash.slice(1);
+    if (sectionIndex(hash) > 0) {
+      ScrollTrigger.refresh(); // trigger positions aren't measured until the first refresh
+      scrollToSection(hash, { immediate: true });
+    }
+
+    return () => {
+      registerSectionTargets(null);
+      ctx.revert();
+    };
   }, []);
 
   return (
     <div ref={root}>
       {/* ——— scroll track ——— */}
       <div aria-hidden>
-        {Array.from({ length: SECTION_COUNT }).map((_, i) => (
-          <div key={i} data-spacer className="h-screen w-px" />
+        {SECTIONS.map((section) => (
+          <div key={section.id} id={section.id} data-spacer className="h-screen w-px" />
         ))}
       </div>
 
@@ -105,12 +135,12 @@ export default function Overlay() {
             Transform your artwork into immersive digital exhibitions powered by AI.
           </p>
           <div data-rv className="pointer-events-auto mt-12 flex flex-col items-center gap-4 sm:flex-row">
-            <a href="#" className="btn-primary">
+            <Link href={signupHref()} className="btn-primary">
               Start Your Museum
-            </a>
-            <a href="#" className="btn-ghost">
+            </Link>
+            <Link href="/demo" className="btn-ghost">
               Explore Demo Exhibition
-            </a>
+            </Link>
           </div>
           <div data-rv className="mt-16 flex flex-col items-center gap-3">
             <span className="text-[0.625rem] uppercase tracking-[0.4em] text-bone/40">Scroll to enter</span>
@@ -218,32 +248,7 @@ export default function Overlay() {
             </h2>
           </div>
           <div className="grid gap-3 md:grid-cols-3 md:gap-6">
-            {[
-              {
-                tier: "Resident",
-                price: "Free",
-                cadence: "forever",
-                copy: "One exhibition room, twenty artworks, the full architecture.",
-                features: ["1 exhibition room", "20 artworks", "Muse subdomain"],
-                featured: false,
-              },
-              {
-                tier: "Curator",
-                price: "$19",
-                cadence: "per month",
-                copy: "The working artist's museum — unlimited rooms, AI curation, your own door.",
-                features: ["Unlimited rooms", "AI curator", "Custom domain", "Visitor analytics"],
-                featured: true,
-              },
-              {
-                tier: "Patron",
-                price: "$49",
-                cadence: "per month",
-                copy: "For studios and estates. Integrated store, team seats, white glove onboarding.",
-                features: ["Everything in Curator", "Integrated store", "5 team seats", "Priority support"],
-                featured: false,
-              },
-            ].map((p) => (
+            {PLANS.map((p) => (
               <div
                 key={p.tier}
                 data-rv
@@ -269,16 +274,16 @@ export default function Overlay() {
                     </li>
                   ))}
                 </ul>
-                <a
-                  href="#"
+                <Link
+                  href={signupHref(p.slug)}
                   className={`mt-5 block rounded-full py-3 text-center text-[0.6875rem] uppercase tracking-[0.28em] transition-all duration-500 md:mt-8 ${
                     p.featured
                       ? "bg-linear-to-r from-[#ddc294] to-[#b9945c] text-[#0c0b09] hover:brightness-110"
                       : "border border-bone/20 text-bone/80 hover:border-gilt/60 hover:text-gilt"
                   }`}
                 >
-                  {p.price === "Free" ? "Open Your Room" : `Become a ${p.tier}`}
-                </a>
+                  {p.cta}
+                </Link>
               </div>
             ))}
           </div>
@@ -297,12 +302,12 @@ export default function Overlay() {
             <span className="italic">your work deserves.</span>
           </h2>
           <div data-rv className="pointer-events-auto mt-12 flex flex-col items-center gap-4 sm:flex-row">
-            <a href="#" className="btn-primary">
+            <Link href={signupHref()} className="btn-primary">
               Start Your Museum
-            </a>
-            <a href="#" className="btn-ghost">
+            </Link>
+            <Link href="/contact" className="btn-ghost">
               Talk to a Human Curator
-            </a>
+            </Link>
           </div>
           <p data-rv className="mt-16 text-[0.625rem] uppercase tracking-[0.35em] text-bone/30">
             Muse © 2026 — Free forever for your first room. No card required.

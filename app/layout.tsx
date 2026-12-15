@@ -15,7 +15,10 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "Muse — Your Art. Your Digital Museum.",
+  title: {
+    default: "Muse — Your Art. Your Digital Museum.",
+    template: "%s — Muse",
+  },
   description:
     "Transform your artwork into immersive digital exhibitions powered by AI. Step inside Muse, the digital museum built for artists.",
 };

@@ -6,6 +6,7 @@ import Lenis from "lenis";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { world, tickerTime } from "@/lib/world";
+import { registerScroller } from "@/lib/sections";
 import Nav from "./ui/Nav";
 import Overlay from "./ui/Overlay";
 import Loader from "./ui/Loader";
@@ -15,6 +16,8 @@ import Fallback from "./ui/Fallback";
 gsap.registerPlugin(ScrollTrigger);
 
 const CanvasScene = dynamic(() => import("./CanvasScene"), { ssr: false });
+
+const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 function webglAvailable() {
   try {
@@ -35,6 +38,11 @@ export default function Experience() {
 
   // capability probe — decides 3D vs. editorial fallback before anything mounts
   useEffect(() => {
+    // coming back from /signup etc. must not resume the previous visit's walk
+    world.progress = 0;
+    world.revealedAt = 0;
+    world.paused = false;
+    world.cameraMoving = true;
     world.isMobile =
       window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768;
     setWebgl(webglAvailable());
@@ -53,6 +61,15 @@ export default function Experience() {
       world.lastInput = performance.now();
       ScrollTrigger.update();
     });
+    // the page may already be scrolled (a /#section link, scroll restoration)
+    world.progress = lenis.limit > 0 ? lenis.scroll / lenis.limit : 0;
+
+    // section links fly the camera there: longer walks take a little longer
+    registerScroller((y, immediate) => {
+      if (immediate) return lenis.scrollTo(y, { immediate: true });
+      const rooms = Math.abs(y - lenis.scroll) / window.innerHeight;
+      lenis.scrollTo(y, { duration: Math.min(1 + rooms * 0.25, 2.6), easing: easeInOutCubic });
+    });
     // feed Lenis the display-synced rAF timestamp rather than GSAP's Date.now() clock
     const raf = (_time: number, _delta: number, _frame: number, rafTime?: unknown) =>
       lenis.raf(tickerTime(rafTime));
@@ -61,6 +78,7 @@ export default function Experience() {
     gsap.ticker.lagSmoothing(0);
 
     return () => {
+      registerScroller(null);
       gsap.ticker.remove(raf);
       lenis.destroy();
       lenisRef.current = null;

@@ -52,6 +52,14 @@ body {
   border-radius: 3px;
 }
 
+/* Skylight glow for pages without the 3D museum behind them */
+.skylight {
+  background:
+    radial-gradient(ellipse 60% 45% at 50% -5%, rgba(255, 228, 175, 0.14), transparent 70%),
+    radial-gradient(ellipse 80% 60% at 50% 110%, rgba(201, 169, 110, 0.06), transparent 70%),
+    #09090b;
+}
+
 /* Museum label small-caps utility */
 .museum-label {
   font-family: var(--font-body);
