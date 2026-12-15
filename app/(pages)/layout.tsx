@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SiteFooter from "@/components/ui/SiteFooter";
 
 /** Shell for the pages outside the 3D museum: skylight backdrop, wordmark, a way back. */
 export default function PagesLayout({ children }: { children: React.ReactNode }) {
@@ -20,9 +21,7 @@ export default function PagesLayout({ children }: { children: React.ReactNode })
 
       <main className="flex flex-1 items-center justify-center px-6 py-16">{children}</main>
 
-      <footer className="px-6 pb-10 text-center text-[0.625rem] uppercase tracking-[0.35em] text-bone/30">
-        Muse © 2026
-      </footer>
+      <SiteFooter className="px-6 pb-10" />
     </div>
   );
 }

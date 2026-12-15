@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Inter } from "next/font/google";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const cormorant = Cormorant_Garamond({
@@ -15,12 +16,24 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  metadataBase: SITE_URL,
   title: {
     default: "Muse — Your Art. Your Digital Museum.",
     template: "%s — Muse",
   },
   description:
     "Transform your artwork into immersive digital exhibitions powered by AI. Step inside Muse, the digital museum built for artists.",
+  // Share previews. Title and description are left out on purpose: Next fills og:title,
+  // og:description and the twitter:* fields from each page's own title and description.
+  // The image comes from app/opengraph-image.tsx and is used for the Twitter card too.
+  openGraph: {
+    type: "website",
+    siteName: "Muse",
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
 };
 
 export default function RootLayout({

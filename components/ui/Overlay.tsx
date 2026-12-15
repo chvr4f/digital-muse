@@ -13,6 +13,7 @@ import {
   sectionIndex,
 } from "@/lib/sections";
 import { PLANS, signupHref } from "@/lib/plans";
+import SiteFooter from "@/components/ui/SiteFooter";
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -354,9 +355,9 @@ export default function Overlay() {
               Talk to a Human Curator
             </Link>
           </div>
-          <p data-rv className="mt-16 text-[0.625rem] uppercase tracking-[0.35em] text-bone/30">
-            Muse © 2026 — Free forever for your first room. No card required.
-          </p>
+          <div data-rv className="pointer-events-auto mt-16 short:mt-12">
+            <SiteFooter note="Muse © 2026 — Free forever for your first room. No card required." />
+          </div>
         </div>
       </section>
     </div>
