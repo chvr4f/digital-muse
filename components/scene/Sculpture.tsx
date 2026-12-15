@@ -1,12 +1,13 @@
 "use client";
 
-import { Suspense, useRef } from "react";
+import { useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { world, damp } from "@/lib/world";
 import { SCULPTURE_POS } from "./Museum";
 import { SCULPTURE_MODEL } from "@/lib/customModels";
 import UploadedModel from "./UploadedModel";
+import { SectionAssets } from "./SectionAssets";
 
 /** Top of the stone dais the sculpture stands on. */
 const DAIS_TOP = 1.3;
@@ -40,9 +41,9 @@ export default function Sculpture() {
       {SCULPTURE_MODEL ? (
         // your uploaded statue, sitting on the dais and slowly turning
         <group ref={spin as React.RefObject<THREE.Group>} position-y={DAIS_TOP}>
-          <Suspense fallback={null}>
+          <SectionAssets section="welcome">
             <UploadedModel model={SCULPTURE_MODEL} targetSize={3.8} ground />
-          </Suspense>
+          </SectionAssets>
         </group>
       ) : (
         // built-in marble knot

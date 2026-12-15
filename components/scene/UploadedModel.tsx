@@ -1,9 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import * as THREE from "three";
+import { useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { type CustomModel, modelUrl } from "@/lib/customModels";
+
+// Draco-compressed models decode with our own copy of the decoder (public/draco,
+// from three/examples/jsm/libs/draco/gltf) instead of Google's CDN.
+useGLTF.setDecoderPath("/draco/");
 
 /**
  * Loads one of your uploaded `.glb` / `.gltf` files and drops it into the
@@ -67,5 +72,34 @@ export default function UploadedModel({
     return wrapper;
   }, [scene, targetSize, ground, castShadow, receiveShadow, model.scale, model.fitAxis]);
 
-  return <primitive object={object} position-y={model.offsetY ?? 0} rotation-y={model.rotationY ?? 0} />;
+  // Compile its shaders (in parallel, where the driver allows) and upload its
+  // textures before it appears, so a statue arriving mid-walk doesn't stall a frame.
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
+  const rootScene = useThree((s) => s.scene);
+  const [ready, setReady] = useState<THREE.Object3D | null>(null);
+  useEffect(() => {
+    let current = true;
+    gl.compileAsync(object, camera, rootScene).then(() => {
+      if (!current) return;
+      object.traverse((o) => {
+        const material = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (!material) return;
+        for (const value of Object.values(material)) if (value instanceof THREE.Texture) gl.initTexture(value);
+      });
+      setReady(object);
+    });
+    return () => {
+      current = false;
+    };
+  }, [gl, camera, rootScene, object]);
+
+  return (
+    <primitive
+      object={object}
+      visible={ready === object}
+      position-y={model.offsetY ?? 0}
+      rotation-y={model.rotationY ?? 0}
+    />
+  );
 }

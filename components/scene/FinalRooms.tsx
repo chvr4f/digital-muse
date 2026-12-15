@@ -1,31 +1,19 @@
 "use client";
 
-import { Suspense, useMemo, useRef, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { ARTWORKS, getArtworkCanvas } from "@/lib/artworks";
 import { PAINTING_IMAGES, STORE_MODELS, imageUrl, type CustomModel } from "@/lib/customModels";
 import { Plinth } from "./Museum";
 import UploadedModel from "./UploadedModel";
+import { PicturePlaceholder, SectionAssets, useImageTexture } from "./SectionAssets";
 
 /** Which pieces are sold as leaning prints in the store. */
 const PRINT_IDS = [1, 4, 6, 9];
 
 /** Store gallery (z −88…−104): leaning framed prints and pedestal editions. */
 export function StoreGallery() {
-  const printTextures = useMemo(() => {
-    const loader = new THREE.TextureLoader();
-    return PRINT_IDS.map((id) => {
-      const custom = PAINTING_IMAGES[id];
-      const tex = custom
-        ? loader.load(imageUrl(custom.file))
-        : new THREE.CanvasTexture(getArtworkCanvas(id));
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      return tex;
-    });
-  }, []);
-
   return (
     <group>
       {/* a shelf rail of leaning prints along the left wall */}
@@ -33,8 +21,7 @@ export function StoreGallery() {
         <boxGeometry args={[0.5, 0.06, 12]} />
         <meshStandardMaterial color="#2b2118" roughness={0.5} />
       </mesh>
-      {printTextures.map((tex, i) => {
-        const id = PRINT_IDS[i];
+      {PRINT_IDS.map((id, i) => {
         const aspect = PAINTING_IMAGES[id]?.aspect ?? ARTWORKS[id].aspect;
         const h = 1.7 + (i % 2) * 0.3;
         const w = h * aspect;
@@ -49,10 +36,7 @@ export function StoreGallery() {
               <boxGeometry args={[w + 0.1, h + 0.1, 0.05]} />
               <meshStandardMaterial color="#1a1712" roughness={0.4} metalness={0.3} />
             </mesh>
-            <mesh position-z={0.03}>
-              <planeGeometry args={[w, h]} />
-              <meshStandardMaterial map={tex} roughness={0.85} />
-            </mesh>
+            <PrintPicture id={id} width={w} height={h} />
           </group>
         );
       })}
@@ -67,6 +51,42 @@ export function StoreGallery() {
         </PedestalEdition>
       ))}
     </group>
+  );
+}
+
+type PrintSize = { width: number; height: number };
+
+/** A print's picture: the uploaded image (loaded with the store's room), or the procedural canvas. */
+function PrintPicture({ id, ...size }: PrintSize & { id: number }) {
+  const custom = PAINTING_IMAGES[id];
+  if (!custom) return <PrintCanvas id={id} {...size} />;
+  return (
+    <SectionAssets section="store" fallback={<PicturePlaceholder {...size} z={0.03} />}>
+      <PrintImage url={imageUrl(custom.file)} {...size} />
+    </SectionAssets>
+  );
+}
+
+function PrintImage({ url, ...size }: PrintSize & { url: string }) {
+  return <PrintSurface map={useImageTexture(url)} {...size} />;
+}
+
+function PrintCanvas({ id, ...size }: PrintSize & { id: number }) {
+  const map = useMemo(() => {
+    const texture = new THREE.CanvasTexture(getArtworkCanvas(id));
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    return texture;
+  }, [id]);
+  return <PrintSurface map={map} {...size} />;
+}
+
+function PrintSurface({ map, width, height }: PrintSize & { map: THREE.Texture }) {
+  return (
+    <mesh position-z={0.03}>
+      <planeGeometry args={[width, height]} />
+      <meshStandardMaterial map={map} roughness={0.85} />
+    </mesh>
   );
 }
 
@@ -91,11 +111,11 @@ function PedestalEdition({
       <Plinth position={[0, 0, 0]} height={1.15} size={0.8} />
       {model ? (
         // a statue edition standing on the plinth (top at y = 1.15)
-        <Suspense fallback={null}>
+        <SectionAssets section="store">
           <group position-y={1.15}>
             <UploadedModel model={model} targetSize={1.15} ground />
           </group>
-        </Suspense>
+        </SectionAssets>
       ) : (
         <mesh position-y={1.62} castShadow>
           {children}

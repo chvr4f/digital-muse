@@ -4,7 +4,7 @@
 import "@/lib/lightCulling";
 import { Suspense, useEffect, useRef } from "react";
 import { useThree } from "@react-three/fiber";
-import { Environment, Lightformer, ContactShadows, useGLTF } from "@react-three/drei";
+import { Environment, Lightformer, ContactShadows } from "@react-three/drei";
 import { EffectComposer, Bloom, Noise, Vignette, N8AO, SMAA } from "@react-three/postprocessing";
 import type { EffectComposer as EffectComposerImpl } from "postprocessing";
 import Museum from "./Museum";
@@ -15,10 +15,6 @@ import { StoreGallery, MembershipRoom, FinalRoom } from "./FinalRooms";
 import { LightShaft, DustParticles, Lights } from "./Atmosphere";
 import CameraRig from "./CameraRig";
 import { world } from "@/lib/world";
-import { customModelFiles, modelUrl } from "@/lib/customModels";
-
-// warm the cache for any uploaded models so they stream in during the intro
-customModelFiles().forEach((file) => useGLTF.preload(modelUrl(file)));
 
 export default function Scene() {
   // The composer only resizes its buffers when the canvas size changes; the
@@ -29,6 +25,12 @@ export default function Scene() {
   useEffect(() => {
     composer.current?.setSize(size.width, size.height);
   }, [dpr, size]);
+
+  // every room in reach has registered its models and pictures by now (child
+  // effects run first), so the intro screen can wait for exactly those
+  useEffect(() => {
+    world.sceneStarted = true;
+  }, []);
 
   return (
     <>

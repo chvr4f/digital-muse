@@ -1,11 +1,12 @@
 "use client";
 
-import { Suspense, useMemo } from "react";
+import { useMemo } from "react";
 import * as THREE from "three";
 import { MeshReflectorMaterial } from "@react-three/drei";
 import { getMarbleMaps, getStoneWallMaps } from "@/lib/textures";
 import { CORRIDOR_MODELS } from "@/lib/customModels";
 import UploadedModel from "./UploadedModel";
+import { SectionAssets } from "./SectionAssets";
 import { world } from "@/lib/world";
 
 /**
@@ -252,11 +253,11 @@ function CorridorSculptures() {
             <Plinth position={[0, 0, 0]} />
             {model ? (
               // your uploaded statue, standing on the plinth (top at y = 1.3)
-              <Suspense fallback={null}>
+              <SectionAssets section="exhibitions">
                 <group position-y={1.3}>
                   <UploadedModel model={model} targetSize={1.8} ground />
                 </group>
-              </Suspense>
+              </SectionAssets>
             ) : (
               <mesh position-y={1.85} castShadow material={marbleWhite} rotation={[0.3 * i, 0.8 * i, 0]}>
                 {p.geo}

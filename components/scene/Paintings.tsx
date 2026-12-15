@@ -1,13 +1,15 @@
 "use client";
 
-import { Suspense, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
-import { useCursor, useTexture } from "@react-three/drei";
+import { useCursor } from "@react-three/drei";
 import { ARTWORKS, getArtworkCanvas } from "@/lib/artworks";
 import { world, damp } from "@/lib/world";
 import { PAINTING_MODELS, PAINTING_IMAGES, imageUrl } from "@/lib/customModels";
+import type { SectionId } from "@/lib/sections";
 import UploadedModel from "./UploadedModel";
+import { PicturePlaceholder, SectionAssets, useImageTexture } from "./SectionAssets";
 
 /** The picture surface, painted procedurally at runtime. */
 function ProceduralPicture({ id, width, height }: { id: number; width: number; height: number }) {
@@ -27,15 +29,11 @@ function ProceduralPicture({ id, width, height }: { id: number; width: number; h
 
 /** The picture surface, showing one of your uploaded images. */
 function ImagePicture({ url, width, height }: { url: string; width: number; height: number }) {
-  const texture = useTexture(url, (t) => {
-    const tex = t as THREE.Texture;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.anisotropy = 8;
-  });
+  const texture = useImageTexture(url);
   return (
     <mesh position-z={0.052}>
       <planeGeometry args={[width, height]} />
-      <meshStandardMaterial map={texture as THREE.Texture} roughness={0.72} metalness={0} />
+      <meshStandardMaterial map={texture} roughness={0.72} metalness={0} />
     </mesh>
   );
 }
@@ -85,12 +83,15 @@ function useGlowTexture() {
 
 export function Painting({
   id,
+  section,
   position,
   rotationY = 0,
   height = 3,
   interactive = false,
 }: {
   id: number;
+  /** The room it hangs in: its picture (or model) loads with that room's assets. */
+  section: SectionId;
   position: [number, number, number];
   rotationY?: number;
   height?: number;
@@ -156,9 +157,9 @@ export function Painting({
       >
         {customModel ? (
           // your uploaded model, mounted on the wall in place of the canvas
-          <Suspense fallback={null}>
+          <SectionAssets section={section}>
             <UploadedModel model={customModel} targetSize={height} />
-          </Suspense>
+          </SectionAssets>
         ) : (
           <>
             {showFrame && (
@@ -175,9 +176,12 @@ export function Painting({
             )}
             {/* picture surface: your uploaded image, or the procedural canvas */}
             {customImage ? (
-              <Suspense fallback={null}>
+              <SectionAssets
+                section={section}
+                fallback={<PicturePlaceholder width={width} height={height} z={0.052} />}
+              >
                 <ImagePicture url={imageUrl(customImage.file)} width={width} height={height} />
-              </Suspense>
+              </SectionAssets>
             ) : (
               <ProceduralPicture id={id} width={width} height={height} />
             )}
@@ -217,20 +221,20 @@ export default function Paintings() {
   return (
     <group>
       {/* ——— lobby: two monumental canvases per side ——— */}
-      <Painting id={0} position={[-WALL_X, 4.6, -8]} rotationY={Math.PI / 2} height={5} />
-      <Painting id={2} position={[-WALL_X, 4.4, -20]} rotationY={Math.PI / 2} height={4.4} />
-      <Painting id={1} position={[WALL_X, 4.6, -12]} rotationY={-Math.PI / 2} height={5} />
-      <Painting id={7} position={[WALL_X, 4.4, -24]} rotationY={-Math.PI / 2} height={4.4} />
+      <Painting id={0} section="welcome" position={[-WALL_X, 4.6, -8]} rotationY={Math.PI / 2} height={5} />
+      <Painting id={2} section="welcome" position={[-WALL_X, 4.4, -20]} rotationY={Math.PI / 2} height={4.4} />
+      <Painting id={1} section="welcome" position={[WALL_X, 4.6, -12]} rotationY={-Math.PI / 2} height={5} />
+      <Painting id={7} section="welcome" position={[WALL_X, 4.4, -24]} rotationY={-Math.PI / 2} height={4.4} />
 
       {/* ——— exhibition room: the interactive artwork wall (right side) ——— */}
-      <Painting id={3} position={[WALL_X, 2.9, -55.5]} rotationY={-Math.PI / 2} height={2.6} interactive />
-      <Painting id={4} position={[WALL_X, 2.9, -59.5]} rotationY={-Math.PI / 2} height={2.9} interactive />
-      <Painting id={5} position={[WALL_X, 2.9, -63.8]} rotationY={-Math.PI / 2} height={2.7} interactive />
-      <Painting id={6} position={[WALL_X, 2.9, -68]} rotationY={-Math.PI / 2} height={2.5} interactive />
+      <Painting id={3} section="work" position={[WALL_X, 2.9, -55.5]} rotationY={-Math.PI / 2} height={2.6} interactive />
+      <Painting id={4} section="work" position={[WALL_X, 2.9, -59.5]} rotationY={-Math.PI / 2} height={2.9} interactive />
+      <Painting id={5} section="work" position={[WALL_X, 2.9, -63.8]} rotationY={-Math.PI / 2} height={2.7} interactive />
+      <Painting id={6} section="work" position={[WALL_X, 2.9, -68]} rotationY={-Math.PI / 2} height={2.5} interactive />
       {/* on the freestanding partial wall */}
-      <Painting id={8} position={[-6.55, 3.1, -58]} rotationY={Math.PI / 2} height={2.8} interactive />
+      <Painting id={8} section="work" position={[-6.55, 3.1, -58]} rotationY={Math.PI / 2} height={2.8} interactive />
       {/* left wall single piece */}
-      <Painting id={9} position={[-WALL_X, 3.0, -66]} rotationY={Math.PI / 2} height={2.7} interactive />
+      <Painting id={9} section="work" position={[-WALL_X, 3.0, -66]} rotationY={Math.PI / 2} height={2.7} interactive />
     </group>
   );
 }

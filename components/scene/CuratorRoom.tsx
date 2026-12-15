@@ -6,6 +6,7 @@ import { useFrame } from "@react-three/fiber";
 import { ARTWORKS, getArtworkCanvas } from "@/lib/artworks";
 import { world, smoothstep, damp } from "@/lib/world";
 import { PAINTING_IMAGES, imageUrl } from "@/lib/customModels";
+import { PicturePlaceholder, SectionAssets, useImageTexture } from "./SectionAssets";
 
 /** Aspect (w/h) for an artwork id — the uploaded image's, or the procedural default. */
 function artAspect(id: number) {
@@ -63,20 +64,6 @@ export default function CuratorRoom() {
 
   const groupRefs = useRef<(THREE.Group | null)[]>([]);
   const organizeK = useRef(0);
-
-  const textures = useMemo(() => {
-    const loader = new THREE.TextureLoader();
-    return cards.map((c) => {
-      const custom = PAINTING_IMAGES[c.artId];
-      // real uploaded image where we have one; procedural canvas otherwise
-      const tex = custom
-        ? loader.load(imageUrl(custom.file))
-        : new THREE.CanvasTexture(getArtworkCanvas(c.artId));
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      return tex;
-    });
-  }, [cards]);
 
   // connection lines between consecutive cards of each cluster
   const lineGeometry = useMemo(() => {
@@ -150,16 +137,7 @@ export default function CuratorRoom() {
         return (
           <group key={i} ref={(el) => void (groupRefs.current[i] = el)}>
             {/* hologram canvas */}
-            <mesh>
-              <planeGeometry args={[w, h]} />
-              <meshBasicMaterial
-                map={textures[i]}
-                transparent
-                opacity={0.88}
-                side={THREE.DoubleSide}
-                toneMapped={false}
-              />
-            </mesh>
+            <CardPicture artId={c.artId} width={w} height={h} />
             {/* gold hologram frame */}
             <lineSegments>
               <edgesGeometry args={[new THREE.PlaneGeometry(w + 0.08, h + 0.08)]} />
@@ -186,6 +164,42 @@ export default function CuratorRoom() {
       {/* the "curator" — a quiet gold core pulsing at the heart of the room */}
       <CuratorCore />
     </group>
+  );
+}
+
+type CardSize = { width: number; height: number };
+
+/** A card's picture: the uploaded image (loaded with the curator's room), or the procedural canvas. */
+function CardPicture({ artId, ...size }: CardSize & { artId: number }) {
+  const custom = PAINTING_IMAGES[artId];
+  if (!custom) return <CardCanvas artId={artId} {...size} />;
+  return (
+    <SectionAssets section="curator" fallback={<PicturePlaceholder {...size} />}>
+      <CardImage url={imageUrl(custom.file)} {...size} />
+    </SectionAssets>
+  );
+}
+
+function CardImage({ url, ...size }: CardSize & { url: string }) {
+  return <CardSurface map={useImageTexture(url)} {...size} />;
+}
+
+function CardCanvas({ artId, ...size }: CardSize & { artId: number }) {
+  const map = useMemo(() => {
+    const texture = new THREE.CanvasTexture(getArtworkCanvas(artId));
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    return texture;
+  }, [artId]);
+  return <CardSurface map={map} {...size} />;
+}
+
+function CardSurface({ map, width, height }: CardSize & { map: THREE.Texture }) {
+  return (
+    <mesh>
+      <planeGeometry args={[width, height]} />
+      <meshBasicMaterial map={map} transparent opacity={0.88} side={THREE.DoubleSide} toneMapped={false} />
+    </mesh>
   );
 }
 

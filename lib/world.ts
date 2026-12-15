@@ -10,6 +10,8 @@ export const world = {
   mouse: { x: 0, y: 0 },
   /** Set when the preloader has fully revealed the scene (ms timestamp). */
   revealedAt: 0,
+  /** The 3D scene has mounted and asked for the first rooms' models and pictures. */
+  sceneStarted: false,
   /** Coarse pointer / small screen — used to dial effects down. */
   isMobile: false,
   /** DOM callback the 3D layer invokes when a painting is clicked. */

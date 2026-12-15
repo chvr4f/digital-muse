@@ -7,6 +7,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { world, tickerTime } from "@/lib/world";
 import { nearestSection, registerScroller, sectionIndex } from "@/lib/sections";
+import { noteSectionVisited, resetVisitedSections } from "@/lib/sectionAssets";
 import Nav from "./ui/Nav";
 import Overlay from "./ui/Overlay";
 import Loader from "./ui/Loader";
@@ -46,6 +47,8 @@ export default function Experience() {
     // coming back from /signup etc. must not resume the previous visit's walk
     world.progress = 0;
     world.revealedAt = 0;
+    world.sceneStarted = false;
+    resetVisitedSections();
     world.paused = false;
     world.cameraMoving = true;
     world.restProgress = 0;
@@ -78,6 +81,8 @@ export default function Experience() {
       world.progress = l.limit > 0 ? l.scroll / l.limit : 0;
       const near = nearestSection(l.scroll);
       world.restProgress = near && l.limit > 0 ? near.y / l.limit : world.progress;
+      // rooms load their models and pictures one section ahead of the visitor
+      noteSectionVisited(near?.index ?? 0);
       // the look-around belongs to The Work; leaving the room turns the camera back
       if (near?.index !== PAN_SECTION) world.pan = 0;
     };

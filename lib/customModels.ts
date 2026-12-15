@@ -197,16 +197,6 @@ export function imageUrl(file: string): string {
   return `/${file}`;
 }
 
-/** All model files referenced above — used to preload them up front. */
-export function customModelFiles(): string[] {
-  const files: string[] = [];
-  if (SCULPTURE_MODEL) files.push(SCULPTURE_MODEL.file);
-  for (const m of Object.values(PAINTING_MODELS)) files.push(m.file);
-  for (const m of CORRIDOR_MODELS) if (m) files.push(m.file);
-  for (const m of STORE_MODELS) if (m) files.push(m.file);
-  return files;
-}
-
 /** Resolve a manifest `file` to a URL Next serves from `public/`. */
 export function modelUrl(file: string): string {
   return file.startsWith("/") ? file : `/models/${file}`;
