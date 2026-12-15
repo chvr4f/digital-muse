@@ -34,10 +34,8 @@ export type CustomModel = {
  *
  *   export const SCULPTURE_MODEL: CustomModel | null = { file: "muse.glb", fitAxis: "height" };
  */
-export const SCULPTURE_MODEL: CustomModel | null = {
-  file: "fallen_angel.glb",
-  fitAxis: "height",
-};
+// The Fallen Angel was removed (Sketchfab Standard license): the built-in knot stands here.
+export const SCULPTURE_MODEL: CustomModel | null = null;
 
 /**
  * Replace paintings by their artwork id (see `lib/artworks.ts`). Any id you
@@ -61,14 +59,14 @@ export const PAINTING_MODELS: Record<number, CustomModel> = {};
  *   ];
  */
 export const CORRIDOR_MODELS: (CustomModel | null)[] = [
-  // plinth 1 (z −34, left) — Nike, a dramatic full figure to open the corridor
-  { file: "nike.glb", fitAxis: "height", scale: 1.1 },
+  // plinth 1 (z −34, left) — built-in study (Nike was removed: NonCommercial license)
+  null,
   // plinth 2 (z −38.5, right) — Venus, the classical standing ideal
   { file: "venus.glb", fitAxis: "height" },
   // plinth 3 (z −43, left) — Rodin's Thinker (seated), sized down a touch
   { file: "thinker.glb", fitAxis: "height", scale: 0.92 },
-  // plinth 4 (z −46.5, right) — Antinous, a bust: much smaller than the figures
-  { file: "antinous.glb", fitAxis: "height", scale: 0.6 },
+  // plinth 4 (z −46.5, right) — built-in study (Antinous was removed: NonCommercial license)
+  null,
 ];
 
 /**
@@ -77,7 +75,8 @@ export const CORRIDOR_MODELS: (CustomModel | null)[] = [
  * abstract gold shape.
  */
 export const STORE_MODELS: (CustomModel | null)[] = [
-  { file: "fallen_angel.glb", fitAxis: "height" },
+  // pedestal 1 — built-in gold shape (The Fallen Angel was removed: Sketchfab Standard license)
+  null,
   { file: "angel_wings.glb", fitAxis: "height" },
 ];
 

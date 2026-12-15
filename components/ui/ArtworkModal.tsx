@@ -144,12 +144,21 @@ export default function ArtworkModal({
               <p className="mt-3 text-xs uppercase tracking-[0.25em] text-bone/40">{art.medium}</p>
               <div className="gilt-rule my-7 w-20" />
               <p className="text-sm font-light leading-[1.9] text-bone/65 md:text-[0.9375rem]">{art.story}</p>
-              <a
-                href="#"
-                className="mt-9 inline-block border-b border-gilt/50 pb-1 text-[0.6875rem] uppercase tracking-[0.3em] text-gilt transition-colors duration-300 hover:border-gilt"
-              >
-                Acquire this piece
-              </a>
+              <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3">
+                {/* TODO: point at the real acquisition flow. Until then a bare "#" would throw the page
+                    back to the top behind the viewer, so the click is held. */}
+                <a
+                  href="#"
+                  onClick={(e) => e.preventDefault()}
+                  className="inline-block border-b border-gilt/50 pb-1 text-[0.6875rem] uppercase tracking-[0.3em] text-gilt transition-colors duration-300 hover:border-gilt"
+                >
+                  Acquire this piece
+                </a>
+                {/* the wall holds public-domain museum works shown as examples, not stock for sale */}
+                <span className="rounded-full border border-bone/15 px-3 py-1 text-[0.5625rem] uppercase tracking-[0.28em] text-bone/50">
+                  Demo piece
+                </span>
+              </div>
             </motion.div>
           </div>
         </motion.div>

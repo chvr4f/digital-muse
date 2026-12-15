@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import PlaceholderPage, { Actions, Lede } from "@/components/ui/PlaceholderPage";
-import { PLANS, findPlan, signupHref } from "@/lib/plans";
+import { PLANS, findPlan, parseBilling, signupHref } from "@/lib/plans";
 
 export const metadata: Metadata = { title: "Start your museum" };
 
-// Placeholder until accounts exist: shows the chosen plan (?plan=resident|curator|patron).
+// Placeholder until accounts exist: shows the chosen plan (?plan=resident|curator|patron&billing=yearly).
 export default async function SignupPage({
   searchParams,
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const { plan } = await searchParams;
+  const { plan, billing: billingParam } = await searchParams;
   const selected = findPlan(typeof plan === "string" ? plan : undefined) ?? PLANS[0];
+  const billing = parseBilling(typeof billingParam === "string" ? billingParam : undefined);
+  const price = selected.price[billing];
 
   return (
     <PlaceholderPage
@@ -31,7 +33,7 @@ export default async function SignupPage({
           return (
             <Link
               key={p.slug}
-              href={signupHref(p.slug)}
+              href={signupHref(p.slug, billing)}
               replace
               scroll={false}
               aria-current={active ? "true" : undefined}
@@ -48,8 +50,8 @@ export default async function SignupPage({
       <div className="mt-8 w-full max-w-sm rounded-sm border border-gilt/40 bg-[#141210]/70 p-7 text-left backdrop-blur-md">
         <p className="text-[0.625rem] uppercase tracking-[0.35em] text-gilt">{selected.tier}</p>
         <p className="font-display mt-4 text-5xl font-light text-bone">
-          {selected.price}
-          <span className="ml-2 align-middle text-xs tracking-widest text-bone/40">{selected.cadence}</span>
+          {price.amount}
+          <span className="ml-2 align-middle text-xs tracking-widest text-bone/40">{price.cadence}</span>
         </p>
         <p className="mt-4 text-[0.8125rem] font-light leading-relaxed text-bone/55">{selected.copy}</p>
         <ul className="mt-6 space-y-2.5 border-t border-bone/10 pt-6">

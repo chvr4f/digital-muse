@@ -12,7 +12,8 @@ import {
   scrollToSection,
   sectionIndex,
 } from "@/lib/sections";
-import { PLANS, signupHref } from "@/lib/plans";
+import { signupHref } from "@/lib/plans";
+import Pricing from "@/components/ui/Pricing";
 import SiteFooter from "@/components/ui/SiteFooter";
 
 gsap.registerPlugin(ScrollTrigger);
@@ -284,7 +285,7 @@ export default function Overlay() {
       {/* ——— 6 · membership ——— */}
       <section data-panel="6" className="pointer-events-none fixed inset-x-0 top-(--header-h) bottom-0 z-20 flex items-center-safe justify-center">
         <div className="w-full max-w-5xl px-6">
-          <div className="mb-6 text-center md:mb-14 md:short:mb-8">
+          <div className="mb-5 text-center md:mb-8 md:short:mb-4">
             <p data-rv className="museum-label mb-5">
               06 — Membership
             </p>
@@ -292,47 +293,7 @@ export default function Overlay() {
               Choose your wing.
             </h2>
           </div>
-          {/* phones: one card at a time, swipe sideways (the next card peeks in); md+: three columns */}
-          <div className="pointer-events-auto -mx-6 flex snap-x snap-mandatory scroll-px-6 gap-3 overflow-x-auto px-6 [scrollbar-width:none] md:pointer-events-none md:mx-0 md:grid md:grid-cols-3 md:gap-6 md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
-            {PLANS.map((p) => (
-              <div
-                key={p.tier}
-                data-rv
-                className={`pointer-events-auto w-[80%] shrink-0 snap-center rounded-sm border p-5 backdrop-blur-md transition-colors duration-500 md:w-auto md:p-9 md:short:p-7 ${
-                  p.featured
-                    ? "border-gilt/60 bg-[#141210]/70 shadow-[0_0_60px_-20px_rgba(201,169,110,0.35)]"
-                    : "border-bone/10 bg-[#0e0e10]/60 hover:border-bone/25"
-                }`}
-              >
-                <p className={`text-[0.625rem] uppercase tracking-[0.35em] ${p.featured ? "text-gilt" : "text-bone/50"}`}>
-                  {p.tier}
-                </p>
-                <p className="font-display mt-3 text-4xl font-light text-bone md:mt-5 md:text-5xl md:short:mt-4">
-                  {p.price}
-                  <span className="ml-2 align-middle text-xs tracking-widest text-bone/40">{p.cadence}</span>
-                </p>
-                <p className="mt-3 text-[0.8125rem] font-light leading-relaxed text-bone/55 md:mt-4 md:min-h-14">{p.copy}</p>
-                <ul className="mt-6 hidden space-y-2.5 border-t border-bone/10 pt-6 md:block short:mt-5 short:pt-5">
-                  {p.features.map((f) => (
-                    <li key={f} className="flex items-baseline gap-3 text-[0.8125rem] font-light text-bone/70">
-                      <span className="text-[0.5rem] text-gilt">◆</span>
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                <Link
-                  href={signupHref(p.slug)}
-                  className={`mt-5 block rounded-full py-3 text-center text-[0.6875rem] uppercase tracking-[0.28em] transition-all duration-500 md:mt-8 md:short:mt-6 ${
-                    p.featured
-                      ? "bg-linear-to-r from-[#ddc294] to-[#b9945c] text-[#0c0b09] hover:brightness-110"
-                      : "border border-bone/20 text-bone/80 hover:border-gilt/60 hover:text-gilt"
-                  }`}
-                >
-                  {p.cta}
-                </Link>
-              </div>
-            ))}
-          </div>
+          <Pricing />
         </div>
       </section>
 

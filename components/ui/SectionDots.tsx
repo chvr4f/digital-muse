@@ -40,9 +40,10 @@ export default function SectionDots() {
               <SectionLink
                 section={section.id}
                 aria-current={current ? "true" : undefined}
-                className="group flex items-center gap-3 py-1.5 pl-3 outline-none"
+                className="group relative flex items-center py-1.5 pl-3 outline-none"
               >
-                <span className="whitespace-nowrap text-[0.5625rem] uppercase tracking-[0.35em] text-bone/70 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
+                {/* out of the link's box and click-through, so the hidden names don't cover the paintings behind */}
+                <span className="pointer-events-none absolute right-full whitespace-nowrap text-[0.5625rem] uppercase tracking-[0.35em] text-bone/70 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
                   {section.label}
                 </span>
                 <span className="flex h-2.5 w-2.5 items-center justify-center">

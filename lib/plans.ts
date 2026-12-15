@@ -1,11 +1,15 @@
 /** Membership tiers, shared by the landing page's pricing section and /signup. */
 export type PlanSlug = "resident" | "curator" | "patron";
 
+/** How a paid plan is billed. Yearly is two months free. */
+export type Billing = "monthly" | "yearly";
+export const BILLINGS: Billing[] = ["monthly", "yearly"];
+
 export interface Plan {
   slug: PlanSlug;
   tier: string;
-  price: string;
-  cadence: string;
+  /** What it costs, per billing period. */
+  price: Record<Billing, { amount: string; cadence: string }>;
   copy: string;
   features: string[];
   featured: boolean;
@@ -16,8 +20,10 @@ export const PLANS: Plan[] = [
   {
     slug: "resident",
     tier: "Resident",
-    price: "Free",
-    cadence: "forever",
+    price: {
+      monthly: { amount: "Free", cadence: "forever" },
+      yearly: { amount: "Free", cadence: "forever" },
+    },
     copy: "One exhibition room, twenty artworks, the full architecture.",
     features: ["1 exhibition room", "20 artworks", "Muse subdomain"],
     featured: false,
@@ -26,8 +32,10 @@ export const PLANS: Plan[] = [
   {
     slug: "curator",
     tier: "Curator",
-    price: "$19",
-    cadence: "per month",
+    price: {
+      monthly: { amount: "$19", cadence: "per month" },
+      yearly: { amount: "$190", cadence: "per year" },
+    },
     copy: "The working artist's museum — unlimited rooms, AI curation, your own door.",
     features: ["Unlimited rooms", "AI curator", "Custom domain", "Visitor analytics"],
     featured: true,
@@ -36,8 +44,10 @@ export const PLANS: Plan[] = [
   {
     slug: "patron",
     tier: "Patron",
-    price: "$49",
-    cadence: "per month",
+    price: {
+      monthly: { amount: "$49", cadence: "per month" },
+      yearly: { amount: "$490", cadence: "per year" },
+    },
     copy: "For studios and estates. Integrated store, team seats, white glove onboarding.",
     features: ["Everything in Curator", "Integrated store", "5 team seats", "Priority support"],
     featured: false,
@@ -49,6 +59,15 @@ export function findPlan(slug: string | undefined) {
   return PLANS.find((p) => p.slug === slug);
 }
 
-export function signupHref(slug?: PlanSlug) {
-  return slug ? `/signup?plan=${slug}` : "/signup";
+/** Monthly unless the value says yearly (e.g. a ?billing= query value). */
+export function parseBilling(value: string | undefined): Billing {
+  return value === "yearly" ? "yearly" : "monthly";
+}
+
+export function signupHref(slug?: PlanSlug, billing: Billing = "monthly") {
+  const query = new URLSearchParams();
+  if (slug) query.set("plan", slug);
+  if (billing === "yearly") query.set("billing", billing);
+  const search = query.toString();
+  return search ? `/signup?${search}` : "/signup";
 }
