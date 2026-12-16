@@ -1,0 +1,315 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { fieldIssues, firstIssue, member, SIGNED_OUT, UNEXPECTED, type Failure, type Result } from "@/lib/actions";
+import { uuidSchema } from "@/lib/validation/onboarding";
+import {
+  artworkUpdateSchema,
+  avatarSchema,
+  idsSchema,
+  layoutSchema,
+  museumSettingsSchema,
+  newRoomSchema,
+  profileSchema,
+  roomOrderSchema,
+  roomUpdateSchema,
+} from "@/lib/validation/studio";
+import {
+  ROOM_COLUMNS,
+  STUDIO_ARTWORK_COLUMNS,
+  type StudioArtwork,
+  type StudioMuseum,
+  type StudioPlacement,
+  type StudioRoom,
+} from "./types";
+
+type FieldFailure = Failure & { fields?: Record<string, string> };
+
+const MUSEUM_COLUMNS = "id, name, slug, room_style, is_published";
+
+/** Studio pages read fresh data after any change (the sidebar counts included). */
+const refreshStudio = () => revalidatePath("/studio", "layout");
+
+/** Storage path of a file in the member's folder, from its public URL. */
+function ownPath(url: string | null | undefined, userId: string) {
+  const marker = "/storage/v1/object/public/artworks/";
+  const at = url?.indexOf(marker) ?? -1;
+  if (!url || at < 0) return null;
+  const path = decodeURIComponent(url.slice(at + marker.length));
+  return path.startsWith(`${userId}/`) ? path : null;
+}
+
+// ———————————————————————————— artworks ————————————————————————————
+
+export async function updateArtwork(input: unknown): Promise<Result<{ artwork: StudioArtwork }> | FieldFailure> {
+  const parsed = artworkUpdateSchema.safeParse(input);
+  if (!parsed.success) return fieldIssues(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+
+  const { id, ...fields } = parsed.data;
+  const { data, error } = await ctx.supabase
+    .from("artworks")
+    .update(fields)
+    .eq("id", id)
+    .select(STUDIO_ARTWORK_COLUMNS)
+    .maybeSingle();
+  if (error) {
+    console.error("[studio] update artwork", error);
+    return UNEXPECTED;
+  }
+  if (!data) return { ok: false, code: "not_found", error: "That piece is no longer in your museum." };
+  refreshStudio();
+  return { ok: true, artwork: data };
+}
+
+/** Deletes pieces (and their files). They come off every wall they hung on. */
+export async function deleteArtworks(input: unknown): Promise<Result<{ ids: string[] }>> {
+  const parsed = idsSchema.safeParse(input);
+  if (!parsed.success) return firstIssue(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+
+  const { data, error } = await ctx.supabase
+    .from("artworks")
+    .delete()
+    .in("id", parsed.data)
+    .select("id, image_path, thumb_path");
+  if (error) {
+    console.error("[studio] delete artworks", error);
+    return UNEXPECTED;
+  }
+  const paths = data.flatMap((a) => [a.image_path, a.thumb_path]).filter((p): p is string => Boolean(p));
+  if (paths.length) {
+    const { error: storageError } = await ctx.supabase.storage.from("artworks").remove(paths);
+    // the rows are gone either way; a stray file only costs storage
+    if (storageError) console.error("[studio] remove files", storageError);
+  }
+  refreshStudio();
+  return { ok: true, ids: data.map((a) => a.id) };
+}
+
+// ———————————————————————————— rooms ————————————————————————————
+
+async function ownMuseumId(ctx: NonNullable<Awaited<ReturnType<typeof member>>>) {
+  const { data } = await ctx.supabase.from("museums").select("id").eq("owner_id", ctx.userId).maybeSingle();
+  return data?.id ?? null;
+}
+
+export async function createRoom(input: unknown): Promise<Result<{ room: StudioRoom }>> {
+  const parsed = newRoomSchema.safeParse(input);
+  if (!parsed.success) return firstIssue(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+  const museumId = await ownMuseumId(ctx);
+  if (!museumId) return UNEXPECTED;
+
+  // new rooms go after the last one
+  const { data: last } = await ctx.supabase
+    .from("rooms")
+    .select("order_index")
+    .eq("museum_id", museumId)
+    .order("order_index", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  const { data, error } = await ctx.supabase
+    .from("rooms")
+    .insert({ museum_id: museumId, name: parsed.data.name, order_index: (last?.order_index ?? -1) + 1 })
+    .select(ROOM_COLUMNS)
+    .single();
+  if (error) {
+    if (error.message === "plan_limit:rooms") {
+      return { ok: false, code: "plan_limit", error: "Your plan has one room. Curators open as many as they like." };
+    }
+    console.error("[studio] create room", error);
+    return UNEXPECTED;
+  }
+  refreshStudio();
+  return { ok: true, room: data };
+}
+
+export async function updateRoom(input: unknown): Promise<Result<{ room: StudioRoom }>> {
+  const parsed = roomUpdateSchema.safeParse(input);
+  if (!parsed.success) return firstIssue(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+
+  const { id, ...fields } = parsed.data;
+  if (fields.name === undefined && fields.style === undefined) return { ok: false, error: "Nothing to save." };
+  const { data, error } = await ctx.supabase.from("rooms").update(fields).eq("id", id).select(ROOM_COLUMNS).maybeSingle();
+  if (error) {
+    console.error("[studio] update room", error);
+    return UNEXPECTED;
+  }
+  if (!data) return { ok: false, code: "not_found", error: "That room is no longer in your museum." };
+  refreshStudio();
+  return { ok: true, room: data };
+}
+
+/** Takes a room down (its pieces stay in the collection). The last room stays. */
+export async function deleteRoom(raw: unknown): Promise<Result> {
+  const parsed = uuidSchema.safeParse(raw);
+  if (!parsed.success) return firstIssue(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+  const museumId = await ownMuseumId(ctx);
+  if (!museumId) return UNEXPECTED;
+
+  const { count } = await ctx.supabase.from("rooms").select("id", { count: "exact", head: true }).eq("museum_id", museumId);
+  if ((count ?? 0) <= 1) return { ok: false, error: "A museum keeps at least one room." };
+
+  const { data, error } = await ctx.supabase.from("rooms").delete().eq("id", parsed.data).select("id");
+  if (error) {
+    console.error("[studio] delete room", error);
+    return UNEXPECTED;
+  }
+  if (!data.length) return { ok: false, code: "not_found", error: "That room is no longer in your museum." };
+  refreshStudio();
+  return { ok: true };
+}
+
+export async function reorderRooms(input: unknown): Promise<Result> {
+  const parsed = roomOrderSchema.safeParse(input);
+  if (!parsed.success) return firstIssue(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+
+  const { error } = await ctx.supabase.rpc("reorder_rooms", { p_rooms: parsed.data });
+  if (error) {
+    if (error.code === "P0002") return { ok: false, code: "not_found", error: "Those rooms aren't all yours." };
+    console.error("[studio] reorder rooms", error);
+    return UNEXPECTED;
+  }
+  refreshStudio();
+  return { ok: true };
+}
+
+/** Saves a room's walls in one go, so swaps and moves never half-apply. */
+export async function saveLayout(input: unknown): Promise<Result<{ placements: StudioPlacement[] }>> {
+  const parsed = layoutSchema.safeParse(input);
+  if (!parsed.success) return firstIssue(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+
+  const { roomId, slots } = parsed.data;
+  const { data, error } = await ctx.supabase.rpc("save_room_layout", { p_room: roomId, p_layout: slots });
+  if (error) {
+    if (error.code === "P0002") return { ok: false, code: "not_found", error: "That room is no longer in your museum." };
+    if (error.code === "42501") return { ok: false, error: "One of those pieces isn't in your collection." };
+    if (error.code === "23503") return { ok: false, error: "One of those pieces was just deleted." };
+    console.error("[studio] save layout", error);
+    return UNEXPECTED;
+  }
+  refreshStudio();
+  return {
+    ok: true,
+    placements: data.map(({ id, room_id, artwork_id, wall_slot }) => ({ id, room_id, artwork_id, wall_slot })),
+  };
+}
+
+// ———————————————————————————— profile ————————————————————————————
+
+export async function updateProfile(
+  input: unknown,
+): Promise<Result<{ profile: { display_name: string | null; bio: string | null } }> | FieldFailure> {
+  const parsed = profileSchema.safeParse(input);
+  if (!parsed.success) return fieldIssues(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+
+  const { data, error } = await ctx.supabase
+    .from("profiles")
+    .update(parsed.data)
+    .eq("id", ctx.userId)
+    .select("display_name, bio")
+    .single();
+  if (error) {
+    console.error("[studio] update profile", error);
+    return UNEXPECTED;
+  }
+  refreshStudio();
+  return { ok: true, profile: data };
+}
+
+/** Points the profile at a newly uploaded avatar and deletes the previous one. */
+export async function setAvatar(input: unknown): Promise<Result<{ avatarUrl: string }>> {
+  const parsed = avatarSchema.safeParse(input);
+  if (!parsed.success) return firstIssue(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+
+  const path = `${ctx.userId}/avatar-${parsed.data.id}.${parsed.data.ext}`;
+  const bucket = ctx.supabase.storage.from("artworks");
+  const avatarUrl = bucket.getPublicUrl(path).data.publicUrl;
+  const { data: before } = await ctx.supabase.from("profiles").select("avatar_url").eq("id", ctx.userId).single();
+
+  const { error } = await ctx.supabase.from("profiles").update({ avatar_url: avatarUrl }).eq("id", ctx.userId);
+  if (error) {
+    await bucket.remove([path]);
+    console.error("[studio] set avatar", error);
+    return UNEXPECTED;
+  }
+  const old = ownPath(before?.avatar_url, ctx.userId);
+  if (old && old !== path) await bucket.remove([old]);
+  refreshStudio();
+  return { ok: true, avatarUrl };
+}
+
+export async function removeAvatar(): Promise<Result> {
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+  const { data: before } = await ctx.supabase.from("profiles").select("avatar_url").eq("id", ctx.userId).single();
+  const { error } = await ctx.supabase.from("profiles").update({ avatar_url: null }).eq("id", ctx.userId);
+  if (error) return UNEXPECTED;
+  const old = ownPath(before?.avatar_url, ctx.userId);
+  if (old) await ctx.supabase.storage.from("artworks").remove([old]);
+  refreshStudio();
+  return { ok: true };
+}
+
+// ———————————————————————————— museum ————————————————————————————
+
+export async function updateMuseum(input: unknown): Promise<Result<{ museum: StudioMuseum }> | FieldFailure> {
+  const parsed = museumSettingsSchema.safeParse(input);
+  if (!parsed.success) return fieldIssues(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+
+  const { data, error } = await ctx.supabase
+    .from("museums")
+    .update(parsed.data)
+    .eq("owner_id", ctx.userId)
+    .select(MUSEUM_COLUMNS)
+    .maybeSingle();
+  if (error) {
+    if (error.code === "23505") {
+      return { ok: false, code: "conflict", fields: { slug: "Another museum already lives there." }, error: "That address is taken." };
+    }
+    if (error.code === "23514") return { ok: false, fields: { slug: "That address can't be used." }, error: "That address can't be used." };
+    console.error("[studio] update museum", error);
+    return UNEXPECTED;
+  }
+  if (!data) return UNEXPECTED;
+  refreshStudio();
+  return { ok: true, museum: data };
+}
+
+/** Opens the museum to visitors, or closes it to a private preview. */
+export async function setMuseumOpen(raw: unknown): Promise<Result<{ museum: StudioMuseum }>> {
+  const parsed = z.boolean().safeParse(raw);
+  if (!parsed.success) return { ok: false, error: "Choose open or closed." };
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+
+  const { data, error } = await ctx.supabase
+    .from("museums")
+    .update({ is_published: parsed.data })
+    .eq("owner_id", ctx.userId)
+    .select(MUSEUM_COLUMNS)
+    .maybeSingle();
+  if (error || !data) return UNEXPECTED;
+  refreshStudio();
+  return { ok: true, museum: data };
+}

@@ -82,3 +82,52 @@ export const PLAN_LIMITS: Record<PlanSlug, { artworks: number | null; rooms: num
 export function isPlanSlug(value: unknown): value is PlanSlug {
   return value === "resident" || value === "curator" || value === "patron";
 }
+
+const RANK: Record<PlanSlug, number> = { resident: 0, curator: 1, patron: 2 };
+
+/** Does `plan` include what `needed` unlocks? */
+export function planIncludes(plan: PlanSlug, needed: PlanSlug) {
+  return RANK[plan] >= RANK[needed];
+}
+
+/** The plans above this one, cheapest first (upgrade buttons). */
+export function plansAbove(plan: PlanSlug) {
+  return PLANS.filter((p) => RANK[p.slug] > RANK[plan]);
+}
+
+/** Studio features that belong to a paid plan. They stay visible to everyone, with the plan that opens them. */
+export type StudioFeature = { id: "analytics" | "ai-curator" | "store" | "domain"; name: string; plan: PlanSlug; blurb: string };
+
+export const STUDIO_FEATURES: StudioFeature[] = [
+  {
+    id: "analytics",
+    name: "Analytics",
+    plan: "curator",
+    blurb: "See who walks through: visits, time in each room, and the pieces people stop in front of.",
+  },
+  {
+    id: "ai-curator",
+    name: "AI Curator",
+    plan: "curator",
+    blurb: "Tag your pieces from their images and let a curator hang each room by colour, theme or year.",
+  },
+  {
+    id: "store",
+    name: "Store",
+    plan: "patron",
+    blurb: "Sell from the wall: a Buy button on pieces you mark for sale, with checkout handled for you.",
+  },
+  {
+    id: "domain",
+    name: "Custom domain",
+    plan: "curator",
+    blurb: "Open your museum at your own address, like gallery.yourname.com, instead of a Muse subdomain.",
+  },
+];
+
+/** "Your Resident museum holds 20 pieces." */
+export function artworkLimitMessage(plan: PlanSlug) {
+  const limit = PLAN_LIMITS[plan].artworks;
+  const tier = findPlan(plan)?.tier ?? "Resident";
+  return limit === null ? "" : `Your ${tier} museum holds ${limit} pieces.`;
+}

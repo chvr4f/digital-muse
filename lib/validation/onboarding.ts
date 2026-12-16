@@ -17,7 +17,7 @@ export const museumNameSchema = z.object({
   slug,
 });
 
-const hex = z.string().regex(/^#[0-9a-f]{6}$/);
+export const hex = z.string().regex(/^#[0-9a-f]{6}$/);
 
 /** What the browser reports after uploading an image and its thumbnail. */
 export const newArtworkSchema = z.object({
@@ -31,7 +31,7 @@ export const newArtworkSchema = z.object({
 });
 
 /** Optional text: blank means "not set". */
-const text = (max: number, message: string) =>
+export const text = (max: number, message: string) =>
   z
     .string()
     .trim()
@@ -39,23 +39,24 @@ const text = (max: number, message: string) =>
     .transform((v) => (v === "" ? null : v))
     .nullable();
 
-const centimetres = z
+export const centimetres = z
   .number({ error: "Use a number of centimetres." })
   .positive("Use a size above zero.")
   .max(99999, "That's larger than any wall.")
   .transform((v) => Math.round(v * 10) / 10)
   .nullable();
 
+export const year = z
+  .int({ error: "Use a year like 2024." })
+  .min(1, "Use a year like 2024.")
+  .max(3000, "Use a year like 2024.")
+  .nullable();
+
 /** The quick-details grid saves one or more fields at a time. */
 export const artworkDetailsSchema = z.object({
   id: z.uuid(),
   title: text(200, "Keep the title under 200 characters.").optional(),
-  year: z
-    .int({ error: "Use a year like 2024." })
-    .min(1, "Use a year like 2024.")
-    .max(3000, "Use a year like 2024.")
-    .nullable()
-    .optional(),
+  year: year.optional(),
   medium: text(120, "Keep the medium under 120 characters.").optional(),
   width_cm: centimetres.optional(),
   height_cm: centimetres.optional(),

@@ -1,0 +1,194 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { STUDIO_FEATURES, findPlan, planIncludes, type PlanSlug } from "@/lib/plans";
+import { museumDomain } from "@/lib/slug";
+import SignOutButton from "@/components/member/SignOutButton";
+import Dialog, { CloseButton } from "./Dialog";
+import { UpgradeProvider, useUpgrade } from "./Upgrade";
+import { Badge, ProgressLine } from "./ui";
+
+const NAV = [
+  { href: "/studio", label: "Home" },
+  { href: "/studio/artworks", label: "Artworks" },
+  { href: "/studio/rooms", label: "Rooms" },
+  { href: "/studio/settings", label: "Settings" },
+] as const;
+
+export type ShellData = {
+  museum: { name: string; slug: string; is_published: boolean };
+  plan: PlanSlug;
+  requestedPlan: PlanSlug | null;
+  email: string | null;
+  artworkCount: number;
+  artworkLimit: number | null;
+};
+
+function isActive(pathname: string, href: string) {
+  return href === "/studio" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function Sidebar({ data, onNavigate }: { data: ShellData; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  const upgrade = useUpgrade();
+  const tier = findPlan(data.plan);
+
+  return (
+    <div className="flex min-h-full flex-col gap-10 px-6 py-8">
+      <Link href="/" onClick={onNavigate} className="font-display text-2xl tracking-[0.32em] text-bone">
+        MUSE
+      </Link>
+
+      <div className="flex flex-col gap-2">
+        <p className="text-[0.5625rem] uppercase tracking-[0.35em] text-bone/40">Your museum</p>
+        <p className="font-display text-xl font-light leading-tight text-bone">{data.museum.name}</p>
+        <p className="flex items-center gap-2 text-xs font-light text-bone/50">
+          <span
+            aria-hidden
+            className={`h-1.5 w-1.5 rounded-full ${data.museum.is_published ? "bg-gilt" : "bg-bone/30"}`}
+          />
+          {data.museum.is_published ? "Open to visitors" : "Private preview"}
+        </p>
+        <p className="truncate text-xs font-light text-bone/35">{museumDomain(data.museum.slug)}</p>
+      </div>
+
+      <nav aria-label="Studio" className="flex flex-col gap-1">
+        {NAV.map((item) => {
+          const active = isActive(pathname, item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={`group relative flex items-center justify-between py-2.5 pl-4 text-[0.6875rem] uppercase tracking-[0.3em] transition-colors ${
+                active ? "text-gilt" : "text-bone/65 hover:text-bone"
+              }`}
+            >
+              <span
+                aria-hidden
+                className={`absolute left-0 top-1/2 h-4 w-px -translate-y-1/2 transition-colors ${
+                  active ? "bg-gilt" : "bg-transparent group-hover:bg-bone/30"
+                }`}
+              />
+              {item.label}
+              {item.href === "/studio/artworks" ? (
+                <span className="text-[0.625rem] tracking-[0.15em] text-bone/35">{data.artworkCount}</span>
+              ) : null}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="flex flex-col gap-1">
+        <p className="mb-2 text-[0.5625rem] uppercase tracking-[0.35em] text-bone/35">Grow your museum</p>
+        {STUDIO_FEATURES.map((feature) => {
+          const included = planIncludes(data.plan, feature.plan);
+          return (
+            <button
+              key={feature.id}
+              type="button"
+              onClick={() => {
+                onNavigate?.();
+                upgrade({ title: feature.name, blurb: feature.blurb, plan: feature.plan, included });
+              }}
+              className="flex items-center justify-between gap-2 whitespace-nowrap py-2 pl-3 text-left text-[0.6875rem] uppercase tracking-[0.16em] text-bone/45 transition-colors hover:text-bone/80"
+            >
+              <span className="flex items-center gap-2">
+                {included ? null : (
+                  <svg aria-hidden viewBox="0 0 12 12" className="h-2.5 w-2.5 text-bone/35">
+                    <path d="M3 5V3.6a3 3 0 0 1 6 0V5" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                    <rect x="2" y="5" width="8" height="6" rx="1" fill="currentColor" />
+                  </svg>
+                )}
+                {feature.name}
+              </span>
+              <Badge tone={included ? "muted" : "gilt"}>{included ? "Soon" : findPlan(feature.plan)?.tier}</Badge>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-auto flex flex-col gap-5 border-t border-bone/10 pt-6">
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-[0.625rem] uppercase tracking-[0.3em] text-bone/70">{tier?.tier} plan</span>
+            {data.plan !== "patron" ? (
+              <Link href="/pricing" onClick={onNavigate} className="nav-link text-[0.625rem] uppercase tracking-[0.3em] text-gilt">
+                Upgrade
+              </Link>
+            ) : null}
+          </div>
+          {data.artworkLimit !== null ? (
+            <>
+              <ProgressLine value={Math.min(1, data.artworkCount / data.artworkLimit)} />
+              <p className="text-[0.6875rem] font-light text-bone/45">
+                {data.artworkCount} of {data.artworkLimit} pieces
+              </p>
+            </>
+          ) : (
+            <p className="text-[0.6875rem] font-light text-bone/45">{data.artworkCount} pieces · no limit</p>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="min-w-0 truncate text-[0.6875rem] font-light text-bone/40">{data.email}</span>
+          <SignOutButton />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The studio frame: a sidebar on wide screens, a top bar with a slide-in menu on phones. */
+export default function StudioShell({ data, children }: { data: ShellData; children: ReactNode }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
+  const current = NAV.find((item) => isActive(pathname, item.href))?.label ?? "Studio";
+
+  return (
+    <UpgradeProvider requested={data.requestedPlan}>
+      <div className="relative isolate min-h-screen">
+        <div aria-hidden className="skylight fixed inset-0 -z-10" />
+
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto border-r border-bone/10 bg-ink/55 backdrop-blur-md lg:block">
+          <Sidebar data={data} />
+        </aside>
+
+        <div className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-bone/10 bg-ink/80 px-5 backdrop-blur-md lg:hidden">
+          <Link href="/" className="font-display text-xl tracking-[0.32em] text-bone">
+            MUSE
+          </Link>
+          <span className="text-[0.625rem] uppercase tracking-[0.3em] text-bone/50">{current}</span>
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            className="flex items-center gap-2 text-[0.625rem] uppercase tracking-[0.3em] text-bone/80"
+          >
+            <span aria-hidden className="flex w-4 flex-col gap-1">
+              <span className="h-px bg-current" />
+              <span className="h-px bg-current" />
+              <span className="h-px bg-current" />
+            </span>
+            Menu
+          </button>
+        </div>
+        <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} title="Studio menu" variant="left">
+          <div className="relative min-h-full">
+            <div className="absolute right-4 top-6">
+              <CloseButton onClick={() => setMenuOpen(false)} label="Close menu" />
+            </div>
+            <Sidebar data={data} onNavigate={() => setMenuOpen(false)} />
+          </div>
+        </Dialog>
+
+        <main className="lg:pl-72">
+          <div className="mx-auto w-full max-w-6xl px-5 pb-24 pt-8 md:px-10 md:pt-12">{children}</div>
+        </main>
+      </div>
+    </UpgradeProvider>
+  );
+}

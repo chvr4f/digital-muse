@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { createClient } from "@/lib/supabase/server";
+import { firstIssue, member, SIGNED_OUT, UNEXPECTED, type Failure, type Result } from "@/lib/actions";
 import { ONBOARDING_DONE } from "@/lib/dal";
 import { pickSlots, SLOTS_PER_ROOM } from "@/lib/room";
 import {
@@ -16,30 +16,7 @@ import {
 } from "@/lib/validation/onboarding";
 import { ARTWORK_COLUMNS, type ArtworkItem, type MuseumItem, type PlacementItem, type RoomItem } from "./types";
 
-type Failure = { ok: false; error: string; field?: string; code?: "signed_out" | "plan_limit" | "conflict" };
-type Result<T> = ({ ok: true } & T) | Failure;
-
-const SIGNED_OUT: Failure = {
-  ok: false,
-  code: "signed_out",
-  error: "Your session has ended. Sign in again to pick up where you left off.",
-};
-const UNEXPECTED: Failure = { ok: false, error: "Something went wrong on our side. Try again in a moment." };
-
 const MUSEUM_COLUMNS = "id, name, slug, room_style, is_published, onboarding_step";
-
-/** The signed-in member and a Supabase client acting as them (row level security applies). */
-async function member() {
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  const userId = data?.claims?.sub;
-  return userId ? { supabase, userId } : null;
-}
-
-function firstIssue(error: z.ZodError): Failure {
-  const issue = error.issues[0];
-  return { ok: false, error: issue?.message ?? "Check what you entered.", field: issue?.path.join(".") || undefined };
-}
 
 // ———————————————————————————— step 1: name ————————————————————————————
 

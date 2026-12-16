@@ -1,3 +1,3 @@
-import PageSkeleton from "@/components/member/PageSkeleton";
+import { HomeSkeleton } from "@/components/studio/Skeletons";
 
-export default PageSkeleton;
+export default HomeSkeleton;

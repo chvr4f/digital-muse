@@ -1,54 +1,28 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { checkSlug, saveMuseumName, type SlugCheck } from "@/app/onboarding/actions";
-import { museumDomain, slugify, slugProblem } from "@/lib/slug";
+import { useState, type FormEvent } from "react";
+import { saveMuseumName } from "@/app/onboarding/actions";
+import { museumDomain, slugify } from "@/lib/slug";
 import { FormNotice } from "@/components/auth/fields";
 import { StepActions, StepHeader } from "./ui";
+import { cleanSlugInput, useSlugCheck, type SlugStatus } from "./useSlugCheck";
 import type { StepProps } from "./Wizard";
 
-type Status = SlugCheck["status"] | "idle" | "checking";
+type Status = SlugStatus;
 
 export default function StepName({ museum, setMuseum, go, data }: StepProps) {
   const [name, setName] = useState(museum?.name ?? "");
   const [slug, setSlug] = useState(museum?.slug ?? "");
   // the address follows the name until it's edited by hand
   const [slugEdited, setSlugEdited] = useState(Boolean(museum));
-  const [remote, setRemote] = useState<{ slug: string } & SlugCheck>();
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<{ field: string; message: string } | null>(null);
   const [saving, setSaving] = useState(false);
-  const latest = useRef(0);
-
-  // answers that need no database: empty, unchanged, or malformed
-  const problem = slug ? slugProblem(slug) : null;
-  const local: { status: Status; message?: string } | null = !slug
-    ? { status: "idle" }
-    : museum && slug === museum.slug
-      ? { status: "available" }
-      : problem
-        ? { status: "invalid", message: problem }
-        : null;
-  const needsCheck = local === null;
-
-  // otherwise ask a moment after typing stops, and ignore answers that arrive out of order
-  useEffect(() => {
-    if (!needsCheck) return;
-    const id = ++latest.current;
-    const timer = setTimeout(async () => {
-      const result = await checkSlug(slug).catch(
-        () => ({ status: "error", message: "Couldn't check just now." }) as SlugCheck,
-      );
-      if (id === latest.current) setRemote({ slug, ...result });
-    }, 380);
-    return () => clearTimeout(timer);
-  }, [slug, needsCheck]);
+  const check = useSlugCheck(slug, museum?.slug);
 
   const conflict = fieldError?.field === "slug";
-  const status: Status = conflict
-    ? "taken"
-    : (local?.status ?? (remote?.slug === slug ? remote.status : "checking"));
-  const message = conflict ? fieldError.message : (local?.message ?? remote?.message);
+  const status: Status = conflict ? "taken" : check.status;
+  const message = conflict ? fieldError.message : check.message;
 
   const onName = (value: string) => {
     setName(value);
@@ -59,7 +33,7 @@ export default function StepName({ museum, setMuseum, go, data }: StepProps) {
   const onSlug = (value: string) => {
     setSlugEdited(true);
     setFieldError(null);
-    setSlug(value.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-{2,}/g, "-").slice(0, 40));
+    setSlug(cleanSlugInput(value));
   };
 
   const submit = async (e: FormEvent) => {

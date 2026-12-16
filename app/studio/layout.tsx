@@ -1,15 +1,27 @@
-import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { getMuseum, getProfile, ONBOARDING_DONE, requireUser } from "@/lib/dal";
-import MemberShell from "@/components/member/MemberShell";
+import { isPlanSlug } from "@/lib/plans";
+import StudioShell from "@/components/studio/StudioShell";
+import { countArtworks, getStudio } from "./data";
 
-export const metadata: Metadata = { title: "Studio", robots: { index: false } };
+export const metadata: Metadata = { title: { default: "Studio", template: "%s · Studio — Muse" }, robots: { index: false } };
 
 /** Signed-in members with a finished museum. Everyone else finishes onboarding first. */
-export default async function StudioLayout({ children }: { children: React.ReactNode }) {
-  const user = await requireUser("/studio");
-  const [profile, museum] = await Promise.all([getProfile(user.id), getMuseum(user.id)]);
-  if (!museum || museum.onboarding_step < ONBOARDING_DONE) redirect("/onboarding");
+export default async function StudioLayout({ children }: LayoutProps<"/studio">) {
+  const { member, profile, museum } = await getStudio();
+  const artworkCount = await countArtworks(member.userId);
 
-  return <MemberShell who={profile?.display_name ?? user.email}>{children}</MemberShell>;
+  return (
+    <StudioShell
+      data={{
+        museum,
+        plan: member.plan,
+        requestedPlan: isPlanSlug(profile?.requested_plan) ? profile.requested_plan : null,
+        email: member.email,
+        artworkCount,
+        artworkLimit: member.artworkLimit,
+      }}
+    >
+      {children}
+    </StudioShell>
+  );
 }

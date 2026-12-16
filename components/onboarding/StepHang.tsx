@@ -7,18 +7,11 @@ import { hangShow } from "@/app/onboarding/actions";
 import type { ArtworkItem, PlacementItem } from "@/app/onboarding/types";
 import { ROOM, SLOTS, WALL_LABELS, WALL_LENGTH, isRoomStyle, pictureSize, type RoomStyle, type Wall } from "@/lib/room";
 import { FormNotice } from "@/components/auth/fields";
+import { WALL_ORDER, WALL_TONE } from "@/components/room/tones";
 import { StepActions, StepHeader, Thumb } from "./ui";
 import type { StepProps } from "./Wizard";
 
-/** Wall colour of each style, for the drawing. */
-const WALL_TONE: Record<RoomStyle, { wall: string; floor: string; frame: string; mark: string }> = {
-  classic_wood: { wall: "#41201c", floor: "#6b4c31", frame: "#a17f45", mark: "#ece7dd" },
-  white_cube: { wall: "#e9e7e2", floor: "#c9c6c0", frame: "#121214", mark: "#5c574f" },
-  stone_hall: { wall: "#6a6052", floor: "#151318", frame: "#1a1712", mark: "#ece7dd" },
-  dark_gallery: { wall: "#1c1b1f", floor: "#0e0e10", frame: "#121214", mark: "#ece7dd" },
-};
-
-const ORDER: Wall[] = ["left", "back", "right", "entrance"];
+const ORDER = WALL_ORDER;
 
 /** One wall drawn to scale, with its pictures arriving one after another. */
 function WallDrawing({

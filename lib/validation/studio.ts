@@ -1,0 +1,76 @@
+import { z } from "zod";
+import { SLOTS_PER_ROOM } from "@/lib/room";
+import { centimetres, hex, museumNameSchema, roomStyleSchema, text, year } from "./onboarding";
+
+/** Every field of an artwork, as the edit drawer sends it. */
+export const artworkUpdateSchema = z.object({
+  id: z.uuid(),
+  title: text(200, "Keep the title under 200 characters."),
+  year,
+  medium: text(120, "Keep the medium under 120 characters."),
+  width_cm: centimetres,
+  height_cm: centimetres,
+  story: text(5000, "Keep the story under 5,000 characters."),
+  tags: z
+    .array(z.string().trim().toLowerCase().min(1).max(40, "Keep each tag under 40 characters."))
+    .max(30, "Up to 30 tags.")
+    .transform((tags) => [...new Set(tags)]),
+  palette: z.array(hex, { error: "Colours are #rrggbb." }).max(8, "Up to 8 colours."),
+  price: z
+    .number({ error: "Use a price like 1200." })
+    .min(0, "Prices start at zero.")
+    .max(9_999_999_999, "That's beyond any price we can show.")
+    .transform((v) => Math.round(v * 100) / 100)
+    .nullable(),
+  for_sale: z.boolean(),
+});
+
+export const idsSchema = z
+  .array(z.uuid())
+  .min(1, "Choose at least one piece.")
+  .max(1000, "Delete fewer pieces at a time.")
+  .transform((ids) => [...new Set(ids)]);
+
+export const roomNameSchema = z.string().trim().min(1, "Give the room a name.").max(80, "Keep it under 80 characters.");
+
+export const newRoomSchema = z.object({ name: roomNameSchema });
+
+export const roomUpdateSchema = z.object({
+  id: z.uuid(),
+  name: roomNameSchema.optional(),
+  /** null: the museum's room style. */
+  style: roomStyleSchema.nullable().optional(),
+});
+
+export const roomOrderSchema = z
+  .array(z.uuid())
+  .min(1)
+  .max(500)
+  .refine((ids) => new Set(ids).size === ids.length, "Each room once.");
+
+/** A room's walls: which piece hangs in which slot. */
+export const layoutSchema = z
+  .object({
+    roomId: z.uuid(),
+    slots: z
+      .array(z.object({ artwork_id: z.uuid(), wall_slot: z.int().min(0).max(SLOTS_PER_ROOM - 1) }))
+      .max(SLOTS_PER_ROOM),
+  })
+  .superRefine(({ slots }, ctx) => {
+    if (new Set(slots.map((s) => s.wall_slot)).size !== slots.length) {
+      ctx.addIssue({ code: "custom", message: "Two pieces can't share a slot." });
+    }
+    if (new Set(slots.map((s) => s.artwork_id)).size !== slots.length) {
+      ctx.addIssue({ code: "custom", message: "A piece hangs in one place per room." });
+    }
+  });
+
+export const profileSchema = z.object({
+  display_name: text(80, "Keep your name under 80 characters."),
+  bio: text(2000, "Keep the bio under 2,000 characters."),
+});
+
+/** An avatar the browser has just uploaded into the member's folder. */
+export const avatarSchema = z.object({ id: z.uuid(), ext: z.enum(["webp", "jpg"]) });
+
+export const museumSettingsSchema = museumNameSchema.extend({ room_style: roomStyleSchema });

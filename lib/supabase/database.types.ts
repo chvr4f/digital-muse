@@ -268,7 +268,24 @@ export type Database = {
       owns_museum: { Args: { museum: string }; Returns: boolean };
       plan_limit: { Args: { kind: string; tier: Database["public"]["Enums"]["plan_tier"] }; Returns: number };
       profile_is_public: { Args: { profile: string }; Returns: boolean };
+      reorder_rooms: { Args: { p_rooms: string[] }; Returns: undefined };
       room_museum: { Args: { room: string }; Returns: string };
+      save_room_layout: {
+        Args: { p_layout: Json; p_room: string };
+        Returns: {
+          artwork_id: string;
+          id: string;
+          order_index: number;
+          room_id: string;
+          wall_slot: number;
+        }[];
+        SetofOptions: {
+          from: "*";
+          to: "placements";
+          isOneToOne: false;
+          isSetofReturn: true;
+        };
+      };
       slug_available: { Args: { candidate: string }; Returns: boolean };
     };
     Enums: {
