@@ -464,3 +464,91 @@ export function getStoneWallMaps(): PBRMaps {
   };
   return stoneWallCache;
 }
+
+let woodFloorCache: PBRMaps | null = null;
+
+/**
+ * Oiled oak floorboards: eight planks per tile running along the texture's
+ * v axis, staggered butt joints, long soft grain and dark seams. Tiles
+ * seamlessly in both directions.
+ */
+export function getWoodFloorMaps(): PBRMaps {
+  if (woodFloorCache) return woodFloorCache;
+  const size = 1024;
+  const rand = rng(9157);
+  const PLANKS = 8;
+  const plankW = size / PLANKS;
+
+  const albedo = document.createElement("canvas");
+  albedo.width = albedo.height = size;
+  const a = albedo.getContext("2d")!;
+  const heightC = document.createElement("canvas");
+  heightC.width = heightC.height = size;
+  const hc = heightC.getContext("2d")!;
+  const rough = document.createElement("canvas");
+  rough.width = rough.height = size;
+  const r = rough.getContext("2d")!;
+
+  hc.fillStyle = "#a0a0a0";
+  hc.fillRect(0, 0, size, size);
+  r.fillStyle = "#8c8c8c"; // oiled: soft sheen
+  r.fillRect(0, 0, size, size);
+
+  for (let p = 0; p < PLANKS; p++) {
+    const x0 = p * plankW;
+    // each column holds two boards; the joint sits at a random height
+    const joint = Math.floor(rand() * size);
+    for (const [y0, len] of [
+      [joint - size, size],
+      [joint, size],
+    ] as const) {
+      const tone = 0.82 + rand() * 0.3;
+      const base = [139 * tone, 104 * tone, 70 * tone].map((v) => Math.round(Math.min(255, v)));
+      a.fillStyle = `rgb(${base.join(",")})`;
+      a.fillRect(x0, y0, plankW, len);
+      // long grain: thin wavering streaks along the board
+      for (let s = 0; s < 26; s++) {
+        const gx = x0 + rand() * plankW;
+        const dark = rand() < 0.6;
+        a.strokeStyle = dark ? "rgba(70,45,25,1)" : "rgba(190,150,105,1)";
+        a.globalAlpha = 0.05 + rand() * 0.12;
+        a.lineWidth = 0.6 + rand() * 2.2;
+        a.beginPath();
+        a.moveTo(gx, y0);
+        const wave = rand() * 4;
+        for (let y = 0; y <= len; y += 32) a.lineTo(gx + Math.sin((y / len) * Math.PI * (1 + wave)) * 3, y0 + y);
+        a.stroke();
+      }
+      a.globalAlpha = 1;
+      // the butt joint: a dark seam across the board
+      for (const y of [y0, y0 + len]) {
+        if (y < 0 || y > size) continue;
+        a.fillStyle = "rgba(30,20,12,0.85)";
+        a.fillRect(x0, y - 1.5, plankW, 3);
+        hc.fillStyle = "#303030";
+        hc.fillRect(x0, y - 1.5, plankW, 3);
+      }
+    }
+    // long seam between boards
+    a.fillStyle = "rgba(28,18,10,0.9)";
+    a.fillRect(x0 - 1.5, 0, 3, size);
+    hc.fillStyle = "#2a2a2a";
+    hc.fillRect(x0 - 1.5, 0, 3, size);
+    r.fillStyle = "#b8b8b8";
+    r.fillRect(x0 - 2, 0, 4, size);
+  }
+
+  paintNoise(a, size, 9158, [
+    { cells: 16, alpha: 0.06 },
+    { cells: 128, alpha: 0.05 },
+  ]);
+  paintNoise(r, size, 9159, [{ cells: 64, alpha: 0.12 }], "soft-light");
+  paintNoise(hc, size, 9160, [{ cells: 256, alpha: 0.05 }]);
+
+  woodFloorCache = {
+    map: toTexture(albedo, true),
+    roughnessMap: toTexture(rough, false),
+    normalMap: toTexture(heightToNormal(heightC, 1.6), false),
+  };
+  return woodFloorCache;
+}

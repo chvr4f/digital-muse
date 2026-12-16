@@ -38,19 +38,19 @@ function ImagePicture({ url, width, height }: { url: string; width: number; heig
   );
 }
 
-const frameMaterial = new THREE.MeshStandardMaterial({
+export const frameMaterial = new THREE.MeshStandardMaterial({
   color: "#1a1712",
   roughness: 0.35,
   metalness: 0.4,
 });
-const frameGoldMaterial = new THREE.MeshStandardMaterial({
+export const frameGoldMaterial = new THREE.MeshStandardMaterial({
   color: "#8a6f42",
   roughness: 0.3,
   metalness: 0.8,
 });
 
 /** Radial soft-shadow texture faked behind each frame (cheap contact shadow). */
-function useShadowTexture() {
+export function useShadowTexture() {
   return useMemo(() => {
     const c = document.createElement("canvas");
     c.width = c.height = 128;
