@@ -11,6 +11,8 @@
   --color-stone: #8a857b;
   --color-gilt: #bd9160;
   --color-gilt-deep: #8f6d42;
+  /* warm red for form errors, quiet enough to sit beside the gilt */
+  --color-ember: #de9277;
 
   --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
   --font-body: var(--font-inter), "Inter", system-ui, sans-serif;

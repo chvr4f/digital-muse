@@ -1,0 +1,64 @@
+<!doctype html>
+<!--
+  Muse sign-up confirmation. The link carries a token hash to /auth/callback, which confirms the
+  address in whichever browser opens it (no need to be the browser that signed up).
+  Hosted project: paste this into Authentication > Email Templates > Confirm signup.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Confirm your Muse account</title>
+  </head>
+  <body style="margin:0;padding:0;background:#09090b;color:#ece7dd;font-family:Helvetica,Arial,sans-serif;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090b;">
+      <tr>
+        <td align="center" style="padding:56px 24px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
+            <tr>
+              <td align="center" style="font-family:Georgia,'Times New Roman',serif;font-size:26px;letter-spacing:9px;color:#ece7dd;">
+                MUSE
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding-top:40px;font-size:11px;letter-spacing:4px;text-transform:uppercase;color:#bd9160;">
+                Members' entrance
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding-top:20px;font-family:Georgia,'Times New Roman',serif;font-size:34px;line-height:1.15;font-weight:300;color:#ece7dd;">
+                Your doors are almost open.
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:28px 0;">
+                <div style="width:96px;height:1px;background:#bd9160;line-height:1px;font-size:1px;">&nbsp;</div>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="font-size:15px;line-height:1.7;font-weight:300;color:#b9b3a8;">
+                Confirm this address and we'll take you straight to your first room.
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding-top:36px;">
+                <a
+                  href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email&next=/onboarding"
+                  style="display:inline-block;padding:16px 38px;border-radius:999px;background:#bd9160;color:#0c0b09;font-size:12px;letter-spacing:3px;text-transform:uppercase;text-decoration:none;"
+                >
+                  Confirm and enter
+                </a>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding-top:44px;font-size:12px;line-height:1.7;color:#8a857b;">
+                If you didn't ask to join Muse, you can ignore this email.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

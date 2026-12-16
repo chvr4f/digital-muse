@@ -71,3 +71,14 @@ export function signupHref(slug?: PlanSlug, billing: Billing = "monthly") {
   const search = query.toString();
   return search ? `/signup?${search}` : "/signup";
 }
+
+/** What each plan may hold; null means unlimited. Keep in step with plan_limit() in the SQL migration. */
+export const PLAN_LIMITS: Record<PlanSlug, { artworks: number | null; rooms: number | null }> = {
+  resident: { artworks: 20, rooms: 1 },
+  curator: { artworks: null, rooms: null },
+  patron: { artworks: null, rooms: null },
+};
+
+export function isPlanSlug(value: unknown): value is PlanSlug {
+  return value === "resident" || value === "curator" || value === "patron";
+}

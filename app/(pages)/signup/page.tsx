@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import PlaceholderPage, { Actions, Lede } from "@/components/ui/PlaceholderPage";
+import PlaceholderPage from "@/components/ui/PlaceholderPage";
+import SignupForm from "@/components/auth/SignupForm";
 import { PLANS, findPlan, parseBilling, signupHref } from "@/lib/plans";
 
 export const metadata: Metadata = { title: "Start your museum" };
 
-// Placeholder until accounts exist: shows the chosen plan (?plan=resident|curator|patron&billing=yearly).
+// The pricing buttons link here with ?plan=resident|curator|patron&billing=yearly.
 export default async function SignupPage({
   searchParams,
 }: {
@@ -47,34 +48,31 @@ export default async function SignupPage({
         })}
       </nav>
 
-      <div className="mt-8 w-full max-w-sm rounded-sm border border-gilt/40 bg-[#141210]/70 p-7 text-left backdrop-blur-md">
-        <p className="text-[0.625rem] uppercase tracking-[0.35em] text-gilt">{selected.tier}</p>
-        <p className="font-display mt-4 text-5xl font-light text-bone">
-          {price.amount}
-          <span className="ml-2 align-middle text-xs tracking-widest text-bone/40">{price.cadence}</span>
-        </p>
-        <p className="mt-4 text-[0.8125rem] font-light leading-relaxed text-bone/55">{selected.copy}</p>
-        <ul className="mt-6 space-y-2.5 border-t border-bone/10 pt-6">
-          {selected.features.map((f) => (
-            <li key={f} className="flex items-baseline gap-3 text-[0.8125rem] font-light text-bone/70">
-              <span className="text-[0.5rem] text-gilt">◆</span>
-              {f}
-            </li>
-          ))}
-        </ul>
-      </div>
+      <div className="mt-10 grid w-full items-start gap-12 text-left md:grid-cols-2 md:gap-10">
+        <div className="w-full rounded-sm border border-gilt/40 bg-[#141210]/70 p-7 backdrop-blur-md">
+          <p className="text-[0.625rem] uppercase tracking-[0.35em] text-gilt">{selected.tier}</p>
+          <p className="font-display mt-4 text-5xl font-light text-bone">
+            {price.amount}
+            <span className="ml-2 align-middle text-xs tracking-widest text-bone/40">{price.cadence}</span>
+          </p>
+          <p className="mt-4 text-[0.8125rem] font-light leading-relaxed text-bone/55">{selected.copy}</p>
+          <ul className="mt-6 space-y-2.5 border-t border-bone/10 pt-6">
+            {selected.features.map((f) => (
+              <li key={f} className="flex items-baseline gap-3 text-[0.8125rem] font-light text-bone/70">
+                <span className="text-[0.5rem] text-gilt">◆</span>
+                {f}
+              </li>
+            ))}
+          </ul>
+          {selected.slug !== "resident" ? (
+            <p className="mt-6 border-t border-bone/10 pt-6 text-xs font-light leading-relaxed text-bone/50">
+              {`You'll open on Resident while ${selected.tier} billing gets ready. We'll remember your choice and let you know the moment it opens.`}
+            </p>
+          ) : null}
+        </div>
 
-      <div className="mt-10">
-        <Lede>Sign-up opens soon. Until then, a curator can open your first room with you.</Lede>
+        <SignupForm plan={selected.slug} billing={billing} cta={selected.cta} />
       </div>
-      <Actions>
-        <Link href="/contact" className="btn-primary">
-          Talk to a Human Curator
-        </Link>
-        <Link href="/#membership" className="btn-ghost">
-          Compare Plans
-        </Link>
-      </Actions>
     </PlaceholderPage>
   );
 }
