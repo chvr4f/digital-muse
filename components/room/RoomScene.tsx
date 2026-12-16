@@ -21,14 +21,17 @@ export type RoomPictureData = {
 };
 
 const HALF_W = ROOM.width / 2;
-const WALL_T = 0.5;
+export const WALL_T = 0.5;
+
+/** For meshes a click should pass through (light pools, shadows, labels): only walls and pictures stop it. */
+export const noRaycast = () => null;
 
 /**
  * Soft radial falloff for the light pools on the walls. Built from raw pixels,
  * not a canvas: browsers that add anti-fingerprinting noise to canvas pixels
  * (Safari) turned a canvas gradient into coloured specks once lit additively.
  */
-function usePoolTexture() {
+export function usePoolTexture() {
   return useMemo(() => {
     const size = 64;
     const data = new Uint8Array(size * size * 4);
@@ -79,9 +82,9 @@ function RoomPicture({ picture, look, pool }: { picture: RoomPictureData; look: 
   const border = look.frame === "black" ? 0.05 : 0.16;
 
   return (
-    <group position={slot.position} rotation-y={slot.rotationY}>
+    <group position={slot.position} rotation-y={slot.rotationY} userData={{ pictureId: picture.id }}>
       {/* light pool from an imagined picture light, then the frame's soft shadow */}
-      <mesh position={[0, height * 0.12, 0.012]} renderOrder={1}>
+      <mesh position={[0, height * 0.12, 0.012]} renderOrder={1} raycast={noRaycast}>
         <planeGeometry args={[width * 1.9 + 0.8, height * 1.7 + 0.8]} />
         <meshBasicMaterial
           map={pool}
@@ -95,7 +98,7 @@ function RoomPicture({ picture, look, pool }: { picture: RoomPictureData; look: 
           polygonOffsetFactor={-2}
         />
       </mesh>
-      <mesh position={[0, -0.1, 0.02]} renderOrder={2}>
+      <mesh position={[0, -0.1, 0.02]} renderOrder={2} raycast={noRaycast}>
         <planeGeometry args={[width * 1.45, height * 1.45]} />
         <meshBasicMaterial map={shadow} transparent depthWrite={false} opacity={0.7} polygonOffset polygonOffsetFactor={-2} />
       </mesh>
@@ -113,7 +116,7 @@ function RoomPicture({ picture, look, pool }: { picture: RoomPictureData; look: 
           <PictureSurface url={picture.url} width={width} height={height} glow={look.pictureGlow} />
         </Suspense>
         {/* wall label */}
-        <mesh position={[width / 2 + border / 2 + 0.3, -height / 2 + 0.2, 0]} material={trim.label}>
+        <mesh position={[width / 2 + border / 2 + 0.3, -height / 2 + 0.2, 0]} material={trim.label} raycast={noRaycast}>
           <planeGeometry args={[0.34, 0.16]} />
         </mesh>
       </group>
@@ -204,14 +207,12 @@ function Fixtures({ look }: { look: Look }) {
 }
 
 /**
- * A single exhibition room in one of the four styles, with pictures hung in
- * its wall slots. No shadows, reflections or post effects: it has to stay
+ * A style's light and air: background, fog, the baked environment, soft fills
+ * and the exposure. No shadows, reflections or post effects: it has to stay
  * light enough for a fanless laptop to walk through at full frame rate.
  */
-export default function RoomScene({ style, pictures }: { style: RoomStyle; pictures: RoomPictureData[] }) {
+export function RoomLighting({ style, fills }: { style: RoomStyle; fills?: number[] }) {
   const look = LOOKS[style];
-  const surfaces = getSurfaces(style);
-  const pool = usePoolTexture();
   const get = useThree((s) => s.get);
 
   // each style has its own exposure; set on the live renderer
@@ -220,8 +221,6 @@ export default function RoomScene({ style, pictures }: { style: RoomStyle; pictu
     gl.toneMappingExposure = look.exposure;
     invalidate();
   }, [get, look.exposure]);
-
-  const doorSide = (ROOM.width - ROOM.doorWidth) / 2;
 
   return (
     <>
@@ -238,9 +237,31 @@ export default function RoomScene({ style, pictures }: { style: RoomStyle; pictu
 
       <ambientLight intensity={look.ambient.intensity} color={look.ambient.color} />
       <hemisphereLight intensity={look.hemisphere.intensity} color={look.hemisphere.sky} groundColor={look.hemisphere.ground} />
-      {look.fills.map((f) => (
-        <pointLight key={f.z} position={[0, ROOM.height - 1, f.z]} intensity={f.intensity} color={f.color} distance={20} decay={2} />
+      {look.fills.map((f, i) => (
+        <pointLight
+          key={i}
+          position={[0, ROOM.height - 1, fills?.[i] ?? f.z]}
+          intensity={f.intensity}
+          color={f.color}
+          distance={20}
+          decay={2}
+        />
       ))}
+    </>
+  );
+}
+
+/** A single exhibition room in one of the four styles, with pictures hung in its wall slots. */
+export default function RoomScene({ style, pictures }: { style: RoomStyle; pictures: RoomPictureData[] }) {
+  const look = LOOKS[style];
+  const surfaces = getSurfaces(style);
+  const pool = usePoolTexture();
+
+  const doorSide = (ROOM.width - ROOM.doorWidth) / 2;
+
+  return (
+    <>
+      <RoomLighting style={style} />
 
       {/* floor and ceiling */}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, -ROOM.depth / 2]} material={surfaces.floor}>

@@ -39,7 +39,7 @@ export function museumDomain(slug: string) {
 
 /**
  * The address that works today.
- * TODO(phase 4): serve {slug}.muse.app with a subdomain rewrite and return that instead.
+ * TODO(subdomains): serve {slug}.muse.app with a rewrite in proxy.ts and return that instead.
  */
 export function museumUrl(slug: string, origin: string | URL = SITE_URL) {
   return new URL(`/m/${slug}`, origin).toString();

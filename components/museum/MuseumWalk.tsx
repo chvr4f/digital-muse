@@ -1,0 +1,590 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import Link from "next/link";
+import { Canvas } from "@react-three/fiber";
+import { useReducedMotion } from "framer-motion";
+import { ROOM } from "@/lib/room";
+import { Ready } from "@/components/room/RoomCanvas";
+import RoomScene, { type RoomPictureData } from "@/components/room/RoomScene";
+import { Walk, WalkRig, type WalkPath } from "@/components/room/walk";
+import ArtworkViewer, { type ViewerPiece } from "@/components/ui/ArtworkViewer";
+import Dialog, { CloseButton } from "@/components/ui/Dialog";
+import { Thumb } from "@/components/onboarding/ui";
+import { EndHall, Forecourt, INK, PickBridge, Picker } from "./Scenery";
+import type { LetterLine } from "./lettering";
+import type { PublicMuseum, PublicPiece } from "./types";
+
+/** Each room's visit: from in front of its door to near the back wall, and out through the door again. */
+const ROOM_WALK: WalkPath = { start: 8, end: -17.5, door: -1.2 };
+/** In front of the last wall. */
+const END_WALK: WalkPath = { start: 8, end: 2.6 };
+/** Until the camera passes this point (z), the visitor is still outside, reading the door. */
+const OUTSIDE_Z = 3;
+const OUTSIDE_AT = (ROOM_WALK.start - OUTSIDE_Z) / (ROOM_WALK.start - ROOM_WALK.end);
+const FADE_MS = 450;
+const FOV = 62;
+
+const textButton =
+  "text-[0.6875rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone disabled:cursor-not-allowed disabled:opacity-40";
+
+function roman(n: number) {
+  const table: [number, string][] = [
+    [10, "X"],
+    [9, "IX"],
+    [5, "V"],
+    [4, "IV"],
+    [1, "I"],
+  ];
+  let out = "";
+  for (const [value, numeral] of table) {
+    while (n >= value) {
+      out += numeral;
+      n -= value;
+    }
+  }
+  return out;
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const prettyUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+
+function formatPrice(price: number) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: Number.isInteger(price) ? 0 : 2,
+  }).format(price);
+}
+
+function details(piece: PublicPiece) {
+  const size =
+    piece.widthCm && piece.heightCm ? `${Math.round(piece.widthCm)} × ${Math.round(piece.heightCm)} cm` : null;
+  return [piece.medium, size].filter(Boolean).join(" · ") || null;
+}
+
+/**
+ * A member's museum, walked in 3D: each room starts outside its door (the first
+ * door is the welcome wall), the guided tour goes through them in order, and the
+ * visit ends at a wall about the artist. Pictures open in the viewing room.
+ */
+export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
+  const { artist, rooms } = museum;
+  const endIndex = rooms.length;
+  const reducedMotion = useReducedMotion() ?? false;
+  const [walk] = useState(() => new Walk(reducedMotion, { progress: 0, yaw: 0 }, ROOM_WALK));
+  const [picker] = useState(() => new Picker());
+  // lettering as wide as fits the screen from where visitors stand (decided once, on arrival)
+  const [letteringWidth] = useState(() => {
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const visible = 2 * (ROOM_WALK.start - 0.5) * Math.tan(((FOV / 2) * Math.PI) / 180) * aspect;
+    return Math.max(3, Math.min(9, visible * 0.86));
+  });
+
+  const [stop, setStop] = useState(0);
+  const [fading, setFading] = useState(false);
+  const [touring, setTouring] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [open, setOpen] = useState<PublicPiece | null>(null);
+  const [listOpen, setListOpen] = useState(false);
+  const [pointing, setPointing] = useState(false);
+
+  const stopRef = useRef(0);
+  const fadeTimer = useRef<number | undefined>(undefined);
+  const resumeTour = useRef(false);
+  const surface = useRef<HTMLDivElement>(null);
+  const press = useRef<{ x: number; y: number; lastX: number; id: number; moved: boolean; at: number } | null>(null);
+  const hoverFrame = useRef(0);
+
+  const room = stop < endIndex ? rooms[stop] : null;
+  const atEnd = room === null;
+  const outside = room !== null && progress < OUTSIDE_AT;
+  const firstName = artist.name.split(/\s+/)[0];
+  const totalWorks = rooms.reduce((n, r) => n + r.pieces.length, 0);
+
+  const byId = useMemo(() => new Map(rooms.flatMap((r) => r.pieces.map((p) => [p.id, p] as const))), [rooms]);
+  const pictures = useMemo<RoomPictureData[]>(
+    () =>
+      (room?.pieces ?? []).map((p) => ({
+        id: p.id,
+        url: p.url,
+        aspect: p.aspect,
+        slot: p.slot,
+        widthCm: p.widthCm,
+        heightCm: p.heightCm,
+      })),
+    [room],
+  );
+
+  const roomLine = (index: number) =>
+    rooms.length > 1 ? `Room ${roman(index + 1)} · ${rooms[index].name}` : rooms[index].name;
+
+  // ———————————————— moving between rooms ————————————————
+
+  const go = useCallback(
+    (next: number) => {
+      const target = Math.max(0, Math.min(endIndex, next));
+      if (target === stopRef.current) return;
+      stopRef.current = target;
+      window.clearTimeout(fadeTimer.current);
+      const keepTouring = walk.touring && target !== endIndex;
+      const arrive = () => {
+        setStop(target);
+        setListOpen(false);
+        walk.arrive(0, 0, keepTouring ? 2.5 : 0, target === endIndex ? END_WALK : ROOM_WALK);
+        if (!keepTouring) walk.stopTour();
+        setTouring(keepTouring);
+      };
+      if (walk.reducedMotion) return arrive();
+      setFading(true);
+      fadeTimer.current = window.setTimeout(() => {
+        arrive();
+        fadeTimer.current = window.setTimeout(() => setFading(false), 120);
+      }, FADE_MS);
+    },
+    [walk, endIndex],
+  );
+
+  // the tour walks each room, comes back to its door and moves on to the next
+  useEffect(() => walk.onLap(() => go(stopRef.current + 1)), [walk, go]);
+  useEffect(() => walk.listen(setProgress), [walk]);
+  useEffect(() => {
+    const timers = fadeTimer;
+    return () => window.clearTimeout(timers.current);
+  }, []);
+
+  // scrolling walks (a non-passive listener, so the page doesn't scroll too)
+  useEffect(() => {
+    const el = surface.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      walk.moveTo(walk.progress + (e.deltaY * 0.012) / walk.length);
+      setTouring(false);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [walk]);
+
+  const takeOver = () => {
+    walk.stopTour();
+    setTouring(false);
+  };
+
+  const stepInside = () => {
+    if (walk.reducedMotion) {
+      walk.moveTo(walk.progressAt(-1.5));
+      setTouring(false);
+    } else {
+      walk.startTour();
+      setTouring(true);
+    }
+    surface.current?.focus({ preventScroll: true });
+  };
+
+  // ———————————————— looking at a piece ————————————————
+
+  const show = (id: string | null) => {
+    const piece = id ? byId.get(id) : undefined;
+    if (!piece) return;
+    resumeTour.current = walk.touring;
+    walk.stopTour();
+    setTouring(false);
+    setOpen(piece);
+  };
+
+  const closeViewer = useCallback(() => {
+    setOpen(null);
+    if (resumeTour.current) {
+      resumeTour.current = false;
+      walk.startTour();
+      setTouring(true);
+    }
+  }, [walk]);
+
+  const viewerPiece = useMemo<ViewerPiece | null>(() => {
+    if (!open) return null;
+    const title = open.title || "Untitled";
+    const buy = artist.email
+      ? `mailto:${artist.email}?subject=${encodeURIComponent(`Buying “${title}”`)}`
+      : artist.website;
+    return {
+      key: open.id,
+      src: open.url,
+      title,
+      kicker: [artist.name, open.year].filter(Boolean).join(" — "),
+      medium: details(open),
+      story: open.story,
+      // TODO(store): a real checkout for Patron members; until then the artist is written to directly
+      actions: open.forSale ? (
+        <>
+          {open.price !== null ? (
+            <span className="font-display text-2xl font-light text-bone lining-nums">{formatPrice(open.price)}</span>
+          ) : null}
+          {buy ? (
+            <a
+              href={buy}
+              target={artist.email ? undefined : "_blank"}
+              rel={artist.email ? undefined : "noopener noreferrer"}
+              className="inline-block border-b border-gilt/50 pb-1 text-[0.6875rem] uppercase tracking-[0.3em] text-gilt transition-colors duration-300 hover:border-gilt"
+            >
+              Buy
+            </a>
+          ) : (
+            <span className="rounded-full border border-bone/15 px-3 py-1 text-[0.5625rem] uppercase tracking-[0.28em] text-bone/50">
+              For sale
+            </span>
+          )}
+        </>
+      ) : null,
+    };
+  }, [open, artist]);
+
+  // ———————————————— input ————————————————
+
+  const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    press.current = { x: e.clientX, y: e.clientY, lastX: e.clientX, id: e.pointerId, moved: false, at: performance.now() };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    const p = press.current;
+    if (p && p.id === e.pointerId) {
+      // a drag looks around; a press that barely moves is a click on whatever is there
+      if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) {
+        p.moved = true;
+        takeOver();
+      }
+      if (p.moved) walk.turn((e.clientX - p.lastX) * 0.0045);
+      p.lastX = e.clientX;
+      return;
+    }
+    if (e.pointerType !== "mouse") return;
+    const { clientX, clientY } = e;
+    cancelAnimationFrame(hoverFrame.current);
+    hoverFrame.current = requestAnimationFrame(() => setPointing(picker.pick(clientX, clientY) !== null));
+  };
+  const onPointerUp = (e: PointerEvent<HTMLDivElement>) => {
+    const p = press.current;
+    if (!p || p.id !== e.pointerId) return;
+    press.current = null;
+    if (!p.moved && performance.now() - p.at < 700) show(picker.pick(e.clientX, e.clientY));
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const key = e.key.toLowerCase();
+    if (key === "arrowup" || key === "w") walk.step(0.9);
+    else if (key === "arrowdown" || key === "s") walk.step(-0.9);
+    else if (key === "arrowleft" || key === "a") walk.turn(0.22);
+    else if (key === "arrowright" || key === "d") walk.turn(-0.22);
+    else if (key === "enter" || key === " ") {
+      // the piece in the middle of the view
+      const rect = e.currentTarget.getBoundingClientRect();
+      show(picker.pick(rect.left + rect.width / 2, rect.top + rect.height / 2));
+    } else return;
+    e.preventDefault();
+    setTouring(walk.touring);
+  };
+
+  const toggleTour = () => setTouring(walk.toggleTour());
+  const onReady = useCallback(() => setReady(true), []);
+
+  // ———————————————— lettering ————————————————
+
+  const doorLines = (index: number): LetterLine[] => {
+    const ink = INK[rooms[index].style];
+    const label = { font: "sans", size: 0.15, tracking: 0.42, upper: true, weight: 500, color: ink.label } as const;
+    if (index === 0) {
+      return [
+        { ...label, text: museum.name },
+        { text: artist.name, font: "display", size: 0.72, min: 0.36, weight: 300, color: ink.name, gap: 0.12 },
+        { text: roomLine(0), font: "display", size: 0.2, italic: true, color: ink.note, gap: 0.1 },
+      ];
+    }
+    const count = rooms[index].pieces.length;
+    return [
+      { ...label, text: `Room ${roman(index + 1)}` },
+      { text: rooms[index].name, font: "display", size: 0.66, min: 0.34, weight: 300, color: ink.name, gap: 0.12 },
+      { text: plural(count, "work", "works"), font: "sans", size: 0.12, tracking: 0.3, upper: true, color: ink.note, gap: 0.16 },
+    ];
+  };
+
+  const endInk = INK[museum.style];
+  const contactLine = [artist.email, artist.website && prettyUrl(artist.website)].filter(Boolean).join("   ·   ");
+  const endLines: LetterLine[] = [
+    { text: "About the artist", font: "sans", size: 0.15, tracking: 0.42, upper: true, weight: 500, color: endInk.label },
+    { text: artist.name, font: "display", size: 0.66, min: 0.34, weight: 300, color: endInk.name, gap: 0.12 },
+    {
+      text: contactLine || "Thank you for visiting",
+      font: contactLine ? "sans" : "display",
+      italic: !contactLine,
+      size: contactLine ? 0.13 : 0.2,
+      tracking: contactLine ? 0.08 : 0,
+      color: endInk.note,
+      gap: 0.18,
+    },
+  ];
+
+  return (
+    <div className="relative h-dvh w-full overflow-hidden bg-ink text-bone">
+      <div
+        ref={surface}
+        role="application"
+        aria-label={`${museum.name}, ${room ? roomLine(stop) : "about the artist"}. Drag to look around; use the arrow keys or scroll to walk; press Enter to look closely at the piece in front of you.`}
+        tabIndex={0}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => (press.current = null)}
+        onPointerLeave={() => setPointing(false)}
+        className={`absolute inset-0 touch-none outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-gilt/60 ${
+          pointing ? "cursor-pointer" : "cursor-grab active:cursor-grabbing"
+        }`}
+      >
+        <Canvas
+          frameloop="demand"
+          dpr={[1, 1.5]}
+          camera={{ fov: FOV, near: 0.15, far: 70, position: [0, ROOM.eyeY, ROOM_WALK.start] }}
+          gl={{ antialias: true, powerPreference: "high-performance", stencil: false }}
+        >
+          {room ? (
+            <>
+              <RoomScene style={room.style} pictures={pictures} />
+              <Forecourt style={room.style} lines={doorLines(stop)} width={letteringWidth} />
+            </>
+          ) : (
+            <EndHall style={museum.style} lines={endLines} width={letteringWidth} portrait={artist.avatarUrl} />
+          )}
+          <WalkRig walk={walk} />
+          <PickBridge picker={picker} />
+          <Ready onReady={onReady} />
+        </Canvas>
+      </div>
+
+      {/* between rooms */}
+      <div
+        aria-hidden
+        className={`pointer-events-none absolute inset-0 bg-ink transition-opacity duration-[450ms] ${fading ? "opacity-100" : "opacity-0"}`}
+      />
+
+      {/* while the first room is built */}
+      <div
+        aria-hidden={ready}
+        className={`pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-5 bg-ink transition-opacity duration-700 ${
+          ready ? "opacity-0" : "opacity-100"
+        }`}
+      >
+        <p className="font-display text-3xl font-light text-bone/85">{museum.name}</p>
+        <div className="h-px w-24 overflow-hidden bg-bone/10">
+          <div className="h-full w-1/2 bg-gilt motion-safe:animate-pulse" />
+        </div>
+        <p className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/55">Opening the doors…</p>
+      </div>
+
+      {/* where you are */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-4 bg-linear-to-b from-ink/70 via-ink/25 to-transparent p-5 pb-12 md:p-8 md:pb-14">
+        <div className="min-w-0">
+          {/* outside a door, or at the last wall, the lettering already says where you are */}
+          <div
+            aria-hidden={!room || outside}
+            className={`transition-opacity duration-500 ${room && !outside ? "opacity-100" : "opacity-0"}`}
+          >
+            <p className="museum-label truncate">{museum.name}</p>
+            <p className="mt-2 truncate font-display text-lg font-light text-bone/85">{room ? roomLine(stop) : ""}</p>
+          </div>
+          {museum.preview ? (
+            <p className="pointer-events-auto mt-3 text-[0.6875rem] font-light text-bone/60">
+              Private preview: closed to visitors.{" "}
+              <Link href="/studio" className="text-gilt underline decoration-gilt/40 underline-offset-4 hover:text-bone">
+                Open it from the Studio
+              </Link>
+            </p>
+          ) : null}
+        </div>
+        {room && room.pieces.length ? (
+          <button
+            type="button"
+            onClick={() => setListOpen(true)}
+            className="pointer-events-auto shrink-0 rounded-full border border-bone/20 bg-ink/60 px-4 py-2 text-[0.625rem] uppercase tracking-[0.3em] text-bone/80 backdrop-blur-md transition-colors hover:border-gilt/60 hover:text-bone"
+          >
+            Works <span className="ml-1 text-bone/45 lining-nums">{room.pieces.length}</span>
+          </button>
+        ) : null}
+      </header>
+
+      {/* the welcome wall's text, beside the first door */}
+      {stop === 0 && outside && !fading ? (
+        <section
+          aria-label="Welcome"
+          className="absolute inset-x-4 bottom-24 rounded-sm border border-bone/10 bg-ink/60 p-6 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-10 md:top-1/2 md:w-[24rem] md:-translate-y-1/2"
+        >
+          <p className="museum-label mb-4">Welcome</p>
+          {artist.bio ? (
+            <p className="max-h-[24vh] overflow-y-auto whitespace-pre-line text-[0.875rem] font-light leading-[1.8] text-bone/80 md:max-h-[40vh]">
+              {artist.bio}
+            </p>
+          ) : (
+            <p className="text-[0.875rem] font-light leading-[1.8] text-bone/80">
+              {artist.name} invites you in. Walk through at your own pace, and click any piece to see it closely.
+            </p>
+          )}
+          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+            <button type="button" onClick={stepInside} className="btn-primary btn-compact">
+              Step inside
+            </button>
+            <span className="text-[0.625rem] uppercase tracking-[0.3em] text-bone/50 lining-nums">
+              {plural(rooms.length, "room", "rooms")} · {plural(totalWorks, "work", "works")}
+            </span>
+          </div>
+        </section>
+      ) : null}
+
+      {/* the last wall's text and the ways to reach the artist */}
+      {atEnd && !fading ? (
+        <section
+          aria-label="About the artist"
+          className="absolute inset-x-4 bottom-5 rounded-sm border border-bone/10 bg-ink/65 p-6 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-10 md:top-1/2 md:w-[26rem] md:-translate-y-1/2"
+        >
+          {/* the wall above says who; the card carries the words and the ways to get in touch */}
+          <h2 className="sr-only">About {artist.name}</h2>
+          {artist.bio ? (
+            <p className="mb-6 max-h-[18vh] overflow-y-auto whitespace-pre-line text-[0.875rem] font-light leading-[1.8] text-bone/75 md:max-h-[36vh]">
+              {artist.bio}
+            </p>
+          ) : null}
+          {artist.email || artist.website ? (
+            <div className="flex flex-wrap items-center gap-3">
+              {artist.email ? (
+                <a href={`mailto:${artist.email}`} className="btn-primary btn-compact">
+                  Write to {firstName}
+                </a>
+              ) : null}
+              {artist.website ? (
+                <a href={artist.website} target="_blank" rel="noopener noreferrer" className="btn-ghost btn-compact">
+                  {prettyUrl(artist.website)}
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-bone/10 pt-5">
+            <div className="flex items-center gap-5">
+              <button type="button" onClick={() => go(0)} className={textButton}>
+                Walk again
+              </button>
+              <button type="button" onClick={() => go(endIndex - 1)} className={`${textButton} text-bone/60`}>
+                Back to the rooms
+              </button>
+            </div>
+            <Link href="/" className="text-[0.5625rem] uppercase tracking-[0.3em] text-bone/40 transition-colors hover:text-bone">
+              Made with Muse
+            </Link>
+          </div>
+        </section>
+      ) : null}
+
+      {/* tour, position and rooms */}
+      {room ? (
+        <div className="absolute inset-x-0 bottom-5 flex justify-center px-4 md:bottom-6">
+          <div className="flex w-full max-w-2xl items-center gap-3 rounded-full border border-bone/15 bg-ink/70 px-4 py-3 backdrop-blur-md sm:gap-4 sm:px-5">
+            <button
+              type="button"
+              onClick={toggleTour}
+              className="shrink-0 text-[0.625rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone"
+            >
+              {touring ? "Pause tour" : "Guided tour"}
+            </button>
+            <label className="flex min-w-0 flex-1 items-center gap-3">
+              <span className="sr-only">Where you stand in the room</span>
+              <span aria-hidden className="hidden text-[0.625rem] uppercase tracking-[0.3em] text-bone/45 sm:inline">
+                Door
+              </span>
+              <input
+                type="range"
+                min={0}
+                max={1000}
+                value={Math.round(progress * 1000)}
+                onChange={(e) => {
+                  walk.moveTo(Number(e.target.value) / 1000);
+                  setTouring(false);
+                }}
+                className="h-px min-w-0 flex-1 cursor-pointer appearance-none bg-bone/20 accent-gilt focus:outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-gilt/70"
+              />
+              <span aria-hidden className="hidden text-[0.625rem] uppercase tracking-[0.3em] text-bone/45 sm:inline">
+                Back
+              </span>
+            </label>
+            <nav aria-label="Rooms" className="flex shrink-0 items-center gap-1 border-l border-bone/15 pl-3">
+              <button
+                type="button"
+                onClick={() => go(stop - 1)}
+                disabled={stop === 0}
+                aria-label="Previous room"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-bone/70 transition-colors hover:text-gilt disabled:opacity-25"
+              >
+                ‹
+              </button>
+              <span className="text-[0.625rem] tracking-[0.2em] text-bone/55 lining-nums">
+                {stop + 1}/{rooms.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => go(stop + 1)}
+                aria-label={stop === endIndex - 1 ? "To the last wall" : "Next room"}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-bone/70 transition-colors hover:text-gilt"
+              >
+                ›
+              </button>
+            </nav>
+          </div>
+        </div>
+      ) : null}
+
+      <Dialog open={listOpen && room !== null} onClose={() => setListOpen(false)} title={`Works in ${room?.name ?? "this room"}`} variant="drawer">
+        {room ? (
+          <div className="flex flex-col">
+            <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-bone/10 bg-[#0e0d0c] px-6 py-5">
+              <div>
+                <p className="museum-label">Works</p>
+                <h2 className="mt-2 font-display text-2xl font-light text-bone">{room.name}</h2>
+              </div>
+              <CloseButton onClick={() => setListOpen(false)} />
+            </div>
+            <ul className="flex flex-col gap-1 p-4">
+              {[...room.pieces]
+                .sort((a, b) => a.slot - b.slot)
+                .map((p) => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setListOpen(false);
+                        show(p.id);
+                      }}
+                      className="flex w-full items-center gap-4 rounded-sm p-2 text-left transition-colors hover:bg-bone/5"
+                    >
+                      <span className="h-16 w-16 shrink-0 overflow-hidden rounded-[2px] bg-charcoal">
+                        <Thumb src={p.thumbUrl ?? p.url} alt="" className="h-full w-full object-cover" />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-display text-lg font-light text-bone">{p.title || "Untitled"}</span>
+                        <span className="block truncate text-xs font-light text-bone/45">
+                          {[p.year, p.medium].filter(Boolean).join(" · ") || " "}
+                        </span>
+                        {p.forSale ? (
+                          <span className="mt-1 block text-[0.5625rem] uppercase tracking-[0.28em] text-gilt">For sale</span>
+                        ) : null}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ) : null}
+      </Dialog>
+
+      <ArtworkViewer piece={viewerPiece} onClose={closeViewer} />
+    </div>
+  );
+}

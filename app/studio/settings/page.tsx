@@ -39,6 +39,8 @@ export default async function SettingsPage() {
           userId={member.userId}
           displayName={profile?.display_name ?? null}
           bio={profile?.bio ?? null}
+          contactEmail={profile?.contact_email ?? null}
+          website={profile?.website ?? null}
           avatarUrl={profile?.avatar_url ?? null}
         />
       </Panel>

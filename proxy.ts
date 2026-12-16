@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 
 export async function proxy(request: NextRequest) {
+  // TODO(subdomains): when the host is <slug>.muse.app, rewrite to /m/<slug> here
+  // (NextResponse.rewrite), keeping the session refresh below for the owner's preview.
   return updateSession(request);
 }
 

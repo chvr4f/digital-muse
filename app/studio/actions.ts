@@ -213,7 +213,12 @@ export async function saveLayout(input: unknown): Promise<Result<{ placements: S
 
 export async function updateProfile(
   input: unknown,
-): Promise<Result<{ profile: { display_name: string | null; bio: string | null } }> | FieldFailure> {
+): Promise<
+  | Result<{
+      profile: { display_name: string | null; bio: string | null; contact_email: string | null; website: string | null };
+    }>
+  | FieldFailure
+> {
   const parsed = profileSchema.safeParse(input);
   if (!parsed.success) return fieldIssues(parsed.error);
   const ctx = await member();
@@ -223,7 +228,7 @@ export async function updateProfile(
     .from("profiles")
     .update(parsed.data)
     .eq("id", ctx.userId)
-    .select("display_name, bio")
+    .select("display_name, bio, contact_email, website")
     .single();
   if (error) {
     console.error("[studio] update profile", error);

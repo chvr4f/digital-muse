@@ -11,16 +11,22 @@ export default function ProfileForm({
   userId,
   displayName,
   bio,
+  contactEmail,
+  website,
   avatarUrl,
 }: {
   userId: string;
   displayName: string | null;
   bio: string | null;
+  contactEmail: string | null;
+  website: string | null;
   avatarUrl: string | null;
 }) {
   const [name, setName] = useState(displayName ?? "");
   const [text, setText] = useState(bio ?? "");
-  const [saved, setSaved] = useState({ name: displayName ?? "", bio: bio ?? "" });
+  const [email, setEmail] = useState(contactEmail ?? "");
+  const [site, setSite] = useState(website ?? "");
+  const [saved, setSaved] = useState({ name: displayName ?? "", bio: bio ?? "", email: contactEmail ?? "", site: website ?? "" });
   const [avatar, setAvatarUrl] = useState(avatarUrl);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<{ text: string; tone: "info" | "error" } | null>(null);
@@ -35,18 +41,27 @@ export default function ProfileForm({
       .slice(0, 2)
       .map((w) => w[0]?.toUpperCase())
       .join("") || "·";
-  const changed = name.trim() !== saved.name || text.trim() !== saved.bio.trim();
+  const changed =
+    name.trim() !== saved.name ||
+    text.trim() !== saved.bio.trim() ||
+    email.trim() !== saved.email ||
+    site.trim() !== saved.site;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setErrors({});
     setNotice(null);
     setSaving(true);
-    const result = await updateProfile({ display_name: name, bio: text }).finally(() => setSaving(false));
+    const result = await updateProfile({ display_name: name, bio: text, contact_email: email, website: site }).finally(() =>
+      setSaving(false),
+    );
     if (result.ok) {
-      setName(result.profile.display_name ?? "");
-      setText(result.profile.bio ?? "");
-      setSaved({ name: result.profile.display_name ?? "", bio: result.profile.bio ?? "" });
+      const p = result.profile;
+      setName(p.display_name ?? "");
+      setText(p.bio ?? "");
+      setEmail(p.contact_email ?? "");
+      setSite(p.website ?? "");
+      setSaved({ name: p.display_name ?? "", bio: p.bio ?? "", email: p.contact_email ?? "", site: p.website ?? "" });
       setNotice({ text: "Profile saved.", tone: "info" });
     } else {
       if ("fields" in result && result.fields) setErrors(result.fields);
@@ -166,6 +181,52 @@ export default function ProfileForm({
           <span className="text-[0.625rem] text-bone/30">{text.length} / 2000</span>
         </div>
       </div>
+
+      <fieldset className="flex flex-col gap-6">
+        <legend className="mb-1 text-xs font-light leading-relaxed text-bone/50">
+          How visitors reach you. Both appear on your museum&apos;s last wall once it&apos;s open; leave them empty to stay
+          private.
+        </legend>
+        <div className="grid gap-6 md:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <label htmlFor="profile-email" className={fieldLabel}>
+              Contact email
+            </label>
+            <input
+              id="profile-email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              maxLength={254}
+              autoComplete="email"
+              spellCheck={false}
+              placeholder="studio@example.com"
+              aria-invalid={errors.contact_email ? true : undefined}
+              className={inputClass}
+            />
+            {errors.contact_email ? <p className="text-xs font-light text-ember">{errors.contact_email}</p> : null}
+          </div>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="profile-website" className={fieldLabel}>
+              Website
+            </label>
+            <input
+              id="profile-website"
+              type="url"
+              inputMode="url"
+              value={site}
+              onChange={(e) => setSite(e.target.value)}
+              maxLength={2048}
+              autoComplete="url"
+              spellCheck={false}
+              placeholder="yourname.art"
+              aria-invalid={errors.website ? true : undefined}
+              className={inputClass}
+            />
+            {errors.website ? <p className="text-xs font-light text-ember">{errors.website}</p> : null}
+          </div>
+        </div>
+      </fieldset>
 
       <div className="flex flex-wrap items-center gap-5">
         <button

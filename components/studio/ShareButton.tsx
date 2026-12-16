@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { renderSVG } from "uqr";
 import { museumDomain, museumUrl } from "@/lib/slug";
 import { FormNotice } from "@/components/auth/fields";
-import Dialog, { CloseButton } from "./Dialog";
+import Dialog, { CloseButton } from "@/components/ui/Dialog";
 import { Switch, textButton } from "./ui";
 import { useMuseumOpen } from "./useMuseumOpen";
 

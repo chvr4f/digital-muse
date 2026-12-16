@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { STUDIO_FEATURES, findPlan, planIncludes, type PlanSlug } from "@/lib/plans";
 import { museumDomain } from "@/lib/slug";
 import SignOutButton from "@/components/member/SignOutButton";
-import Dialog, { CloseButton } from "./Dialog";
+import Dialog, { CloseButton } from "@/components/ui/Dialog";
 import { UpgradeProvider, useUpgrade } from "./Upgrade";
 import { Badge, ProgressLine } from "./ui";
 

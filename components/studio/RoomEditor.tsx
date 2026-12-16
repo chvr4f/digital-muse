@@ -23,7 +23,7 @@ import type { RoomPictureData } from "@/components/room/RoomScene";
 import { WALL_ORDER, WALL_TONE } from "@/components/room/tones";
 import { FormNotice } from "@/components/auth/fields";
 import Confirm from "./Confirm";
-import Dialog, { CloseButton } from "./Dialog";
+import Dialog, { CloseButton } from "@/components/ui/Dialog";
 import { EmptyState, Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
 const RoomCanvas = dynamic(() => import("@/components/room/RoomCanvas"), {

@@ -5,7 +5,7 @@ import { updateArtwork } from "@/app/studio/actions";
 import type { StudioArtwork } from "@/app/studio/types";
 import type { PlanSlug } from "@/lib/plans";
 import { FormNotice } from "@/components/auth/fields";
-import { CloseButton } from "./Dialog";
+import { CloseButton } from "@/components/ui/Dialog";
 import { Switch, Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
 const asText = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v));

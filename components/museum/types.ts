@@ -1,0 +1,39 @@
+import type { RoomStyle } from "@/lib/room";
+
+/** A piece as visitors see it: on a wall, with its wall text. */
+export type PublicPiece = {
+  id: string;
+  url: string;
+  thumbUrl: string | null;
+  /** width ÷ height of the image */
+  aspect: number;
+  slot: number;
+  widthCm: number | null;
+  heightCm: number | null;
+  title: string | null;
+  year: number | null;
+  medium: string | null;
+  story: string | null;
+  /** Only set when the artist sells from their museum (Patron) and the piece is for sale. */
+  forSale: boolean;
+  price: number | null;
+};
+
+export type PublicRoom = { id: string; name: string; style: RoomStyle; pieces: PublicPiece[] };
+
+/** Everything the public museum needs, in visiting order. */
+export type PublicMuseum = {
+  name: string;
+  slug: string;
+  style: RoomStyle;
+  artist: {
+    name: string;
+    bio: string | null;
+    avatarUrl: string | null;
+    email: string | null;
+    website: string | null;
+  };
+  rooms: PublicRoom[];
+  /** The owner looking at their own closed museum. */
+  preview: boolean;
+};

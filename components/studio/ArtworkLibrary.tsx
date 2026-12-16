@@ -10,7 +10,7 @@ import { MAX_FILE_BYTES, createUploadQueue, type UploadItem } from "@/lib/upload
 import { FormNotice } from "@/components/auth/fields";
 import ArtworkForm from "./ArtworkForm";
 import Confirm from "./Confirm";
-import Dialog from "./Dialog";
+import Dialog from "@/components/ui/Dialog";
 import { useUpgrade } from "./Upgrade";
 import { Badge, EmptyState, PageHeader, ProgressLine, Thumb, fieldLabel, inputClass, textButton } from "./ui";
 

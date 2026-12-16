@@ -65,9 +65,33 @@ export const layoutSchema = z
     }
   });
 
+/** Empty means "don't show one". */
+const contactEmail = z
+  .string()
+  .trim()
+  .max(254, "That address is too long.")
+  .transform((v) => (v === "" ? null : v.toLowerCase()))
+  .pipe(z.email("Check the email address.").nullable())
+  .nullable();
+
+/** "rosa.art" is read as https://rosa.art; empty means none. */
+const website = z
+  .string()
+  .trim()
+  .max(2048, "That address is too long.")
+  .transform((v) => (v === "" ? null : /^https?:\/\//i.test(v) ? v : `https://${v}`))
+  .pipe(
+    z
+      .url({ protocol: /^https?$/, hostname: /\./, error: "Check the web address." })
+      .nullable(),
+  )
+  .nullable();
+
 export const profileSchema = z.object({
   display_name: text(80, "Keep your name under 80 characters."),
   bio: text(2000, "Keep the bio under 2,000 characters."),
+  contact_email: contactEmail.optional(),
+  website: website.optional(),
 });
 
 /** An avatar the browser has just uploaded into the member's folder. */

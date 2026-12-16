@@ -8,7 +8,7 @@ import RoomScene, { type RoomPictureData } from "./RoomScene";
 import { Walk, WalkRig } from "./walk";
 
 /** Tells the page the room has been built (its textures are painted during the first render). */
-function Ready({ onReady }: { onReady: () => void }) {
+export function Ready({ onReady }: { onReady: () => void }) {
   useEffect(() => {
     const id = requestAnimationFrame(() => onReady());
     return () => cancelAnimationFrame(id);
@@ -156,7 +156,7 @@ export default function RoomCanvas({
                   walk.moveTo(Number(e.target.value) / 1000);
                   setTouring(false);
                 }}
-                className="h-px flex-1 cursor-pointer appearance-none bg-bone/20 accent-gilt"
+                className="h-px flex-1 cursor-pointer appearance-none bg-bone/20 accent-gilt focus:outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-gilt/70"
               />
               <span aria-hidden className="hidden text-[0.625rem] uppercase tracking-[0.3em] text-bone/45 sm:inline">
                 Back

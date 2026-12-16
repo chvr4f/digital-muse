@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { findPlan, type PlanSlug } from "@/lib/plans";
-import Dialog, { CloseButton } from "./Dialog";
+import Dialog, { CloseButton } from "@/components/ui/Dialog";
 import { Badge } from "./ui";
 
 /** Why the upgrade note opened: a locked feature, or a limit that was reached. */

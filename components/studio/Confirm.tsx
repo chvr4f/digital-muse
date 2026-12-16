@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Dialog from "./Dialog";
+import Dialog from "@/components/ui/Dialog";
 
 /** "Are you sure?" for things that can't be undone. */
 export default function Confirm({
