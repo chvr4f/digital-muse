@@ -56,6 +56,12 @@ export function usePoolTexture() {
   }, []);
 }
 
+/**
+ * The picture itself. It skips the scene's tone mapping, which crushes dark
+ * paintings, so its colours reach the screen as they are in the file; the
+ * room's light and the picture's own glow (a picture light) together bring it
+ * to about the file's brightness.
+ */
 function PictureSurface({ url, width, height, glow }: { url: string; width: number; height: number; glow: number }) {
   const texture = useImageTexture(url);
   return (
@@ -68,6 +74,7 @@ function PictureSurface({ url, width, height, glow }: { url: string; width: numb
         emissiveIntensity={glow}
         roughness={0.72}
         metalness={0}
+        toneMapped={false}
       />
     </mesh>
   );

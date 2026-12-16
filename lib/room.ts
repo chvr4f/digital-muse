@@ -170,3 +170,38 @@ export const WALL_LENGTH: Record<Wall, number> = {
   right: ROOM.depth,
   entrance: ROOM.width,
 };
+
+/** Where a visitor stands and how they look: x across the room, y eye height, z along it; yaw 0 looks towards the back wall. */
+export type Viewpoint = { x: number; y: number; z: number; yaw: number; pitch: number };
+
+const clampTo = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/**
+ * Where to stand to take in a hung picture and its wall label: square in front
+ * of it, far enough back that the two fill most of a view `fov` degrees high on
+ * a screen `aspect` wide, and never further than the room allows. The frame (8 cm
+ * a side at most) and the label to its right are as RoomScene draws them.
+ */
+export function viewpointFor(slot: Slot, size: { width: number; height: number }, aspect: number, fov: number): Viewpoint {
+  const tan = Math.tan((fov * Math.PI) / 360);
+  const left = size.width / 2 + 0.08;
+  const right = size.width / 2 + 0.55;
+  const fill = 0.7;
+  const fit = Math.max((size.height + 0.16) / 2 / tan, (left + right) / 2 / (tan * Math.max(0.3, aspect))) / fill;
+  const across = slot.wall === "left" || slot.wall === "right";
+  const distance = clampTo(fit, 1.8, across ? ROOM.width - 3 : ROOM.depth - 8);
+  // the wall's outward normal and its rightward direction, as a visitor facing it sees them
+  const r = slot.rotationY;
+  const shift = (right - left) / 2; // centre the picture and its label together
+  const [px, , pz] = slot.position;
+  // eyes nearly level with the picture, so its frame stays square rather than leaning in at the top;
+  // a touch below its centre, which sets it a little high, clear of the controls along the bottom
+  const y = ROOM.hangY - 0.12;
+  return {
+    x: clampTo(px + Math.sin(r) * distance + Math.cos(r) * shift, -HALF + 0.6, HALF - 0.6),
+    y,
+    z: clampTo(pz + Math.cos(r) * distance - Math.sin(r) * shift, -ROOM.depth + 0.6, -0.6),
+    yaw: r,
+    pitch: Math.max(0, Math.atan2(ROOM.hangY - y, distance) - 0.05),
+  };
+}

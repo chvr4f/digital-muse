@@ -101,47 +101,53 @@ export default function ArtworkViewer({ piece, onClose }: { piece: ViewerPiece |
             ✕
           </button>
 
-          <div
-            className="flex h-full w-full max-w-6xl flex-col items-center gap-8 overflow-y-auto overscroll-contain px-6 py-20 md:flex-row md:items-center md:gap-16 md:overflow-visible md:px-16"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <motion.div
-              initial={{ scale: 0.45, opacity: 0, y: 60 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.6, opacity: 0 }}
-              transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-              className="shrink-0"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={piece.src}
-                alt={piece.title}
-                className="max-h-[52vh] w-auto border-[6px] border-[#181510] shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] md:max-h-[70vh]"
-              />
-            </motion.div>
+          {/* scrolls when stacked (narrow screens); the inner column centres without clipping the top. A click
+              beside the picture and its text closes, as on the backdrop */}
+          <div className="h-full w-full overflow-y-auto overscroll-contain min-[900px]:overflow-hidden">
+            <div
+              className="mx-auto flex min-h-full w-full max-w-[110rem] flex-col items-center justify-center gap-8 px-6 pb-14 pt-20 min-[900px]:h-full min-[900px]:flex-row min-[900px]:gap-14 min-[900px]:px-14 min-[900px]:py-12">
+              {/* the picture: as large as fits, never wider than 60% of the screen, never cropped */}
+              <motion.div
+                initial={{ scale: 0.45, opacity: 0, y: 60 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.6, opacity: 0 }}
+                transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+                onClick={(e) => e.stopPropagation()}
+                className="flex w-full min-w-0 justify-center min-[900px]:w-auto min-[900px]:max-w-[60vw] min-[900px]:flex-[0_1_auto]"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={piece.src}
+                  alt={piece.title}
+                  className="block h-auto max-h-[55vh] w-auto max-w-full border-[6px] border-[#181510] object-contain shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)] min-[900px]:max-h-[80vh]"
+                />
+              </motion.div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ delay: 0.45, duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
-              className="max-w-md"
-            >
-              <p className="museum-label mb-5">{piece.kicker}</p>
-              <h3 id={titleId} className="headline text-4xl text-bone md:text-5xl">
-                {piece.title}
-              </h3>
-              {piece.medium ? (
-                <p className="mt-3 text-xs uppercase tracking-[0.25em] text-bone/40">{piece.medium}</p>
-              ) : null}
-              <div className="gilt-rule my-7 w-20" />
-              {piece.story ? (
-                <p className="whitespace-pre-line text-sm font-light leading-[1.9] text-bone/65 md:text-[0.9375rem]">
-                  {piece.story}
-                </p>
-              ) : null}
-              {piece.actions ? <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3">{piece.actions}</div> : null}
-            </motion.div>
+              {/* the wall text: at least 320px wide, scrolls on its own if the story is long */}
+              <motion.div
+                initial={{ opacity: 0, y: 30 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ delay: 0.45, duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-xl min-[900px]:max-h-[80vh] min-[900px]:w-[clamp(320px,30vw,28rem)] min-[900px]:shrink-0 min-[900px]:overflow-y-auto min-[900px]:overscroll-contain"
+              >
+                <p className="museum-label mb-5">{piece.kicker}</p>
+                <h3 id={titleId} className="headline break-words text-4xl text-bone md:text-5xl">
+                  {piece.title}
+                </h3>
+                {piece.medium ? (
+                  <p className="mt-3 text-xs uppercase tracking-[0.25em] text-bone/40">{piece.medium}</p>
+                ) : null}
+                <div className="gilt-rule my-7 w-20" />
+                {piece.story ? (
+                  <p className="whitespace-pre-line break-words text-sm font-light leading-[1.9] text-bone/65 md:text-[0.9375rem]">
+                    {piece.story}
+                  </p>
+                ) : null}
+                {piece.actions ? <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3">{piece.actions}</div> : null}
+              </motion.div>
+            </div>
           </div>
         </motion.div>
       )}

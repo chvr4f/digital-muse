@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import Link from "next/link";
 import { Canvas } from "@react-three/fiber";
 import { useReducedMotion } from "framer-motion";
-import { ROOM } from "@/lib/room";
+import { ROOM, SLOTS, pictureSize, viewpointFor, type Viewpoint } from "@/lib/room";
 import { Ready } from "@/components/room/RoomCanvas";
 import RoomScene, { type RoomPictureData } from "@/components/room/RoomScene";
 import { Walk, WalkRig, type WalkPath } from "@/components/room/walk";
@@ -15,15 +15,29 @@ import { EndHall, Forecourt, INK, PickBridge, Picker } from "./Scenery";
 import type { LetterLine } from "./lettering";
 import type { PublicMuseum, PublicPiece } from "./types";
 
-/** Each room's visit: from in front of its door to near the back wall, and out through the door again. */
-const ROOM_WALK: WalkPath = { start: 8, end: -17.5, door: -1.2 };
-/** In front of the last wall. */
+/** Scrolling walks each room from in front of its door to near the back wall. */
+const ROOM_WALK: WalkPath = { start: 8, end: -17.5 };
+/** …and the last wall's hall up to the wall. */
 const END_WALK: WalkPath = { start: 8, end: 2.6 };
+const PITCH = 0.04;
+/** In front of a door, reading it; in front of the last wall. */
+const DOOR_VIEW: Viewpoint = { x: 0, y: ROOM.eyeY, z: ROOM_WALK.start, yaw: 0, pitch: PITCH };
+const END_VIEW: Viewpoint = { x: 0, y: ROOM.eyeY, z: END_WALK.start, yaw: 0, pitch: PITCH };
+/** Just inside the door: the way in and out between the door and the pictures. */
+const DOORWAY: Viewpoint = { x: 0, y: ROOM.eyeY, z: -1.2, yaw: 0, pitch: PITCH };
 /** Until the camera passes this point (z), the visitor is still outside, reading the door. */
 const OUTSIDE_Z = 3;
 const OUTSIDE_AT = (ROOM_WALK.start - OUTSIDE_Z) / (ROOM_WALK.start - ROOM_WALK.end);
 const FADE_MS = 450;
 const FOV = 62;
+/** How long the guided tour stays at each stop once there. */
+const DWELL_MS = 6000;
+
+/** The tour: each room's door, then its pictures in the order they hang, and at the end the wall about the artist. */
+type Stop =
+  | { kind: "door"; room: number }
+  | { kind: "piece"; room: number; piece: PublicPiece }
+  | { kind: "end"; room: number };
 
 const textButton =
   "text-[0.6875rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone disabled:cursor-not-allowed disabled:opacity-40";
@@ -64,9 +78,10 @@ function details(piece: PublicPiece) {
 }
 
 /**
- * A member's museum, walked in 3D: each room starts outside its door (the first
- * door is the welcome wall), the guided tour goes through them in order, and the
- * visit ends at a wall about the artist. Pictures open in the viewing room.
+ * A member's museum, walked in 3D. The guided tour is a list of stops: each
+ * room's door (the first is the welcome wall), every picture in the order it
+ * hangs, framed with its label, and at the end a wall about the artist. Visitors
+ * can also scroll to walk and drag to look; pictures open in the viewing room.
  */
 export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
   const { artist, rooms } = museum;
@@ -81,7 +96,24 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
     return Math.max(3, Math.min(9, visible * 0.86));
   });
 
-  const [stop, setStop] = useState(0);
+  const stops = useMemo<Stop[]>(
+    () => [
+      ...rooms.flatMap((r, room): Stop[] => [
+        { kind: "door", room },
+        ...[...r.pieces].sort((a, b) => a.slot - b.slot).map((piece): Stop => ({ kind: "piece", room, piece })),
+      ]),
+      { kind: "end", room: endIndex },
+    ],
+    [rooms, endIndex],
+  );
+  const lastStop = stops.length - 1;
+
+  /** The stop the tour is at. */
+  const [at, setAt] = useState(0);
+  /** The room on screen (endIndex: the last wall). */
+  const [shown, setShown] = useState(0);
+  /** The stop the camera has come to rest at; -1 while it moves or the visitor wanders off. */
+  const [settledAt, setSettledAt] = useState(0);
   const [fading, setFading] = useState(false);
   const [touring, setTouring] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -90,20 +122,20 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
   const [listOpen, setListOpen] = useState(false);
   const [pointing, setPointing] = useState(false);
 
-  const stopRef = useRef(0);
+  const atRef = useRef(0);
+  const shownRef = useRef(0);
   const fadeTimer = useRef<number | undefined>(undefined);
-  const resumeTour = useRef(false);
   const surface = useRef<HTMLDivElement>(null);
   const press = useRef<{ x: number; y: number; lastX: number; id: number; moved: boolean; at: number } | null>(null);
   const hoverFrame = useRef(0);
 
-  const room = stop < endIndex ? rooms[stop] : null;
+  const room = shown < endIndex ? rooms[shown] : null;
   const atEnd = room === null;
   const outside = room !== null && progress < OUTSIDE_AT;
+  const current = stops[at];
   const firstName = artist.name.split(/\s+/)[0];
   const totalWorks = rooms.reduce((n, r) => n + r.pieces.length, 0);
 
-  const byId = useMemo(() => new Map(rooms.flatMap((r) => r.pieces.map((p) => [p.id, p] as const))), [rooms]);
   const pictures = useMemo<RoomPictureData[]>(
     () =>
       (room?.pieces ?? []).map((p) => ({
@@ -120,21 +152,45 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
   const roomLine = (index: number) =>
     rooms.length > 1 ? `Room ${roman(index + 1)} · ${rooms[index].name}` : rooms[index].name;
 
-  // ———————————————— moving between rooms ————————————————
+  // ———————————————— the tour's stops ————————————————
 
-  const go = useCallback(
+  /** Where to stand for a stop: a picture is framed for the screen as it is now. */
+  const viewOf = useCallback((stop: Stop): Viewpoint => {
+    if (stop.kind === "door") return DOOR_VIEW;
+    if (stop.kind === "end") return END_VIEW;
+    const slot = SLOTS[stop.piece.slot];
+    if (!slot) return DOOR_VIEW;
+    const el = surface.current;
+    const aspect = el ? el.clientWidth / Math.max(1, el.clientHeight) : 16 / 9;
+    const size = pictureSize(slot, stop.piece.aspect, { width: stop.piece.widthCm, height: stop.piece.heightCm });
+    return viewpointFor(slot, size, aspect, FOV);
+  }, []);
+
+  const goTo = useCallback(
     (next: number) => {
-      const target = Math.max(0, Math.min(endIndex, next));
-      if (target === stopRef.current) return;
-      stopRef.current = target;
+      const index = Math.max(0, Math.min(lastStop, next));
+      const stop = stops[index];
+      atRef.current = index;
+      setAt(index);
+      setSettledAt(-1);
+      if (index === lastStop) setTouring(false);
       window.clearTimeout(fadeTimer.current);
-      const keepTouring = walk.touring && target !== endIndex;
+      const view = viewOf(stop);
+
+      if (stop.room === shownRef.current) {
+        setFading(false);
+        // in the same room, walk there, through the doorway when going in or out
+        const crossing = walk.seen.z > 0 !== view.z > 0;
+        walk.glideTo(view, crossing ? [DOORWAY] : []);
+        return;
+      }
+      // another room: a short fade, and the visitor is there
       const arrive = () => {
-        setStop(target);
+        shownRef.current = stop.room;
+        setShown(stop.room);
         setListOpen(false);
-        walk.arrive(0, 0, keepTouring ? 2.5 : 0, target === endIndex ? END_WALK : ROOM_WALK);
-        if (!keepTouring) walk.stopTour();
-        setTouring(keepTouring);
+        walk.arrive(view, stop.room === endIndex ? END_WALK : ROOM_WALK);
+        setSettledAt(index);
       };
       if (walk.reducedMotion) return arrive();
       setFading(true);
@@ -143,16 +199,28 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
         fadeTimer.current = window.setTimeout(() => setFading(false), 120);
       }, FADE_MS);
     },
-    [walk, endIndex],
+    [walk, stops, lastStop, endIndex, viewOf],
   );
 
-  // the tour walks each room, comes back to its door and moves on to the next
-  useEffect(() => walk.onLap(() => go(stopRef.current + 1)), [walk, go]);
+  useEffect(() => walk.onSettle(() => setSettledAt(atRef.current)), [walk]);
   useEffect(() => walk.listen(setProgress), [walk]);
   useEffect(() => {
     const timers = fadeTimer;
     return () => window.clearTimeout(timers.current);
   }, []);
+
+  // the guided tour: once at a stop, stay a while, then move on (not while a piece or the list is open)
+  useEffect(() => {
+    if (!touring || open || listOpen || settledAt !== at || at >= lastStop) return;
+    const timer = window.setTimeout(() => goTo(at + 1), DWELL_MS);
+    return () => window.clearTimeout(timer);
+  }, [touring, open, listOpen, settledAt, at, lastStop, goTo]);
+
+  /** The visitor takes over (scrolls, drags, uses the keys or the slider): the tour pauses where they are. */
+  const wander = () => {
+    setTouring(false);
+    setSettledAt(-1);
+  };
 
   // scrolling walks (a non-passive listener, so the page doesn't scroll too)
   useEffect(() => {
@@ -162,46 +230,38 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
       e.preventDefault();
       walk.moveTo(walk.progress + (e.deltaY * 0.012) / walk.length);
       setTouring(false);
+      setSettledAt(-1);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
   }, [walk]);
 
-  const takeOver = () => {
-    walk.stopTour();
-    setTouring(false);
+  /** Through the first door to the first picture; the tour runs on from there (not with reduced motion). */
+  const stepInside = () => {
+    goTo(1);
+    if (!walk.reducedMotion && 1 < lastStop) setTouring(true);
+    surface.current?.focus({ preventScroll: true });
   };
 
-  const stepInside = () => {
-    if (walk.reducedMotion) {
-      walk.moveTo(walk.progressAt(-1.5));
-      setTouring(false);
-    } else {
-      walk.startTour();
-      setTouring(true);
-    }
-    surface.current?.focus({ preventScroll: true });
+  const toggleTour = () => {
+    if (touring) return setTouring(false);
+    setTouring(true);
+    // resting at a stop, the tour moves on at once; after wandering off, it first goes back to it
+    goTo(settledAt === at ? at + 1 : at);
   };
 
   // ———————————————— looking at a piece ————————————————
 
+  /** Open a piece in the viewing room, and frame it on the wall behind, so closing finds the tour there. */
   const show = (id: string | null) => {
-    const piece = id ? byId.get(id) : undefined;
-    if (!piece) return;
-    resumeTour.current = walk.touring;
-    walk.stopTour();
-    setTouring(false);
-    setOpen(piece);
+    const index = id ? stops.findIndex((s) => s.kind === "piece" && s.piece.id === id) : -1;
+    const stop = stops[index];
+    if (!stop || stop.kind !== "piece") return;
+    if (index !== atRef.current || settledAt !== index) goTo(index);
+    setOpen(stop.piece);
   };
 
-  const closeViewer = useCallback(() => {
-    setOpen(null);
-    if (resumeTour.current) {
-      resumeTour.current = false;
-      walk.startTour();
-      setTouring(true);
-    }
-  }, [walk]);
+  const closeViewer = useCallback(() => setOpen(null), []);
 
   const viewerPiece = useMemo<ViewerPiece | null>(() => {
     if (!open) return null;
@@ -254,7 +314,7 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
       // a drag looks around; a press that barely moves is a click on whatever is there
       if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) {
         p.moved = true;
-        takeOver();
+        wander();
       }
       if (p.moved) walk.turn((e.clientX - p.lastX) * 0.0045);
       p.lastX = e.clientX;
@@ -280,14 +340,14 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
     else if (key === "arrowright" || key === "d") walk.turn(-0.22);
     else if (key === "enter" || key === " ") {
       // the piece in the middle of the view
+      e.preventDefault();
       const rect = e.currentTarget.getBoundingClientRect();
-      show(picker.pick(rect.left + rect.width / 2, rect.top + rect.height / 2));
+      return show(picker.pick(rect.left + rect.width / 2, rect.top + rect.height / 2));
     } else return;
     e.preventDefault();
-    setTouring(walk.touring);
+    wander();
   };
 
-  const toggleTour = () => setTouring(walk.toggleTour());
   const onReady = useCallback(() => setReady(true), []);
 
   // ———————————————— lettering ————————————————
@@ -326,12 +386,14 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
     },
   ];
 
+  const caption = current.kind === "piece" && settledAt === at && !fading ? current.piece : null;
+
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-ink text-bone">
       <div
         ref={surface}
         role="application"
-        aria-label={`${museum.name}, ${room ? roomLine(stop) : "about the artist"}. Drag to look around; use the arrow keys or scroll to walk; press Enter to look closely at the piece in front of you.`}
+        aria-label={`${museum.name}, ${room ? roomLine(shown) : "about the artist"}. Drag to look around; use the arrow keys or scroll to walk; press Enter to look closely at the piece in front of you.`}
         tabIndex={0}
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
@@ -352,7 +414,7 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
           {room ? (
             <>
               <RoomScene style={room.style} pictures={pictures} />
-              <Forecourt style={room.style} lines={doorLines(stop)} width={letteringWidth} />
+              <Forecourt style={room.style} lines={doorLines(shown)} width={letteringWidth} />
             </>
           ) : (
             <EndHall style={museum.style} lines={endLines} width={letteringWidth} portrait={artist.avatarUrl} />
@@ -392,7 +454,7 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
             className={`transition-opacity duration-500 ${room && !outside ? "opacity-100" : "opacity-0"}`}
           >
             <p className="museum-label truncate">{museum.name}</p>
-            <p className="mt-2 truncate font-display text-lg font-light text-bone/85">{room ? roomLine(stop) : ""}</p>
+            <p className="mt-2 truncate font-display text-lg font-light text-bone/85">{room ? roomLine(shown) : ""}</p>
           </div>
           {museum.preview ? (
             <p className="pointer-events-auto mt-3 text-[0.6875rem] font-light text-bone/60">
@@ -407,6 +469,7 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
           <button
             type="button"
             onClick={() => setListOpen(true)}
+            aria-label={`Works in this room: ${room.pieces.length}`}
             className="pointer-events-auto shrink-0 rounded-full border border-bone/20 bg-ink/60 px-4 py-2 text-[0.625rem] uppercase tracking-[0.3em] text-bone/80 backdrop-blur-md transition-colors hover:border-gilt/60 hover:text-bone"
           >
             Works <span className="ml-1 text-bone/45 lining-nums">{room.pieces.length}</span>
@@ -415,7 +478,7 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
       </header>
 
       {/* the welcome wall's text, beside the first door */}
-      {stop === 0 && outside && !fading ? (
+      {shown === 0 && outside && !fading ? (
         <section
           aria-label="Welcome"
           className="absolute inset-x-4 bottom-24 rounded-sm border border-bone/10 bg-ink/60 p-6 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-10 md:top-1/2 md:w-[24rem] md:-translate-y-1/2"
@@ -470,10 +533,10 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
           ) : null}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-bone/10 pt-5">
             <div className="flex items-center gap-5">
-              <button type="button" onClick={() => go(0)} className={textButton}>
+              <button type="button" onClick={() => goTo(0)} className={textButton}>
                 Walk again
               </button>
-              <button type="button" onClick={() => go(endIndex - 1)} className={`${textButton} text-bone/60`}>
+              <button type="button" onClick={() => goTo(lastStop - 1)} className={`${textButton} text-bone/60`}>
                 Back to the rooms
               </button>
             </div>
@@ -484,13 +547,31 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
         </section>
       ) : null}
 
-      {/* tour, position and rooms */}
+      {/* the piece the tour stands before: its wall label, and a way to look closer */}
+      {caption ? (
+        <div className="pointer-events-none absolute inset-x-4 bottom-24 flex justify-center md:bottom-28 xl:inset-x-auto xl:bottom-6 xl:right-8 xl:justify-end">
+          <button
+            type="button"
+            onClick={() => show(caption.id)}
+            className="pointer-events-auto max-w-xs rounded-sm border border-bone/10 bg-ink/60 px-5 py-3 text-left backdrop-blur-md transition-colors hover:border-gilt/40"
+          >
+            <span className="block truncate font-display text-lg font-light text-bone">{caption.title || "Untitled"}</span>
+            <span className="mt-0.5 block truncate text-xs font-light text-bone/50">
+              {[caption.year, caption.medium].filter(Boolean).join(" · ") || artist.name}
+            </span>
+            <span className="mt-2 block text-[0.5625rem] uppercase tracking-[0.3em] text-gilt">Look closer</span>
+          </button>
+        </div>
+      ) : null}
+
+      {/* tour, position and stops */}
       {room ? (
-        <div className="absolute inset-x-0 bottom-5 flex justify-center px-4 md:bottom-6">
-          <div className="flex w-full max-w-2xl items-center gap-3 rounded-full border border-bone/15 bg-ink/70 px-4 py-3 backdrop-blur-md sm:gap-4 sm:px-5">
+        <div className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center px-4 md:bottom-6">
+          <div className="pointer-events-auto flex w-full max-w-2xl items-center gap-3 rounded-full border border-bone/15 bg-ink/70 px-4 py-3 backdrop-blur-md sm:gap-4 sm:px-5">
             <button
               type="button"
               onClick={toggleTour}
+              aria-pressed={touring}
               className="shrink-0 text-[0.625rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone"
             >
               {touring ? "Pause tour" : "Guided tour"}
@@ -507,7 +588,7 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
                 value={Math.round(progress * 1000)}
                 onChange={(e) => {
                   walk.moveTo(Number(e.target.value) / 1000);
-                  setTouring(false);
+                  wander();
                 }}
                 className="h-px min-w-0 flex-1 cursor-pointer appearance-none bg-bone/20 accent-gilt focus:outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-gilt/70"
               />
@@ -515,23 +596,28 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
                 Back
               </span>
             </label>
-            <nav aria-label="Rooms" className="flex shrink-0 items-center gap-1 border-l border-bone/15 pl-3">
+            <nav aria-label="Tour stops" className="flex shrink-0 items-center gap-1 border-l border-bone/15 pl-3">
               <button
                 type="button"
-                onClick={() => go(stop - 1)}
-                disabled={stop === 0}
-                aria-label="Previous room"
+                onClick={() => goTo(at - 1)}
+                disabled={at === 0}
+                aria-label="Previous stop"
                 className="flex h-7 w-7 items-center justify-center rounded-full text-bone/70 transition-colors hover:text-gilt disabled:opacity-25"
               >
                 ‹
               </button>
-              <span className="text-[0.625rem] tracking-[0.2em] text-bone/55 lining-nums">
-                {stop + 1}/{rooms.length}
+              <span data-stop-counter className="min-w-[2.5rem] text-center text-[0.625rem] tracking-[0.2em] text-bone/55 lining-nums">
+                <span aria-hidden>
+                  {at + 1}/{stops.length}
+                </span>
+                <span className="sr-only">
+                  Stop {at + 1} of {stops.length}
+                </span>
               </span>
               <button
                 type="button"
-                onClick={() => go(stop + 1)}
-                aria-label={stop === endIndex - 1 ? "To the last wall" : "Next room"}
+                onClick={() => goTo(at + 1)}
+                aria-label={at === lastStop - 1 ? "To the last wall" : "Next stop"}
                 className="flex h-7 w-7 items-center justify-center rounded-full text-bone/70 transition-colors hover:text-gilt"
               >
                 ›
@@ -570,7 +656,7 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
                       <span className="min-w-0">
                         <span className="block truncate font-display text-lg font-light text-bone">{p.title || "Untitled"}</span>
                         <span className="block truncate text-xs font-light text-bone/45">
-                          {[p.year, p.medium].filter(Boolean).join(" · ") || " "}
+                          {[p.year, p.medium].filter(Boolean).join(" · ") || " "}
                         </span>
                         {p.forSale ? (
                           <span className="mt-1 block text-[0.5625rem] uppercase tracking-[0.28em] text-gilt">For sale</span>
