@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPlaceholderName, PLACEHOLDER_MESSAGE } from "@/lib/museumName";
 import { slugProblem } from "@/lib/slug";
 
 const slug = z
@@ -12,8 +13,12 @@ const slug = z
 
 export const slugSchema = slug;
 
+/** Any name the museums table accepts. */
+export const museumName = z.string().trim().min(1, "Give your museum a name.").max(80, "Keep the name under 80 characters.");
+
+/** A name chosen on purpose: onboarding turns away stand-ins like "test" or "unk's". */
 export const museumNameSchema = z.object({
-  name: z.string().trim().min(1, "Give your museum a name.").max(80, "Keep the name under 80 characters."),
+  name: museumName.refine((name) => !isPlaceholderName(name), PLACEHOLDER_MESSAGE),
   slug,
 });
 

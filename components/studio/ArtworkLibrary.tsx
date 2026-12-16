@@ -22,6 +22,8 @@ export type LibraryInitial = { q: string; tag: string; view: View; edit: string 
 const isImage = (file: File) => file.type.startsWith("image/") || /\.(heic|heif|avif)$/i.test(file.name);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+const hasDetails = (a: StudioArtwork) => Boolean(a.year || a.medium);
+
 function meta(a: StudioArtwork) {
   return [a.year, a.medium].filter(Boolean).join(" · ") || "No details yet";
 }
@@ -449,7 +451,18 @@ export default function ArtworkLibrary({
                       <span className="mt-3 flex items-start justify-between gap-2">
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-light text-bone/90">{a.title || "Untitled"}</span>
-                          <span className="block truncate text-xs font-light text-bone/45">{meta(a)}</span>
+                          <span className="block truncate text-xs font-light text-bone/45">
+                            {meta(a)}
+                            {hasDetails(a) ? null : (
+                              <>
+                                {" · "}
+                                {/* the whole card opens the drawer; this says what it is for */}
+                                <span className="text-gilt underline decoration-gilt/40 underline-offset-2 transition-colors group-hover:text-bone">
+                                  Add details
+                                </span>
+                              </>
+                            )}
+                          </span>
                         </span>
                         <span
                           title={hungNote(a)}
@@ -500,7 +513,8 @@ export default function ArtworkLibrary({
                     <span className="block truncate text-[0.6875rem] font-light text-bone/35">{hungNote(a)}</span>
                   </span>
                   <button type="button" onClick={() => setEditing(a.id)} className={textButton}>
-                    Edit<span className="sr-only"> {a.title || "Untitled"}</span>
+                    {hasDetails(a) ? "Edit" : "Add details"}
+                    <span className="sr-only"> for {a.title || "Untitled"}</span>
                   </button>
                 </li>
               ))}

@@ -1,8 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { z } from "zod";
 import { fieldIssues, firstIssue, member, SIGNED_OUT, UNEXPECTED, type Failure, type Result } from "@/lib/actions";
+import { isPlaceholderName, PLACEHOLDER_MESSAGE } from "@/lib/museumName";
+import { NUDGE_COOKIE, nudgeSchema, readDismissed } from "@/lib/nudges";
 import { uuidSchema } from "@/lib/validation/onboarding";
 import {
   artworkUpdateSchema,
@@ -282,6 +285,14 @@ export async function updateMuseum(input: unknown): Promise<Result<{ museum: Stu
   const ctx = await member();
   if (!ctx) return SIGNED_OUT;
 
+  if (isPlaceholderName(parsed.data.name)) {
+    // an old stand-in can stay while the style changes; a new one can't come in
+    const { data: current } = await ctx.supabase.from("museums").select("name").eq("owner_id", ctx.userId).maybeSingle();
+    if (current?.name.trim() !== parsed.data.name) {
+      return { ok: false, fields: { name: PLACEHOLDER_MESSAGE }, error: PLACEHOLDER_MESSAGE };
+    }
+  }
+
   const { data, error } = await ctx.supabase
     .from("museums")
     .update(parsed.data)
@@ -317,4 +328,27 @@ export async function setMuseumOpen(raw: unknown): Promise<Result<{ museum: Stud
   if (error || !data) return UNEXPECTED;
   refreshStudio();
   return { ok: true, museum: data };
+}
+
+// ———————————————————————————— studio home ————————————————————————————
+
+/** Hides a Studio home suggestion in this browser for this member. */
+export async function dismissNudge(raw: unknown): Promise<Result> {
+  const parsed = nudgeSchema.safeParse(raw);
+  if (!parsed.success) return firstIssue(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+
+  const store = await cookies();
+  const entry = `${parsed.data}:${ctx.userId}`;
+  const kept = readDismissed(store.get(NUDGE_COOKIE)?.value).filter((e) => e !== entry);
+  store.set(NUDGE_COOKIE, [...kept.slice(-7), entry].join(","), {
+    path: "/studio",
+    maxAge: 60 * 60 * 24 * 365,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  });
+  revalidatePath("/studio");
+  return { ok: true };
 }

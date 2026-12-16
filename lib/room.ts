@@ -118,24 +118,74 @@ export const SLOTS: Slot[] = [
   })),
 ].map((slot, index) => ({ ...slot, index }));
 
-/** Slots that make a balanced show on their own; the entrance wall fills last. */
-const MAIN_SLOTS = SLOTS.filter((s) => s.wall !== "entrance").map((s) => s.index);
-const ENTRANCE_SLOTS = SLOTS.filter((s) => s.wall === "entrance").map((s) => s.index);
-
 export const SLOTS_PER_ROOM = SLOTS.length;
 
+const LEFT = SLOTS.filter((s) => s.wall === "left").map((s) => s.index); // from the door to the back
+const BACK = SLOTS.filter((s) => s.wall === "back").map((s) => s.index); // left to right
+/** Each place's mirror image across the room's centre line (the middle of the back wall is its own). */
+const MIRROR = SLOTS.map((s) => {
+  const wall = s.wall === "left" ? "right" : s.wall === "right" ? "left" : s.wall;
+  const [x, , z] = s.position;
+  return SLOTS.find((t) => t.wall === wall && Math.abs(t.position[0] + x) < 1e-6 && Math.abs(t.position[2] - z) < 1e-6)!.index;
+});
+const facing = (left: number) => MIRROR[left];
+/** The entrance wall, either side of the door: the inner pair, then the outer. */
+const ENTRANCE = [20, 21, 19, 22];
+
+/** `n` of a wall's `length` places, spread evenly and symmetrically about its middle. */
+function spread(n: number, length: number): number[] {
+  return Array.from({ length: Math.min(n, length) }, (_, i) => Math.round(((i + 0.5) * length) / n - 0.5));
+}
+
 /**
- * Which free slots `count` new pictures should go to: spread evenly around the
- * room in tour order, so three pictures hang left, back and right rather than
- * side by side. Returns at most as many slots as are free.
+ * How a room of `count` pictures hangs: the back wall first, centred (one in
+ * the middle, two either side of it…), then the side walls in facing pairs,
+ * spread along them, and the entrance wall last.
+ */
+function plan(count: number): number[] {
+  const back = Math.min(count, BACK.length);
+  const sides = Math.min(count - back, LEFT.length * 2);
+  const left = spread(Math.ceil(sides / 2), LEFT.length).map((k) => LEFT[k]);
+  const right = spread(Math.floor(sides / 2), LEFT.length).map((k) => facing(LEFT[k]));
+  return [
+    ...spread(back, BACK.length).map((k) => BACK[k]),
+    ...left,
+    ...right,
+    ...ENTRANCE.slice(0, Math.max(0, count - back - sides)),
+  ];
+}
+
+/** Where pictures go when the planned places are taken: the back wall from the middle out, then the sides in pairs from their middle out, then the entrance. */
+const PREFERENCE = [
+  ...[2, 1, 3, 0, 4].map((k) => BACK[k]),
+  ...[3, 2, 4, 1, 5, 0, 6].flatMap((k) => [LEFT[k], facing(LEFT[k])]),
+  ...ENTRANCE,
+];
+
+/**
+ * Which free slots `count` new pictures should go to, in tour order. First the
+ * mirror images of pictures already hung (so a lopsided wall evens out), then
+ * the places a room with all its pictures would use (see plan): a sparse room
+ * is centred on the back wall and balanced left and right. Places already
+ * taken push the rest to the best free ones. Returns at most as many as are free.
  */
 export function pickSlots(count: number, taken: Iterable<number> = []): number[] {
-  const used = new Set(taken);
-  const main = MAIN_SLOTS.filter((i) => !used.has(i));
-  const entrance = ENTRANCE_SLOTS.filter((i) => !used.has(i));
   if (count <= 0) return [];
-  if (count >= main.length) return [...main, ...entrance.slice(0, count - main.length)];
-  return Array.from({ length: count }, (_, i) => main[Math.floor(((i + 0.5) * main.length) / count)]);
+  const used = new Set(taken);
+  const picked: number[] = [];
+  for (const i of PREFERENCE) {
+    if (picked.length >= count) break;
+    if (!used.has(i) && MIRROR[i] !== i && used.has(MIRROR[i])) picked.push(i);
+  }
+  for (const i of plan(Math.min(SLOTS.length, used.size + count))) {
+    if (picked.length >= count) break;
+    if (!used.has(i) && !picked.includes(i)) picked.push(i);
+  }
+  for (const i of PREFERENCE) {
+    if (picked.length >= count) break;
+    if (!used.has(i) && !picked.includes(i)) picked.push(i);
+  }
+  return picked.sort((a, b) => a - b);
 }
 
 /**

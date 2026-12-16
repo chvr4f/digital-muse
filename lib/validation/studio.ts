@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SLOTS_PER_ROOM } from "@/lib/room";
-import { centimetres, hex, museumNameSchema, roomStyleSchema, text, year } from "./onboarding";
+import { centimetres, hex, museumName, roomStyleSchema, slugSchema, text, year } from "./onboarding";
 
 /** Every field of an artwork, as the edit drawer sends it. */
 export const artworkUpdateSchema = z.object({
@@ -97,4 +97,5 @@ export const profileSchema = z.object({
 /** An avatar the browser has just uploaded into the member's folder. */
 export const avatarSchema = z.object({ id: z.uuid(), ext: z.enum(["webp", "jpg"]) });
 
-export const museumSettingsSchema = museumNameSchema.extend({ room_style: roomStyleSchema });
+/** The settings form; a stand-in name is refused in updateMuseum only when it's new, so an old one never blocks saving a style. */
+export const museumSettingsSchema = z.object({ name: museumName, slug: slugSchema, room_style: roomStyleSchema });

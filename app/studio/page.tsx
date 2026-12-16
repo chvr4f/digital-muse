@@ -1,8 +1,12 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
+import { looksGenerated } from "@/lib/museumName";
+import { isDismissed, NUDGE_COOKIE } from "@/lib/nudges";
 import { findPlan, planIncludes } from "@/lib/plans";
 import { isRoomStyle, ROOM_STYLES, SLOTS_PER_ROOM } from "@/lib/room";
 import { museumDomain, museumUrl } from "@/lib/slug";
 import FeatureButton from "@/components/studio/FeatureButton";
+import Nudge from "@/components/studio/Nudge";
 import ShareButton from "@/components/studio/ShareButton";
 import { Badge, EmptyState, PageHeader, SectionTitle, Thumb } from "@/components/studio/ui";
 import { getArtworks, getPlacements, getRooms, getStudio, requestOrigin } from "./data";
@@ -10,12 +14,17 @@ import { getArtworks, getPlacements, getRooms, getStudio, requestOrigin } from "
 const tile =
   "group flex h-full flex-col gap-3 rounded-sm border border-bone/10 bg-[#141210]/60 p-6 text-left backdrop-blur-md transition-colors duration-300 hover:border-gilt/40";
 
-function TileBody({ label, title, text }: { label: string; title: string; text: string }) {
+/** The card's name is its label and title ("Upload: Add new pieces"); the sentence under it describes it. */
+const tileName = (label: string, title: string) => `${label}: ${title}`;
+
+function TileBody({ id, label, title, text }: { id: string; label: string; title: string; text: string }) {
   return (
     <>
       <span className="text-[0.5625rem] uppercase tracking-[0.35em] text-gilt">{label}</span>
       <span className="font-display text-2xl font-light text-bone">{title}</span>
-      <span className="text-xs font-light leading-relaxed text-bone/50">{text}</span>
+      <span id={id} className="text-xs font-light leading-relaxed text-bone/50">
+        {text}
+      </span>
       <span aria-hidden className="mt-auto pt-2 text-bone/40 transition-transform duration-300 group-hover:translate-x-1">
         →
       </span>
@@ -34,8 +43,13 @@ function Stat({ label, value, note }: { label: string; value: string; note: Reac
 }
 
 export default async function StudioHome() {
-  const { member, museum } = await getStudio();
-  const [artworks, rooms, origin] = await Promise.all([getArtworks(member.userId), getRooms(museum.id), requestOrigin()]);
+  const { member, profile, museum } = await getStudio();
+  const [artworks, rooms, origin, cookieStore] = await Promise.all([
+    getArtworks(member.userId),
+    getRooms(museum.id),
+    requestOrigin(),
+    cookies(),
+  ]);
   const placements = await getPlacements(rooms.map((r) => r.id));
 
   const firstName = member.displayName?.trim().split(/\s+/)[0];
@@ -46,6 +60,9 @@ export default async function StudioHome() {
   const url = museumUrl(museum.slug, origin);
   const tier = findPlan(member.plan)?.tier;
   const analytics = planIncludes(member.plan, "curator");
+  const dismissed = cookieStore.get(NUDGE_COOKIE)?.value;
+  const renameNudge = looksGenerated(museum.name) && !isDismissed(dismissed, "name", member.userId);
+  const bioNudge = !profile?.bio?.trim() && !isDismissed(dismissed, "bio", member.userId);
 
   return (
     <div className="flex flex-col gap-12">
@@ -62,6 +79,21 @@ export default async function StudioHome() {
         }
         lede="Hang new work, rearrange the rooms and send the link to the people who should see it."
       />
+
+      {renameNudge || bioNudge ? (
+        <div className="-mt-4 flex flex-col gap-3">
+          {renameNudge ? (
+            <Nudge id="name" label="Name your museum" href="/studio/settings#museum-name" cta="Rename">
+              &ldquo;{museum.name}&rdquo; reads like a placeholder. Give it the name you want over the door.
+            </Nudge>
+          ) : null}
+          {bioNudge ? (
+            <Nudge id="bio" label="About the artist" href="/studio/settings#profile-bio" cta="Add a bio">
+              Add a bio so visitors know who made this.
+            </Nudge>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* the museum itself */}
       <section
@@ -102,18 +134,36 @@ export default async function StudioHome() {
 
       {/* quick actions */}
       <section aria-label="Quick actions" className="grid gap-4 md:grid-cols-3">
-        <Link href="/studio/artworks?upload=1" className={tile}>
-          <TileBody label="Upload" title="Add new pieces" text="Drop images in; they're resized and saved as they arrive." />
+        <Link
+          href="/studio/artworks?upload=1"
+          aria-label={tileName("Upload", "Add new pieces")}
+          aria-describedby="tile-upload"
+          className={tile}
+        >
+          <TileBody id="tile-upload" label="Upload" title="Add new pieces" text="Drop images in; they're resized and saved as they arrive." />
         </Link>
-        <Link href={firstRoom ? `/studio/rooms/${firstRoom.id}` : "/studio/rooms"} className={tile}>
+        <Link
+          href={firstRoom ? `/studio/rooms/${firstRoom.id}` : "/studio/rooms"}
+          aria-label={tileName("Edit room", firstRoom ? firstRoom.name : "Your rooms")}
+          aria-describedby="tile-room"
+          className={tile}
+        >
           <TileBody
+            id="tile-room"
             label="Edit room"
             title={firstRoom ? firstRoom.name : "Your rooms"}
             text="Move pieces between the wall slots, then walk through it in 3D."
           />
         </Link>
-        <ShareButton slug={museum.slug} published={museum.is_published} origin={origin} className={tile}>
-          <TileBody label="Share" title="Send the link" text="The address, a QR code, and the switch that opens the doors." />
+        <ShareButton
+          slug={museum.slug}
+          published={museum.is_published}
+          origin={origin}
+          aria-label={tileName("Share", "Send the link")}
+          aria-describedby="tile-share"
+          className={tile}
+        >
+          <TileBody id="tile-share" label="Share" title="Send the link" text="The address, a QR code, and the switch that opens the doors." />
         </ShareButton>
       </section>
 
@@ -166,11 +216,12 @@ export default async function StudioHome() {
               <li key={art.id}>
                 <Link
                   href={`/studio/artworks?edit=${art.id}`}
+                  aria-label={`Edit ${art.title || "Untitled"}`}
                   className="group block aspect-square overflow-hidden rounded-sm border border-bone/10 bg-charcoal"
                 >
                   <Thumb
                     src={art.thumb_url ?? art.image_url}
-                    alt={art.title ?? "Untitled"}
+                    alt=""
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
                   />
                 </Link>

@@ -510,10 +510,14 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
           aria-label="About the artist"
           className="absolute inset-x-4 bottom-5 rounded-sm border border-bone/10 bg-ink/65 p-6 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-10 md:top-1/2 md:w-[26rem] md:-translate-y-1/2"
         >
-          {/* the wall above says who; the card carries the words and the ways to get in touch */}
+          {/* the wall above says who; the card carries the words and the ways to get in touch (only those there are) */}
           <h2 className="sr-only">About {artist.name}</h2>
           {artist.bio ? (
-            <p className="mb-6 max-h-[18vh] overflow-y-auto whitespace-pre-line text-[0.875rem] font-light leading-[1.8] text-bone/75 md:max-h-[36vh]">
+            <p
+              className={`max-h-[18vh] overflow-y-auto whitespace-pre-line text-[0.875rem] font-light leading-[1.8] text-bone/75 md:max-h-[36vh] ${
+                artist.email || artist.website ? "mb-6" : ""
+              }`}
+            >
               {artist.bio}
             </p>
           ) : null}
@@ -531,7 +535,11 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
               ) : null}
             </div>
           ) : null}
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-bone/10 pt-5">
+          <div
+            className={`flex flex-wrap items-center justify-between gap-4 ${
+              artist.bio || artist.email || artist.website ? "mt-6 border-t border-bone/10 pt-5" : ""
+            }`}
+          >
             <div className="flex items-center gap-5">
               <button type="button" onClick={() => goTo(0)} className={textButton}>
                 Walk again

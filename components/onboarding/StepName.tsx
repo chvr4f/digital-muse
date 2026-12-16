@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { saveMuseumName } from "@/app/onboarding/actions";
+import { isPlaceholderName, PLACEHOLDER_MESSAGE } from "@/lib/museumName";
 import { museumDomain, slugify } from "@/lib/slug";
 import { FormNotice } from "@/components/auth/fields";
 import { StepActions, StepHeader } from "./ui";
@@ -39,8 +40,8 @@ export default function StepName({ museum, setMuseum, go, data }: StepProps) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!name.trim()) {
-      setFieldError({ field: "name", message: "Give your museum a name." });
+    if (!name.trim() || isPlaceholderName(name)) {
+      setFieldError({ field: "name", message: name.trim() ? PLACEHOLDER_MESSAGE : "Give your museum a name." });
       return;
     }
     setSaving(true);

@@ -5,6 +5,7 @@ import { isRoomStyle } from "@/lib/room";
 import SignOutButton from "@/components/member/SignOutButton";
 import MuseumForm from "@/components/studio/MuseumForm";
 import ProfileForm from "@/components/studio/ProfileForm";
+import FocusFromHash from "@/components/studio/FocusFromHash";
 import { Badge, PageHeader, Panel, ProgressLine, SectionTitle } from "@/components/studio/ui";
 import { countArtworks, getRooms, getStudio } from "../data";
 
@@ -32,6 +33,7 @@ export default async function SettingsPage() {
   return (
     <div className="flex flex-col gap-10">
       <PageHeader label="Studio · Settings" title="Settings" lede="You, your museum, and your plan." />
+      <FocusFromHash />
 
       <Panel>
         <SectionTitle>Profile</SectionTitle>

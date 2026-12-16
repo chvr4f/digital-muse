@@ -22,6 +22,7 @@ export default function FeatureButton({
     <button
       type="button"
       onClick={() => upgrade({ title: f.name, blurb: f.blurb, plan: f.plan, included: planIncludes(plan, f.plan) })}
+      aria-haspopup="dialog"
       className={className}
     >
       {children}

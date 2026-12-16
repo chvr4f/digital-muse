@@ -143,12 +143,35 @@ export async function uploadObject(
   });
 }
 
-/** "IMG_2041.jpg" says nothing; "Harbour at dusk.jpg" is a title. */
+/** Words that stay lower case inside a title. */
+const MINOR = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "from", "in", "into", "nor", "of", "on", "or", "the", "to", "with"]);
+
+/**
+ * A readable title from a file's name: "001-forest-city.png" → "Forest City".
+ * Drops the extension, leading numbers and copy marks ("(1)", "copy", "@2x"),
+ * turns - _ . into spaces and title-cases the words (small words stay small,
+ * and words with capitals of their own, like "NYC", are kept). Camera names
+ * such as "IMG_2041.jpg" say nothing, so they give no title.
+ */
 export function titleFromFileName(name: string): string | undefined {
-  const base = name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").replace(/\s+/g, " ").trim();
-  if (!base || /^\d+$/.test(base)) return undefined;
-  if (/^(img|dsc|dscf|dscn|pxl|mvimg|photo|image|screenshot|screen shot|scan|untitled)\b/i.test(base)) return undefined;
-  return (base.charAt(0).toUpperCase() + base.slice(1)).slice(0, 200);
+  const base = name
+    .replace(/\.[a-z0-9]{2,5}$/i, "")
+    .replace(/@\dx$/i, "")
+    .replace(/[\s_-]*(\(\d+\)|copy( \d+)?)$/i, "")
+    .replace(/[-_.]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (/^(img|dsc|dscf|dscn|pxl|mvimg|photo|image|screenshot|screen shot|scan|untitled)(\b|(?=\d))/i.test(base)) return undefined;
+  const words = base.replace(/^[#\d\s]+(?=\D)/, "").split(" ").filter(Boolean);
+  if (!words.length || words.every((w) => /^\d+$/.test(w))) return undefined;
+  const title = words
+    .map((w, i) => {
+      if (/[A-Z]/.test(w.slice(1)) || /\d/.test(w)) return w;
+      const lower = w.toLowerCase();
+      return i > 0 && MINOR.has(lower) ? lower : lower.charAt(0).toUpperCase() + lower.slice(1);
+    })
+    .join(" ");
+  return title.slice(0, 200);
 }
 
 // ———————————————————————————— the upload queue ————————————————————————————

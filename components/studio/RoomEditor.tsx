@@ -455,7 +455,7 @@ export default function RoomEditor({
         </div>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[17rem_1fr]">
+      <div className="grid gap-8 lg:grid-cols-[17rem_minmax(0,1fr)]">
         {/* library */}
         <aside
           aria-label="Library"
@@ -532,8 +532,8 @@ export default function RoomEditor({
           )}
         </aside>
 
-        {/* the walls, to scale */}
-        <div className="-mx-5 overflow-x-auto px-5 pb-2 md:mx-0 md:px-0">
+        {/* the walls, to scale, as wide as the column allows (they scale down rather than scroll) */}
+        <div className="min-w-0 pb-2">
           {artworks.length === 0 && filled === 0 ? (
             <EmptyState
               title="Your walls are empty. Upload your first piece."
@@ -544,7 +544,7 @@ export default function RoomEditor({
               }
             />
           ) : (
-            <div className="flex min-w-[38rem] flex-col items-center gap-10">{WALL_ORDER.map(wallDrawing)}</div>
+            <div className="flex w-full flex-col items-center gap-10">{WALL_ORDER.map(wallDrawing)}</div>
           )}
         </div>
       </div>

@@ -15,12 +15,16 @@ export default function ShareButton({
   origin,
   className,
   children,
+  "aria-label": ariaLabel,
+  "aria-describedby": describedBy,
 }: {
   slug: string;
   published: boolean;
   origin: string;
   className?: string;
   children: ReactNode;
+  "aria-label"?: string;
+  "aria-describedby"?: string;
 }) {
   const [open, setOpen] = useState(false);
   const { isOpen, pending, error: switchError, toggle } = useMuseumOpen(published);
@@ -47,7 +51,14 @@ export default function ShareButton({
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" className={className}>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-label={ariaLabel}
+        aria-describedby={describedBy}
+        className={className}
+      >
         {children}
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Share your museum">

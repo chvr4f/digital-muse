@@ -75,7 +75,11 @@ function Sidebar({ data, onNavigate }: { data: ShellData; onNavigate?: () => voi
               />
               {item.label}
               {item.href === "/studio/artworks" ? (
-                <span className="text-[0.625rem] tracking-[0.15em] text-bone/35">{data.artworkCount}</span>
+                <span className="text-[0.625rem] tracking-[0.15em] text-bone/35">
+                  <span className="sr-only">, </span>
+                  {data.artworkCount}
+                  <span className="sr-only"> {data.artworkCount === 1 ? "piece" : "pieces"}</span>
+                </span>
               ) : null}
             </Link>
           );
@@ -90,6 +94,8 @@ function Sidebar({ data, onNavigate }: { data: ShellData; onNavigate?: () => voi
             <button
               key={feature.id}
               type="button"
+              aria-haspopup="dialog"
+              aria-label={`${feature.name}: ${included ? "coming soon" : `on the ${findPlan(feature.plan)?.tier} plan`}`}
               onClick={() => {
                 onNavigate?.();
                 upgrade({ title: feature.name, blurb: feature.blurb, plan: feature.plan, included });
@@ -156,7 +162,7 @@ export default function StudioShell({ data, children }: { data: ShellData; child
           <Sidebar data={data} />
         </aside>
 
-        <div className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-bone/10 bg-ink/80 px-5 backdrop-blur-md lg:hidden">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-bone/10 bg-ink/80 px-5 backdrop-blur-md lg:hidden">
           <Link href="/" className="font-display text-xl tracking-[0.32em] text-bone">
             MUSE
           </Link>
@@ -175,7 +181,7 @@ export default function StudioShell({ data, children }: { data: ShellData; child
             </span>
             Menu
           </button>
-        </div>
+        </header>
         <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} title="Studio menu" variant="left">
           <div className="relative min-h-full">
             <div className="absolute right-4 top-6">

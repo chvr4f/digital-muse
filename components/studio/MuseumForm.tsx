@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { updateMuseum } from "@/app/studio/actions";
+import { isPlaceholderName, PLACEHOLDER_MESSAGE } from "@/lib/museumName";
 import { ROOM_STYLES, type RoomStyle } from "@/lib/room";
 import { museumDomain } from "@/lib/slug";
 import { FormNotice } from "@/components/auth/fields";
@@ -47,6 +48,10 @@ export default function MuseumForm({
     e.preventDefault();
     setErrors({});
     setNotice(null);
+    if (name.trim() !== saved.name && isPlaceholderName(name)) {
+      setErrors({ name: name.trim() ? PLACEHOLDER_MESSAGE : "Give your museum a name." });
+      return;
+    }
     setSaving(true);
     const result = await updateMuseum({ name, slug, room_style: style }).finally(() => setSaving(false));
     if (result.ok) {
@@ -80,12 +85,20 @@ export default function MuseumForm({
           <input
             id="museum-name"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => {
+              setErrors((x) => ({ ...x, name: "" }));
+              setName(e.target.value);
+            }}
             maxLength={80}
             aria-invalid={errors.name ? true : undefined}
+            aria-describedby={errors.name ? "museum-name-error" : undefined}
             className={inputClass}
           />
-          {errors.name ? <p className="text-xs font-light text-ember">{errors.name}</p> : null}
+          {errors.name ? (
+            <p id="museum-name-error" className="text-xs font-light text-ember">
+              {errors.name}
+            </p>
+          ) : null}
         </div>
 
         <div className="flex flex-col gap-2">
