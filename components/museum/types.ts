@@ -39,6 +39,8 @@ export type PublicMuseum = {
     website: string | null;
   };
   rooms: PublicRoom[];
+  /** How many members follow the artist (kept by the database). */
+  followerCount: number;
   /** The owner looking at their own closed museum. */
   preview: boolean;
 };
@@ -51,6 +53,8 @@ export type MuseumViewer = {
   isOwner: boolean;
   /** The pieces in this museum they admire. */
   admired: string[];
+  /** Whether they follow the artist. */
+  following: boolean;
 };
 
 /** A guestbook signature as visitors see it (plain text; the author's name and picture only). */

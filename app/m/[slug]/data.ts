@@ -22,7 +22,7 @@ export const getPublicMuseum = cache(async (slug: string): Promise<PublicMuseum 
 
   const { data: museum } = await supabase
     .from("museums")
-    .select("id, owner_id, name, slug, room_style, is_published")
+    .select("id, owner_id, name, slug, room_style, is_published, follower_count")
     .eq("slug", slug)
     .maybeSingle();
   if (!museum) return null;
@@ -111,6 +111,7 @@ export const getPublicMuseum = cache(async (slug: string): Promise<PublicMuseum 
       website: profile?.website ?? null,
     },
     rooms: shown.length ? shown : [{ id: "empty", name: museum.name, style: museumStyle, pieces: [] }],
+    followerCount: museum.follower_count,
     preview,
   };
 });
@@ -121,14 +122,26 @@ export async function getViewer(museum: PublicMuseum): Promise<MuseumViewer | nu
   if (!user) return null;
   const pieceIds = museum.rooms.flatMap((r) => r.pieces.map((p) => p.id));
   const supabase = await createClient();
-  const [profile, { data: admires }] = await Promise.all([
+  const [profile, { data: admires }, { data: follow }] = await Promise.all([
     getProfile(user.id),
     pieceIds.length
       ? supabase.from("admires").select("artwork_id").eq("user_id", user.id).in("artwork_id", pieceIds)
       : Promise.resolve({ data: [] as { artwork_id: string }[] }),
+    supabase
+      .from("follows")
+      .select("artist_id")
+      .eq("follower_id", user.id)
+      .eq("artist_id", museum.artistId)
+      .maybeSingle(),
   ]);
   const name = profile?.display_name?.trim() || user.email?.split("@")[0] || "Member";
-  return { id: user.id, name, isOwner: user.id === museum.artistId, admired: (admires ?? []).map((a) => a.artwork_id) };
+  return {
+    id: user.id,
+    name,
+    isOwner: user.id === museum.artistId,
+    admired: (admires ?? []).map((a) => a.artwork_id),
+    following: Boolean(follow),
+  };
 }
 
 /** The guestbook on the last wall: its newest visible entries and how many have signed. */

@@ -1,20 +1,32 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getMuseum, getProfile, ONBOARDING_DONE, requireUser } from "@/lib/dal";
+import { intentParam } from "@/lib/intent";
 import { museumUrl } from "@/lib/slug";
-import { EmptyState, PageHeader, Panel, SectionTitle } from "@/components/studio/ui";
+import FollowingList from "@/components/member/FollowingList";
+import MarkRead from "@/components/member/MarkRead";
+import NoticeList from "@/components/member/NoticeList";
+import { EmptyState, PageHeader, Panel, SectionTitle, Thumb } from "@/components/studio/ui";
+import { ADMIRED_SHOWN, getMyActivity } from "./data";
 
 export const metadata: Metadata = { title: "Your account" };
 
+const aside = "text-[0.625rem] uppercase tracking-[0.3em] text-bone/45 lining-nums";
+
 /**
- * A member's own page. Collectors keep what they follow and admire here (Phase 4
- * fills these in); artists find their way back to the Studio.
+ * A member's own page: their notifications, the museums they follow and the
+ * works they admire; artists find their way back to the Studio.
  */
 export default async function MePage() {
   const user = await requireUser("/me");
-  const [profile, museum] = await Promise.all([getProfile(user.id), getMuseum(user.id)]);
+  const [profile, museum, { notices, following, admired }] = await Promise.all([
+    getProfile(user.id),
+    getMuseum(user.id),
+    getMyActivity(user.id),
+  ]);
   const firstName = profile?.display_name?.trim().split(/\s+/)[0];
   const artist = Boolean(museum && museum.onboarding_step >= ONBOARDING_DONE);
+  const unread = notices.filter((n) => n.unread).length;
 
   return (
     <div className="flex flex-col gap-12">
@@ -69,15 +81,78 @@ export default async function MePage() {
       )}
 
       <Panel>
-        <SectionTitle>Following</SectionTitle>
-        <EmptyState title="You're not following any museums yet.">
-          Follow an artist from their museum&apos;s welcome wall to hear when they open a new room.
-        </EmptyState>
+        <SectionTitle aside={unread ? <span className={`${aside} text-gilt`}>{unread} new</span> : null}>
+          Notifications
+        </SectionTitle>
+        {notices.length ? (
+          <>
+            <NoticeList notices={notices} />
+            {unread ? <MarkRead upTo={notices[0].at} /> : null}
+          </>
+        ) : (
+          <EmptyState title="Nothing new yet.">
+            {artist
+              ? "New followers, guestbook signatures and admires of your work arrive here, and new rooms in the museums you follow."
+              : "Follow a museum and you'll hear here when its artist opens a new room."}
+          </EmptyState>
+        )}
       </Panel>
 
       <Panel>
-        <SectionTitle>Admired</SectionTitle>
-        <EmptyState title="Nothing admired yet.">The pieces you admire in any museum are kept here.</EmptyState>
+        <SectionTitle aside={following.length ? <span className={aside}>{following.length}</span> : null}>
+          Following
+        </SectionTitle>
+        {following.length ? (
+          <FollowingList initial={following} />
+        ) : (
+          <EmptyState title="You're not following any museums yet.">
+            Follow an artist from their museum&apos;s welcome wall or its last wall to hear when a new room opens.
+          </EmptyState>
+        )}
+      </Panel>
+
+      <Panel>
+        <SectionTitle
+          aside={
+            admired.total ? (
+              <span className={aside}>
+                {admired.total > ADMIRED_SHOWN ? `Your ${ADMIRED_SHOWN} latest of ${admired.total}` : admired.total}
+              </span>
+            ) : null
+          }
+        >
+          Admired
+        </SectionTitle>
+        {admired.pieces.length ? (
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {admired.pieces.map((piece) => (
+              <li key={piece.id}>
+                <Link
+                  href={`/m/${piece.museum.slug}?intent=${intentParam({ kind: "piece", artworkId: piece.id })}`}
+                  className="group flex flex-col gap-3"
+                >
+                  <span className="block aspect-square overflow-hidden rounded-sm border border-bone/10 bg-charcoal transition-colors group-hover:border-gilt/40">
+                    <Thumb
+                      src={piece.thumbUrl}
+                      alt=""
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+                    />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-display text-lg font-light text-bone">{piece.title}</span>
+                    <span className="block truncate text-xs font-light text-bone/45">{piece.museum.name}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState title="Nothing admired yet.">
+            {admired.total
+              ? "The pieces you admired aren't on show right now. They come back here when their museums open again."
+              : "The pieces you admire in any museum are kept here."}
+          </EmptyState>
+        )}
       </Panel>
 
       <Panel>

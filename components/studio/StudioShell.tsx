@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { STUDIO_FEATURES, findPlan, planIncludes, type PlanSlug } from "@/lib/plans";
 import { museumDomain } from "@/lib/slug";
 import SignOutButton from "@/components/member/SignOutButton";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
+import NotificationBell from "./NotificationBell";
 import { UpgradeProvider, useUpgrade } from "./Upgrade";
 import { Badge, ProgressLine } from "./ui";
 
@@ -25,22 +26,27 @@ export type ShellData = {
   email: string | null;
   artworkCount: number;
   artworkLimit: number | null;
+  /** Unread notifications, for the bell. */
+  unread: number;
 };
 
 function isActive(pathname: string, href: string) {
   return href === "/studio" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function Sidebar({ data, onNavigate }: { data: ShellData; onNavigate?: () => void }) {
+function Sidebar({ data, bell, onNavigate }: { data: ShellData; bell?: ReactNode; onNavigate?: () => void }) {
   const pathname = usePathname();
   const upgrade = useUpgrade();
   const tier = findPlan(data.plan);
 
   return (
     <div className="flex min-h-full flex-col gap-10 px-6 py-8">
-      <Link href="/" onClick={onNavigate} className="font-display text-2xl tracking-[0.32em] text-bone">
-        MUSE
-      </Link>
+      <div className="flex items-center justify-between gap-4">
+        <Link href="/" onClick={onNavigate} className="font-display text-2xl tracking-[0.32em] text-bone">
+          MUSE
+        </Link>
+        {bell}
+      </div>
 
       <div className="flex flex-col gap-2">
         <p className="text-[0.5625rem] uppercase tracking-[0.35em] text-bone/40">Your museum</p>
@@ -153,6 +159,14 @@ export default function StudioShell({ data, children }: { data: ShellData; child
   const [menuOpen, setMenuOpen] = useState(false);
   const pathname = usePathname();
   const current = NAV.find((item) => isActive(pathname, item.href))?.label ?? "Studio";
+  // the bell's count: what the server last said, then zero once the member has looked
+  const [unread, setUnread] = useState(data.unread);
+  const [serverUnread, setServerUnread] = useState(data.unread);
+  if (data.unread !== serverUnread) {
+    setServerUnread(data.unread);
+    setUnread(data.unread);
+  }
+  const seen = useCallback(() => setUnread(0), []);
 
   return (
     <UpgradeProvider requested={data.requestedPlan}>
@@ -160,7 +174,7 @@ export default function StudioShell({ data, children }: { data: ShellData; child
         <div aria-hidden className="skylight fixed inset-0 -z-10" />
 
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto border-r border-bone/10 bg-ink/55 backdrop-blur-md lg:block">
-          <Sidebar data={data} />
+          <Sidebar data={data} bell={<NotificationBell unread={unread} onSeen={seen} />} />
         </aside>
 
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-bone/10 bg-ink/80 px-5 backdrop-blur-md lg:hidden">
@@ -168,20 +182,23 @@ export default function StudioShell({ data, children }: { data: ShellData; child
             MUSE
           </Link>
           <span className="text-[0.625rem] uppercase tracking-[0.3em] text-bone/50">{current}</span>
-          <button
-            type="button"
-            onClick={() => setMenuOpen(true)}
-            aria-haspopup="dialog"
-            aria-expanded={menuOpen}
-            className="flex items-center gap-2 text-[0.625rem] uppercase tracking-[0.3em] text-bone/80"
-          >
-            <span aria-hidden className="flex w-4 flex-col gap-1">
-              <span className="h-px bg-current" />
-              <span className="h-px bg-current" />
-              <span className="h-px bg-current" />
-            </span>
-            Menu
-          </button>
+          <div className="flex items-center gap-4">
+            <NotificationBell unread={unread} onSeen={seen} />
+            <button
+              type="button"
+              onClick={() => setMenuOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              className="flex items-center gap-2 text-[0.625rem] uppercase tracking-[0.3em] text-bone/80"
+            >
+              <span aria-hidden className="flex w-4 flex-col gap-1">
+                <span className="h-px bg-current" />
+                <span className="h-px bg-current" />
+                <span className="h-px bg-current" />
+              </span>
+              Menu
+            </button>
+          </div>
         </header>
         <Dialog open={menuOpen} onClose={() => setMenuOpen(false)} title="Studio menu" variant="left">
           <div className="relative min-h-full">

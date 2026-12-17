@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { getMuseum, getProfile, ONBOARDING_DONE, requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { allEntries } from "@/lib/guestbook";
+import { countUnread } from "@/lib/notifications";
 import { PLAN_LIMITS, isPlanSlug } from "@/lib/plans";
 import { SITE_URL } from "@/lib/site";
 import {
@@ -100,4 +101,10 @@ export async function getStudioGuestbook(museumId: string) {
   };
   const [page, total, hidden] = await Promise.all([allEntries(supabase, museumId), count(), count(true)]);
   return { ...page, total, hidden };
+}
+
+/** How many of the member's notifications are unread (the bell's count). */
+export async function countUnreadNotifications(userId: string) {
+  const supabase = await createClient();
+  return countUnread(supabase, userId);
 }

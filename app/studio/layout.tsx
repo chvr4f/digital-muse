@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import { isPlanSlug } from "@/lib/plans";
 import StudioShell from "@/components/studio/StudioShell";
-import { countArtworks, getStudio } from "./data";
+import { countArtworks, countUnreadNotifications, getStudio } from "./data";
 
 export const metadata: Metadata = { title: { default: "Studio", template: "%s · Studio — Muse" }, robots: { index: false } };
 
 /** Signed-in members with a finished museum. Everyone else finishes onboarding first. */
 export default async function StudioLayout({ children }: LayoutProps<"/studio">) {
   const { member, profile, museum } = await getStudio();
-  const artworkCount = await countArtworks(member.userId);
+  const [artworkCount, unread] = await Promise.all([
+    countArtworks(member.userId),
+    countUnreadNotifications(member.userId),
+  ]);
 
   return (
     <StudioShell
@@ -19,6 +22,7 @@ export default async function StudioLayout({ children }: LayoutProps<"/studio">)
         email: member.email,
         artworkCount,
         artworkLimit: member.artworkLimit,
+        unread,
       }}
     >
       {children}

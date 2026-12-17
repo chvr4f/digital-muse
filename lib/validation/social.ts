@@ -59,3 +59,14 @@ export const hideEntrySchema = z.object({
   entryId: z.uuid(),
   hidden: z.boolean(),
 });
+
+/** Follow an artist (the member behind an open museum), or stop. */
+export const followSchema = z.object({
+  artistId: z.uuid(),
+  follow: z.boolean(),
+});
+
+/** Mark notifications read, up to the newest one the member was shown. */
+export const markReadSchema = z.object({
+  upTo: z.iso.datetime({ offset: true }),
+});

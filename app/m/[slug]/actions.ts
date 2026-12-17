@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { GUESTBOOK_MAX } from "@/lib/limits";
 import {
   admireSchema,
+  followSchema,
   guestbookPageSchema,
   guestbookSchema,
   plainText,
@@ -46,6 +47,43 @@ export async function toggleAdmire(input: unknown): Promise<AdmireResult> {
 
   const { data } = await ctx.supabase.from("artworks").select("admire_count").eq("id", artworkId).maybeSingle();
   return { ok: true, admired: admire, count: data?.admire_count ?? 0 };
+}
+
+// ———————————————— following ————————————————
+
+export type FollowResult = Result<{ following: boolean; count: number }>;
+
+/**
+ * Follows the artist behind an open museum, or stops. The follower is the
+ * signed-in member; the database refuses closed museums, following yourself and
+ * more than 30 follows an hour. Answers with the museum's real follower count.
+ */
+export async function toggleFollow(input: unknown): Promise<FollowResult> {
+  const parsed = followSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "This museum can't be followed." };
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+  const { artistId, follow } = parsed.data;
+  if (artistId === ctx.userId) return { ok: false, error: "This is your own museum." };
+
+  const { error } = follow
+    ? await ctx.supabase.from("follows").insert({ artist_id: artistId })
+    : await ctx.supabase.from("follows").delete().eq("artist_id", artistId).eq("follower_id", ctx.userId);
+
+  // already following (another tab, a double click): that's the state they wanted
+  if (error && error.code !== "23505") {
+    if (error.message.includes("rate_limit:follows")) {
+      return { ok: false, code: "rate_limit", error: "You've followed a lot of museums this hour. Try again a little later." };
+    }
+    if (error.code === "42501" || error.code === "23503" || error.code === "23514") {
+      return { ok: false, error: "This museum can't be followed right now." };
+    }
+    console.error("[follow]", error.code, error.message);
+    return UNEXPECTED;
+  }
+
+  const { data } = await ctx.supabase.from("museums").select("follower_count").eq("owner_id", artistId).maybeSingle();
+  return { ok: true, following: follow, count: data?.follower_count ?? 0 };
 }
 
 // ———————————————— the guestbook ————————————————

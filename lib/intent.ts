@@ -3,14 +3,19 @@
  * opened. It travels in the return URL (`?intent=admire:<id>`) through signing
  * in, Google or the confirmation email, and the museum finishes it on return.
  *
- * Opening the guestbook's form (`?intent=guestbook`) writes nothing, so the URL
- * is enough. Admiring does write, and there the URL alone never acts: a link
- * someone sends you can't make you admire a piece. The browser keeps a note of
- * what was asked (`rememberIntent`), and only an intent that matches the note
- * is carried out (`takeIntent`); on another device the museum just opens the piece.
+ * Opening the guestbook's form (`?intent=guestbook`) or a piece (`?intent=piece:<id>`,
+ * the links on /me) writes nothing, so the URL is enough. Admiring and following
+ * do write, and there the URL alone never acts: a link someone sends you can't
+ * make you admire a piece or follow an artist. The browser keeps a note of what
+ * was asked (`rememberIntent`), and only an intent that matches the note is
+ * carried out (`takeIntent`); on another device the museum just opens the piece.
  */
 
-export type MuseumIntent = { kind: "admire"; artworkId: string } | { kind: "guestbook" };
+export type MuseumIntent =
+  | { kind: "admire"; artworkId: string }
+  | { kind: "piece"; artworkId: string }
+  | { kind: "follow" }
+  | { kind: "guestbook" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NOTE = "muse:intent";
@@ -18,14 +23,14 @@ const NOTE = "muse:intent";
 const NOTE_TTL_MS = 24 * 60 * 60 * 1000;
 
 export function intentParam(intent: MuseumIntent) {
-  return intent.kind === "admire" ? `admire:${intent.artworkId}` : intent.kind;
+  return intent.kind === "admire" || intent.kind === "piece" ? `${intent.kind}:${intent.artworkId}` : intent.kind;
 }
 
 export function parseIntent(value: unknown): MuseumIntent | null {
   if (typeof value !== "string") return null;
-  if (value === "guestbook") return { kind: "guestbook" };
+  if (value === "guestbook" || value === "follow") return { kind: value };
   const [kind, id] = value.split(":");
-  if (kind === "admire" && id && UUID.test(id)) return { kind, artworkId: id.toLowerCase() };
+  if ((kind === "admire" || kind === "piece") && id && UUID.test(id)) return { kind, artworkId: id.toLowerCase() };
   return null;
 }
 

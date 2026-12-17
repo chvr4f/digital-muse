@@ -22,9 +22,10 @@ import Dialog, { CloseButton } from "@/components/ui/Dialog";
 import { Thumb } from "@/components/onboarding/ui";
 import SignInModal from "@/components/auth/SignInModal";
 import { intentParam, rememberIntent, returnPath, takeIntent, type MuseumIntent } from "@/lib/intent";
-import { toggleAdmire } from "@/app/m/[slug]/actions";
+import { toggleAdmire, toggleFollow } from "@/app/m/[slug]/actions";
 import AdmireButton from "./AdmireButton";
 import { AdmireCount } from "./AdmireMark";
+import FollowButton, { FollowerCount } from "./FollowButton";
 import GuestbookPanel from "./GuestbookPanel";
 import ReportDialog, { type ReportSubject } from "./ReportDialog";
 import { useGuestbook } from "./useGuestbook";
@@ -103,6 +104,7 @@ function details(piece: PublicPiece) {
  * can also scroll to walk and drag to look; pictures open in the viewing room.
  */
 type Admire = { admired: boolean; count: number };
+type Follow = { following: boolean; count: number };
 
 /** Wide enough for the guestbook to stand beside the last wall; narrower, it opens as a drawer. */
 const WIDE = "(min-width: 1280px)";
@@ -164,8 +166,10 @@ export default function MuseumWalk({
   const [entrance, setEntrance] = useState<{ reason?: string; next?: string } | null>(null);
   /** The visitor's admires as they change here, over what the page arrived with. */
   const [admires, setAdmires] = useState<Record<string, Admire>>({});
-  /** A short line about something that didn't work (read out too). */
-  const [notice, setNotice] = useState<string | null>(null);
+  /** A short line about something that didn't work, or (ok) that did (read out too). */
+  const [notice, setNotice] = useState<{ text: string; ok?: boolean } | null>(null);
+  /** Following the artist, as it changes here, over what the page arrived with. */
+  const [follow, setFollow] = useState<Follow | null>(null);
   const book = useGuestbook(museum.id, guestbook);
   /** The guestbook's form is open; on narrow screens the guestbook opens as a drawer. */
   const [composing, setComposing] = useState(false);
@@ -183,6 +187,9 @@ export default function MuseumWalk({
   /** Per piece: the latest admire request (older answers are ignored), and the last state the server confirmed. */
   const admireSeq = useRef(new Map<string, number>());
   const admireConfirmed = useRef(new Map<string, Admire>());
+  /** The same for following: the latest request, and the last state the server confirmed. */
+  const followSeq = useRef(0);
+  const followConfirmed = useRef<Follow | null>(null);
   const intentDone = useRef<string | null>(null);
 
   const room = shown < endIndex ? rooms[shown] : null;
@@ -358,7 +365,7 @@ export default function MuseumWalk({
     };
     setAdmires((all) => ({ ...all, [piece.id]: back }));
     if (result?.code === "signed_out") setEntrance({ reason: result.error, next: `/m/${museum.slug}` });
-    else setNotice(result?.error ?? "Couldn't reach the museum. Check your connection and try again.");
+    else setNotice({ text: result?.error ?? "Couldn't reach the museum. Check your connection and try again." });
   };
 
   const admireButton = (piece: PublicPiece) => {
@@ -372,6 +379,53 @@ export default function MuseumWalk({
         count={state.count}
         title={piece.title || "Untitled"}
         onToggle={() => void admire(piece)}
+      />
+    );
+  };
+
+  // ———————————————— following ————————————————
+
+  const followState: Follow = follow ?? { following: viewer?.following ?? false, count: museum.followerCount };
+
+  /** Follow the artist or stop (`want` forces one); shown at once, then squared with what the server counted. */
+  const followArtist = async (want?: boolean) => {
+    if (viewer?.isOwner || museum.preview) return;
+    if (!viewer) {
+      const ask: MuseumIntent = { kind: "follow" };
+      rememberIntent(museum.slug, ask);
+      setEntrance({ reason: `Sign in to follow ${artist.name}.`, next: returnPath(museum.slug, ask) });
+      return;
+    }
+    const now = followState;
+    const next = want ?? !now.following;
+    if (next === now.following) return;
+    const seq = ++followSeq.current;
+    setNotice(null);
+    setFollow({ following: next, count: Math.max(0, now.count + (next ? 1 : -1)) });
+
+    const result = await toggleFollow({ artistId: museum.artistId, follow: next }).catch(() => null);
+    if (result?.ok) followConfirmed.current = { following: result.following, count: result.count };
+    if (followSeq.current !== seq) return; // a later click has the last word
+    if (result?.ok) {
+      setFollow({ following: result.following, count: result.count });
+      if (result.following) setNotice({ text: `Following ${artist.name}. You'll hear when a new room opens.`, ok: true });
+      return;
+    }
+    setFollow(followConfirmed.current ?? { following: viewer.following, count: museum.followerCount });
+    if (result?.code === "signed_out") setEntrance({ reason: result.error, next: `/m/${museum.slug}` });
+    else setNotice({ text: result?.error ?? "Couldn't reach the museum. Check your connection and try again." });
+  };
+
+  /** Follow, with the count; the artist reads the count in their own museum. */
+  const followControl = () => {
+    if (viewer?.isOwner) return <FollowerCount count={museum.followerCount} />;
+    if (museum.preview) return null;
+    return (
+      <FollowButton
+        following={followState.following}
+        count={followState.count}
+        name={artist.name}
+        onToggle={() => void followArtist()}
       />
     );
   };
@@ -409,8 +463,9 @@ export default function MuseumWalk({
 
   // back from signing in: finish what they were doing
   useEffect(() => {
-    if (!viewer || !intent) return;
-    const key = `${viewer.id}:${intentParam(intent)}`;
+    // opening a piece needs no account; the rest finish what a member started
+    if (!intent || (!viewer && intent.kind !== "piece")) return;
+    const key = `${viewer?.id ?? "visitor"}:${intentParam(intent)}`;
     if (intentDone.current === key) return;
     const timer = window.setTimeout(() => {
       intentDone.current = key;
@@ -418,10 +473,15 @@ export default function MuseumWalk({
       window.history.replaceState(null, "", `/m/${museum.slug}`);
       // the guestbook: at the last wall, the form open
       if (intent.kind === "guestbook") return openGuestbook(true);
+      // following: only if this browser asked to (the welcome wall shows the button either way)
+      if (intent.kind === "follow") {
+        if (takeIntent(museum.slug, intent)) void followArtist(true);
+        return;
+      }
       // a piece: open it, and admire it if this browser asked to
       const stop = stops.find((s) => s.kind === "piece" && s.piece.id === intent.artworkId);
       if (!stop || stop.kind !== "piece") return;
-      const asked = takeIntent(museum.slug, intent);
+      const asked = intent.kind === "admire" && takeIntent(museum.slug, intent);
       show(stop.piece.id);
       if (asked) void admire(stop.piece, true);
     }, 0);
@@ -684,14 +744,15 @@ export default function MuseumWalk({
               {artist.name} invites you in. Walk through at your own pace, and click any piece to see it closely.
             </p>
           )}
-          <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="mt-6 flex flex-wrap items-center gap-3">
             <button type="button" onClick={stepInside} className="btn-primary btn-compact">
               Step inside
             </button>
-            <span className="text-[0.625rem] uppercase tracking-[0.3em] text-bone/50 lining-nums">
-              {plural(rooms.length, "room", "rooms")} · {plural(totalWorks, "work", "works")}
-            </span>
+            {followControl()}
           </div>
+          <p className="mt-4 text-[0.625rem] uppercase tracking-[0.3em] text-bone/50 lining-nums">
+            {plural(rooms.length, "room", "rooms")} · {plural(totalWorks, "work", "works")}
+          </p>
         </section>
       ) : null}
 
@@ -701,40 +762,33 @@ export default function MuseumWalk({
           aria-label="About the artist"
           className="absolute inset-x-4 bottom-5 rounded-sm border border-bone/10 bg-ink/65 p-6 backdrop-blur-md md:inset-x-auto md:bottom-8 md:left-1/2 md:w-[28rem] md:-translate-x-1/2 xl:bottom-auto xl:left-10 xl:top-1/2 xl:w-[26rem] xl:translate-x-0 xl:-translate-y-1/2"
         >
-          {/* the wall above says who; the card carries the words and the ways to get in touch (only those there are).
+          {/* the wall above says who; the card carries the words, following, and the ways to get in touch (only those there are).
               Below xl it stands on the floor, under the lettering; from xl it moves beside it, with the guestbook opposite. */}
           <h2 className="sr-only">About {artist.name}</h2>
           {artist.bio ? (
-            <p
-              className={`max-h-[18vh] overflow-y-auto whitespace-pre-line text-[0.875rem] font-light leading-[1.8] text-bone/75 xl:max-h-[36vh] ${
-                artist.email || artist.website ? "mb-6" : ""
-              }`}
-            >
+            <p className="mb-6 max-h-[18vh] overflow-y-auto whitespace-pre-line text-[0.875rem] font-light leading-[1.8] text-bone/75 xl:max-h-[36vh]">
               {artist.bio}
             </p>
           ) : null}
-          {artist.email || artist.website ? (
-            <div className="flex flex-wrap items-center gap-3">
-              {artist.email ? (
-                <a href={`mailto:${artist.email}`} className="btn-primary btn-compact">
-                  Write to {firstName}
-                </a>
-              ) : null}
-              {artist.website ? (
-                <a href={artist.website} target="_blank" rel="noopener noreferrer" className="btn-ghost btn-compact">
-                  {prettyUrl(artist.website)}
-                </a>
-              ) : null}
-            </div>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {artist.email ? (
+              <a href={`mailto:${artist.email}`} className="btn-primary btn-compact">
+                Write to {firstName}
+              </a>
+            ) : null}
+            {followControl()}
+            {artist.website ? (
+              <a href={artist.website} target="_blank" rel="noopener noreferrer" className="btn-ghost btn-compact">
+                {prettyUrl(artist.website)}
+              </a>
+            ) : null}
+          </div>
           {wide ? null : (
             <button
               type="button"
               onClick={() => openGuestbook(false)}
               aria-haspopup="dialog"
-              className={`group flex w-full items-center justify-between gap-4 text-left ${
-                artist.bio || artist.email || artist.website ? "mt-6 border-t border-bone/10 pt-5" : ""
-              }`}
+              className="group mt-6 flex w-full items-center justify-between gap-4 border-t border-bone/10 pt-5 text-left"
             >
               <span className="museum-label">Guestbook</span>
               <span className="text-[0.75rem] font-light text-bone/60 transition-colors group-hover:text-gilt lining-nums">
@@ -743,11 +797,7 @@ export default function MuseumWalk({
               </span>
             </button>
           )}
-          <div
-            className={`flex flex-wrap items-center justify-between gap-4 ${
-              artist.bio || artist.email || artist.website || !wide ? "mt-6 border-t border-bone/10 pt-5" : ""
-            }`}
-          >
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-bone/10 pt-5">
             <div className="flex items-center gap-5">
               <button type="button" onClick={() => goTo(0)} className={textButton}>
                 Walk again
@@ -910,8 +960,12 @@ export default function MuseumWalk({
       {/* above the viewing room, so a failed admire is seen where it was clicked */}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-5 z-[60] flex justify-center px-4 md:top-8">
         {notice ? (
-          <p className="pointer-events-auto max-w-md rounded-sm border border-ember/30 bg-ink/90 px-5 py-3 text-center text-[0.8125rem] font-light leading-relaxed text-bone/85 backdrop-blur-md">
-            {notice}
+          <p
+            className={`pointer-events-auto max-w-md rounded-sm border bg-ink/90 px-5 py-3 text-center text-[0.8125rem] font-light leading-relaxed text-bone/85 backdrop-blur-md ${
+              notice.ok ? "border-gilt/35" : "border-ember/30"
+            }`}
+          >
+            {notice.text}
           </p>
         ) : null}
       </div>

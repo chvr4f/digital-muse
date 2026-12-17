@@ -296,6 +296,58 @@ export type Database = {
           },
         ];
       };
+      notifications: {
+        Row: {
+          actor_id: string | null;
+          bucket: string | null;
+          count: number;
+          created_at: string;
+          id: string;
+          read_at: string | null;
+          target_id: string | null;
+          type: Database["public"]["Enums"]["notification_type"];
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_id?: string | null;
+          bucket?: string | null;
+          count?: number;
+          created_at?: string;
+          id?: string;
+          read_at?: string | null;
+          target_id?: string | null;
+          type: Database["public"]["Enums"]["notification_type"];
+          user_id: string;
+        };
+        Update: {
+          actor_id?: string | null;
+          bucket?: string | null;
+          count?: number;
+          created_at?: string;
+          id?: string;
+          read_at?: string | null;
+          target_id?: string | null;
+          type?: Database["public"]["Enums"]["notification_type"];
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "notifications_actor_id_fkey";
+            columns: ["actor_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "notifications_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       placements: {
         Row: {
           artwork_id: string;
@@ -454,6 +506,7 @@ export type Database = {
       rooms: {
         Row: {
           created_at: string;
+          first_hung_at: string | null;
           id: string;
           museum_id: string;
           name: string;
@@ -464,6 +517,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          first_hung_at?: string | null;
           id?: string;
           museum_id: string;
           name: string;
@@ -473,6 +527,7 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          first_hung_at?: string | null;
           id?: string;
           museum_id?: string;
           name?: string;
@@ -535,6 +590,7 @@ export type Database = {
     };
     Enums: {
       member_role: "artist" | "collector";
+      notification_type: "new_follower" | "new_admire" | "new_guestbook" | "new_room";
       plan_tier: "resident" | "curator" | "patron";
       report_status: "open" | "resolved";
       report_target: "artwork" | "guestbook" | "museum";
@@ -650,6 +706,7 @@ export const Constants = {
   public: {
     Enums: {
       member_role: ["artist", "collector"],
+      notification_type: ["new_follower", "new_admire", "new_guestbook", "new_room"],
       plan_tier: ["resident", "curator", "patron"],
       report_status: ["open", "resolved"],
       report_target: ["artwork", "guestbook", "museum"],
