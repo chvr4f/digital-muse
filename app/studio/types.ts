@@ -6,7 +6,7 @@ type Tables = Database["public"]["Tables"];
 
 /** Every artwork field the studio shows or edits. */
 export const STUDIO_ARTWORK_COLUMNS =
-  "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, story, tags, palette, price, for_sale, created_at, admire_count" as const;
+  "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, story, tags, palette, price, for_sale, created_at, admire_count, is_hidden" as const;
 
 export type StudioArtwork = Pick<
   Tables["artworks"]["Row"],
@@ -27,6 +27,7 @@ export type StudioArtwork = Pick<
   | "for_sale"
   | "created_at"
   | "admire_count"
+  | "is_hidden"
 >;
 
 /** How the artworks page can order the library (`?sort=`). */
@@ -44,7 +45,15 @@ export type StudioRoom = Pick<Tables["rooms"]["Row"], "id" | "name" | "order_ind
 
 export type StudioPlacement = Pick<Tables["placements"]["Row"], "id" | "room_id" | "artwork_id" | "wall_slot">;
 
-export type StudioMuseum = Pick<Tables["museums"]["Row"], "id" | "name" | "slug" | "room_style" | "is_published">;
+export type StudioMuseum = Pick<Tables["museums"]["Row"], "id" | "name" | "slug" | "room_style" | "is_published" | "is_hidden">;
+
+/** The artist's last seven days (UTC), oldest day first, and the week in all. */
+export type WeekStats = {
+  days: { day: string; visitors: number; admires: number; followers: number }[];
+  visitors: number;
+  admires: number;
+  followers: number;
+};
 
 /** Who is in the studio, on which plan, with what limits. */
 export type StudioMember = {

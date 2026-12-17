@@ -65,6 +65,7 @@ export type Database = {
           image_path: string;
           image_url: string;
           image_width: number | null;
+          is_hidden: boolean;
           medium: string | null;
           owner_id: string;
           palette: string[];
@@ -89,6 +90,7 @@ export type Database = {
           image_path: string;
           image_url: string;
           image_width?: number | null;
+          is_hidden?: boolean;
           medium?: string | null;
           owner_id?: string;
           palette?: string[];
@@ -112,6 +114,7 @@ export type Database = {
           image_path?: string;
           image_url?: string;
           image_width?: number | null;
+          is_hidden?: boolean;
           medium?: string | null;
           owner_id?: string;
           palette?: string[];
@@ -250,6 +253,7 @@ export type Database = {
           created_at: string;
           follower_count: number;
           id: string;
+          is_hidden: boolean;
           is_published: boolean;
           name: string;
           onboarding_step: number;
@@ -264,6 +268,7 @@ export type Database = {
           created_at?: string;
           follower_count?: number;
           id?: string;
+          is_hidden?: boolean;
           is_published?: boolean;
           name: string;
           onboarding_step?: number;
@@ -277,6 +282,7 @@ export type Database = {
           created_at?: string;
           follower_count?: number;
           id?: string;
+          is_hidden?: boolean;
           is_published?: boolean;
           name?: string;
           onboarding_step?: number;
@@ -470,6 +476,9 @@ export type Database = {
           id: string;
           reason: string;
           reporter_id: string;
+          resolution: Database["public"]["Enums"]["report_resolution"] | null;
+          resolved_at: string | null;
+          resolved_by: string | null;
           status: Database["public"]["Enums"]["report_status"];
           target_id: string;
           target_type: Database["public"]["Enums"]["report_target"];
@@ -480,6 +489,9 @@ export type Database = {
           id?: string;
           reason: string;
           reporter_id?: string;
+          resolution?: Database["public"]["Enums"]["report_resolution"] | null;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
           status?: Database["public"]["Enums"]["report_status"];
           target_id: string;
           target_type: Database["public"]["Enums"]["report_target"];
@@ -489,6 +501,9 @@ export type Database = {
           id?: string;
           reason?: string;
           reporter_id?: string;
+          resolution?: Database["public"]["Enums"]["report_resolution"] | null;
+          resolved_at?: string | null;
+          resolved_by?: string | null;
           status?: Database["public"]["Enums"]["report_status"];
           target_id?: string;
           target_type?: Database["public"]["Enums"]["report_target"];
@@ -497,6 +512,13 @@ export type Database = {
           {
             foreignKeyName: "reports_reporter_id_fkey";
             columns: ["reporter_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "reports_resolved_by_fkey";
+            columns: ["resolved_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
@@ -562,6 +584,10 @@ export type Database = {
           id: string;
         }[];
       };
+      moderate: {
+        Args: { p_action: string; p_target: Database["public"]["Enums"]["report_target"]; p_target_id: string };
+        Returns: number;
+      };
       museum_is_public: { Args: { museum: string }; Returns: boolean };
       owns_artwork: { Args: { artwork: string }; Returns: boolean };
       owns_museum: { Args: { museum: string }; Returns: boolean };
@@ -569,6 +595,28 @@ export type Database = {
       profile_is_public: { Args: { profile: string }; Returns: boolean };
       record_visit: { Args: { p_museum: string; p_visitor: string }; Returns: undefined };
       reorder_rooms: { Args: { p_rooms: string[] }; Returns: undefined };
+      report_queue: {
+        Args: { p_limit?: number; p_status: Database["public"]["Enums"]["report_status"] };
+        Returns: {
+          author_name: string;
+          excerpt: string;
+          exists_still: boolean;
+          first_at: string;
+          image_url: string;
+          is_hidden: boolean;
+          last_at: string;
+          museum_name: string;
+          museum_slug: string;
+          owner_name: string;
+          reasons: string[];
+          reports: number;
+          resolution: Database["public"]["Enums"]["report_resolution"];
+          resolved_at: string;
+          target_id: string;
+          target_type: Database["public"]["Enums"]["report_target"];
+          title: string;
+        }[];
+      };
       room_museum: { Args: { room: string }; Returns: string };
       save_room_layout: {
         Args: { p_layout: Json; p_room: string };
@@ -587,11 +635,13 @@ export type Database = {
         };
       };
       slug_available: { Args: { candidate: string }; Returns: boolean };
+      studio_week_stats: { Args: Record<PropertyKey, never>; Returns: Json };
     };
     Enums: {
       member_role: "artist" | "collector";
       notification_type: "new_follower" | "new_admire" | "new_guestbook" | "new_room";
       plan_tier: "resident" | "curator" | "patron";
+      report_resolution: "hidden" | "dismissed";
       report_status: "open" | "resolved";
       report_target: "artwork" | "guestbook" | "museum";
       room_style: "classic_wood" | "white_cube" | "stone_hall" | "dark_gallery";
@@ -708,6 +758,7 @@ export const Constants = {
       member_role: ["artist", "collector"],
       notification_type: ["new_follower", "new_admire", "new_guestbook", "new_room"],
       plan_tier: ["resident", "curator", "patron"],
+      report_resolution: ["hidden", "dismissed"],
       report_status: ["open", "resolved"],
       report_target: ["artwork", "guestbook", "museum"],
       room_style: ["classic_wood", "white_cube", "stone_hall", "dark_gallery"],

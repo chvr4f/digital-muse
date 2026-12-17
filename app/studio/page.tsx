@@ -2,15 +2,18 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { looksGenerated } from "@/lib/museumName";
 import { isDismissed, NUDGE_COOKIE } from "@/lib/nudges";
-import { findPlan, planIncludes } from "@/lib/plans";
+import { findPlan, planIncludes, type PlanSlug } from "@/lib/plans";
+import { CONTACT_EMAIL } from "@/lib/site";
 import { isRoomStyle, ROOM_STYLES, SLOTS_PER_ROOM } from "@/lib/room";
 import { museumDomain, museumUrl } from "@/lib/slug";
 import AdmireMark from "@/components/museum/AdmireMark";
 import FeatureButton from "@/components/studio/FeatureButton";
 import Nudge from "@/components/studio/Nudge";
 import ShareButton from "@/components/studio/ShareButton";
+import Sparkline from "@/components/studio/Sparkline";
 import { Badge, EmptyState, PageHeader, SectionTitle, Thumb } from "@/components/studio/ui";
-import { getArtworks, getPlacements, getRooms, getStudio, requestOrigin } from "./data";
+import { getArtworks, getPlacements, getRooms, getStudio, getWeekStats, requestOrigin } from "./data";
+import type { WeekStats } from "./types";
 
 const tile =
   "group flex h-full flex-col gap-3 rounded-sm border border-bone/10 bg-[#141210]/60 p-6 text-left backdrop-blur-md transition-colors duration-300 hover:border-gilt/40";
@@ -43,13 +46,73 @@ function Stat({ label, value, note }: { label: string; value: string; note: Reac
   );
 }
 
+const WEEKDAY = new Intl.DateTimeFormat("en-GB", { weekday: "long", timeZone: "UTC" });
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * Unique visitors over the last seven days, with the week drawn as a line, and
+ * the admires and new followers that came with them. Every plan sees these;
+ * deeper analytics stay a Curator feature.
+ */
+function VisitorsCard({
+  week,
+  published,
+  plan,
+  analytics,
+}: {
+  week: WeekStats | null;
+  published: boolean;
+  plan: PlanSlug;
+  analytics: boolean;
+}) {
+  const quiet = week !== null && week.visitors + week.admires + week.followers === 0;
+  const note = !week
+    ? "Couldn't count this week just now."
+    : !published && quiet
+      ? "Counting starts when your museum opens."
+      : quiet
+        ? "A quiet week so far. Share the link."
+        : `${plural(week.admires, "admire", "admires")} · ${plural(week.followers, "new follower", "new followers")}`;
+  const spoken = week
+    ? `Visitors each day, last 7 days: ${week.days
+        .map((d, i) => `${i === week.days.length - 1 ? "today" : WEEKDAY.format(new Date(d.day))} ${d.visitors}`)
+        .join(", ")}`
+    : "";
+
+  return (
+    <div className="flex flex-col gap-2 rounded-sm border border-bone/10 bg-[#141210]/40 p-5">
+      <span className="flex items-baseline justify-between gap-2 text-[0.5625rem] uppercase tracking-[0.35em] text-bone/45">
+        Visitors
+        <span className="tracking-[0.25em] text-bone/30">7 days</span>
+      </span>
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+        <span className={`font-display text-4xl font-light leading-none lining-nums ${week ? "text-bone" : "text-bone/35"}`}>
+          {week ? week.visitors : "—"}
+        </span>
+        {week ? <Sparkline values={week.days.map((d) => d.visitors)} label={spoken} /> : null}
+      </div>
+      <span className="text-[0.6875rem] font-light text-bone/45 lining-nums">{note}</span>
+      {analytics ? null : (
+        <FeatureButton
+          feature="analytics"
+          plan={plan}
+          className="self-start text-left text-[0.625rem] font-light text-bone/40 underline decoration-bone/20 underline-offset-4 hover:text-bone"
+        >
+          More with Analytics
+        </FeatureButton>
+      )}
+    </div>
+  );
+}
+
 export default async function StudioHome() {
   const { member, profile, museum } = await getStudio();
-  const [artworks, rooms, origin, cookieStore] = await Promise.all([
+  const [artworks, rooms, origin, cookieStore, week] = await Promise.all([
     getArtworks(member.userId),
     getRooms(museum.id),
     requestOrigin(),
     cookies(),
+    getWeekStats(),
   ]);
   const placements = await getPlacements(rooms.map((r) => r.id));
 
@@ -64,6 +127,7 @@ export default async function StudioHome() {
   const dismissed = cookieStore.get(NUDGE_COOKIE)?.value;
   const renameNudge = looksGenerated(museum.name) && !isDismissed(dismissed, "name", member.userId);
   const bioNudge = !profile?.bio?.trim() && !isDismissed(dismissed, "bio", member.userId);
+  const hiddenPieces = artworks.filter((a) => a.is_hidden).length;
 
   return (
     <div className="flex flex-col gap-12">
@@ -80,6 +144,27 @@ export default async function StudioHome() {
         }
         lede="Hang new work, rearrange the rooms and send the link to the people who should see it."
       />
+
+      {museum.is_hidden || hiddenPieces ? (
+        <section
+          aria-label="Hidden by the moderators"
+          className="-mt-4 flex flex-col gap-1.5 rounded-sm border border-ember/30 bg-[#141210]/60 p-5 backdrop-blur-md md:px-7"
+        >
+          <p className="text-[0.5625rem] uppercase tracking-[0.35em] text-ember">Hidden after a report</p>
+          <p className="text-sm font-light leading-relaxed text-bone/70">
+            {museum.is_hidden
+              ? "Muse's moderators have hidden your museum after a visitor reported it. Visitors can't open it, and it's left out of follows and announcements."
+              : `Muse's moderators have hidden ${hiddenPieces === 1 ? "one of your pieces" : `${hiddenPieces} of your pieces`} after a report. ${
+                  hiddenPieces === 1 ? "It stays" : "They stay"
+                } in your library but no longer hang${hiddenPieces === 1 ? "s" : ""} for visitors.`}{" "}
+            If you think this is a mistake, write to{" "}
+            <a href={`mailto:${CONTACT_EMAIL}`} className="text-gilt underline decoration-gilt/40 underline-offset-4 hover:text-bone">
+              {CONTACT_EMAIL}
+            </a>
+            .
+          </p>
+        </section>
+      ) : null}
 
       {renameNudge || bioNudge ? (
         <div className="-mt-4 flex flex-col gap-3">
@@ -105,9 +190,12 @@ export default async function StudioHome() {
           <Thumb src={styleInfo.preview} alt={`${styleInfo.name} room`} className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-0 bg-linear-to-t from-ink/70 via-transparent to-transparent md:bg-linear-to-r md:from-transparent md:via-transparent md:to-[#141210]/80" />
           <div className="absolute left-5 top-5">
-            <Badge tone={museum.is_published ? "open" : "muted"} className="bg-ink/60 backdrop-blur-sm">
-              <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${museum.is_published ? "bg-gilt" : "bg-bone/40"}`} />
-              {museum.is_published ? "Published" : "Draft"}
+            <Badge tone={museum.is_published && !museum.is_hidden ? "open" : "muted"} className="bg-ink/60 backdrop-blur-sm">
+              <span
+                aria-hidden
+                className={`h-1.5 w-1.5 rounded-full ${museum.is_hidden ? "bg-ember" : museum.is_published ? "bg-gilt" : "bg-bone/40"}`}
+              />
+              {museum.is_hidden ? "Hidden" : museum.is_published ? "Published" : "Draft"}
             </Badge>
           </div>
         </div>
@@ -118,9 +206,11 @@ export default async function StudioHome() {
             {museumDomain(museum.slug)} · {styleInfo.name} · {rooms.length} room{rooms.length === 1 ? "" : "s"}
           </p>
           <p className="text-sm font-light leading-relaxed text-bone/55">
-            {museum.is_published
-              ? "Open to visitors. Anyone with the link can walk in."
-              : "A private preview. Open it from Share when you're ready for visitors."}
+            {museum.is_hidden
+              ? "Hidden by the moderators: only you can walk in."
+              : museum.is_published
+                ? "Open to visitors. Anyone with the link can walk in."
+                : "A private preview. Open it from Share when you're ready for visitors."}
           </p>
           <div className="mt-auto flex flex-wrap items-center gap-3 pt-2">
             <ShareButton slug={museum.slug} published={museum.is_published} origin={origin} className="btn-primary">
@@ -181,21 +271,7 @@ export default async function StudioHome() {
           note={member.roomLimit === null ? "Open as many as you like" : `of ${member.roomLimit} on ${tier}`}
         />
         <Stat label="On the walls" value={String(hung)} note={`${rooms.length * SLOTS_PER_ROOM - placements.length} empty slots`} />
-        <div className="flex flex-col gap-2 rounded-sm border border-dashed border-bone/15 p-5">
-          <span className="flex flex-wrap items-center justify-between gap-2 text-[0.5625rem] uppercase tracking-[0.35em] text-bone/45">
-            Visitors
-            <Badge tone={analytics ? "muted" : "gilt"}>{analytics ? "Soon" : "Curator"}</Badge>
-          </span>
-          {/* TODO(analytics): real visit counts once visits are recorded */}
-          <span className="font-display text-4xl font-light leading-none text-bone/35">—</span>
-          <FeatureButton
-            feature="analytics"
-            plan={member.plan}
-            className="self-start text-left text-[0.6875rem] font-light text-bone/45 underline decoration-bone/20 underline-offset-4 hover:text-bone"
-          >
-            {analytics ? "Counting starts soon" : "Counted with Analytics"}
-          </FeatureButton>
-        </div>
+        <VisitorsCard week={week} published={museum.is_published} plan={member.plan} analytics={analytics} />
       </section>
 
       {/* latest work */}

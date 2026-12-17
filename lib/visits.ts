@@ -11,9 +11,10 @@ function visitorHash(museumId: string, visitor: string, key: string) {
 
 /**
  * Counts a visit: once per visitor per museum per day (the database ignores
- * repeats). Members count by their id, everyone else by the anonymous cookie.
- * Owners, bots and link prefetches don't count. Never throws: a lost count is
- * better than a broken museum.
+ * repeats). A browser counts by its anonymous cookie, signed in or not, so
+ * signing in halfway through a visit doesn't make a second visitor; the member's
+ * id is the fallback when the cookie is missing. Owners, bots and link prefetches
+ * don't count. Never throws: a lost count is better than a broken museum.
  */
 export async function recordVisit(visit: {
   museumId: string;
@@ -26,7 +27,7 @@ export async function recordVisit(visit: {
   try {
     if (visit.prefetch || !visit.userAgent || BOTS.test(visit.userAgent)) return;
     if (visit.viewerId && visit.viewerId === visit.ownerId) return;
-    const visitor = visit.viewerId ? `member:${visit.viewerId}` : visit.cookieId ? `anon:${visit.cookieId}` : null;
+    const visitor = visit.cookieId ? `anon:${visit.cookieId}` : visit.viewerId ? `member:${visit.viewerId}` : null;
     const key = process.env.SUPABASE_SECRET_KEY;
     const admin = createAdminClient();
     if (!visitor || !key || !admin) return;

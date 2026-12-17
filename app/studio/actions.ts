@@ -6,6 +6,7 @@ import { z } from "zod";
 import { fieldIssues, firstIssue, member, SIGNED_OUT, UNEXPECTED, type Failure, type Result } from "@/lib/actions";
 import { isPlaceholderName, PLACEHOLDER_MESSAGE } from "@/lib/museumName";
 import { NUDGE_COOKIE, nudgeSchema, readDismissed } from "@/lib/nudges";
+import { screenUpload } from "@/lib/uploadSafety";
 import { uuidSchema } from "@/lib/validation/onboarding";
 import { allEntries } from "@/lib/guestbook";
 import { hideEntrySchema } from "@/lib/validation/social";
@@ -32,7 +33,7 @@ import {
 
 type FieldFailure = Failure & { fields?: Record<string, string> };
 
-const MUSEUM_COLUMNS = "id, name, slug, room_style, is_published";
+const MUSEUM_COLUMNS = "id, name, slug, room_style, is_published, is_hidden";
 
 /** Studio pages read fresh data after any change (the sidebar counts included). */
 const refreshStudio = () => revalidatePath("/studio", "layout");
@@ -253,6 +254,11 @@ export async function setAvatar(input: unknown): Promise<Result<{ avatarUrl: str
 
   const path = `${ctx.userId}/avatar-${parsed.data.id}.${parsed.data.ext}`;
   const bucket = ctx.supabase.storage.from("artworks");
+  const screening = await screenUpload({ bucket: "artworks", paths: [path], kind: "avatar", userId: ctx.userId });
+  if (!screening.ok) {
+    await bucket.remove([path]);
+    return { ok: false, error: screening.error };
+  }
   const avatarUrl = bucket.getPublicUrl(path).data.publicUrl;
   const { data: before } = await ctx.supabase.from("profiles").select("avatar_url").eq("id", ctx.userId).single();
 

@@ -59,6 +59,9 @@ type Stop =
 
 const textButton =
   "text-[0.6875rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone disabled:cursor-not-allowed disabled:opacity-40";
+/** Reporting is there when needed, never loud: bone until hovered, ember then. */
+const quietButton =
+  "text-[0.5625rem] uppercase tracking-[0.3em] text-bone/35 transition-colors hover:text-ember disabled:cursor-default disabled:hover:text-bone/35";
 const headerPill =
   "shrink-0 rounded-full border border-bone/20 bg-ink/60 px-4 py-2 text-[0.625rem] uppercase tracking-[0.3em] text-bone/80 backdrop-blur-md transition-colors hover:border-gilt/60 hover:text-bone";
 
@@ -445,6 +448,27 @@ export default function MuseumWalk({
   const reportEntry = (entry: GuestbookEntry) =>
     setReporting({ type: "guestbook", id: entry.id, label: `the entry by ${entry.author.name}` });
 
+  /** Anyone but the artist can report a piece or the museum; signing in comes first, the form after. */
+  const canReport = !viewer?.isOwner && !museum.preview;
+  const reportPiece = (piece: PublicPiece) => {
+    const title = piece.title || "Untitled";
+    if (!viewer) {
+      setEntrance({
+        reason: `Sign in to report “${title}”.`,
+        next: returnPath(museum.slug, { kind: "report", artworkId: piece.id }),
+      });
+      return;
+    }
+    setReporting({ type: "artwork", id: piece.id, label: `“${title}”` });
+  };
+  const reportMuseum = () => {
+    if (!viewer) {
+      setEntrance({ reason: `Sign in to report ${museum.name}.`, next: returnPath(museum.slug, { kind: "report-museum" }) });
+      return;
+    }
+    setReporting({ type: "museum", id: museum.id, label: museum.name });
+  };
+
   const guestbookPanel = (headingId: string) => (
     <GuestbookPanel
       book={book}
@@ -473,6 +497,11 @@ export default function MuseumWalk({
       window.history.replaceState(null, "", `/m/${museum.slug}`);
       // the guestbook: at the last wall, the form open
       if (intent.kind === "guestbook") return openGuestbook(true);
+      // the report form for the museum (sending it is still the visitor's choice)
+      if (intent.kind === "report-museum") {
+        if (canReport) reportMuseum();
+        return;
+      }
       // following: only if this browser asked to (the welcome wall shows the button either way)
       if (intent.kind === "follow") {
         if (takeIntent(museum.slug, intent)) void followArtist(true);
@@ -484,6 +513,7 @@ export default function MuseumWalk({
       const asked = intent.kind === "admire" && takeIntent(museum.slug, intent);
       show(stop.piece.id);
       if (asked) void admire(stop.piece, true);
+      if (intent.kind === "report" && canReport) reportPiece(stop.piece);
     }, 0);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per intent and member
@@ -531,6 +561,18 @@ export default function MuseumWalk({
               For sale
             </span>
           )}
+          {canReport ? (
+            <button
+              type="button"
+              onClick={() => reportPiece(open)}
+              disabled={reported.has(open.id)}
+              aria-haspopup="dialog"
+              aria-label={reported.has(open.id) ? `“${title}” reported` : `Report “${title}”`}
+              className={`${quietButton} mt-4 basis-full text-left`}
+            >
+              {reported.has(open.id) ? "Reported" : "Report this piece"}
+            </button>
+          ) : null}
         </>
       ),
     };
@@ -693,9 +735,9 @@ export default function MuseumWalk({
           </div>
           {museum.preview ? (
             <p className="pointer-events-auto mt-3 text-[0.6875rem] font-light text-bone/60">
-              Private preview: closed to visitors.{" "}
+              {museum.hidden ? "Hidden by Muse's moderators after a report: visitors can't open it." : "Private preview: closed to visitors."}{" "}
               <Link href="/studio" className="text-gilt underline decoration-gilt/40 underline-offset-4 hover:text-bone">
-                Open it from the Studio
+                {museum.hidden ? "More in the Studio" : "Open it from the Studio"}
               </Link>
             </p>
           ) : null}
@@ -806,9 +848,23 @@ export default function MuseumWalk({
                 Back to the rooms
               </button>
             </div>
-            <Link href="/" className="text-[0.5625rem] uppercase tracking-[0.3em] text-bone/40 transition-colors hover:text-bone">
-              Made with Muse
-            </Link>
+            <div className="flex items-center gap-5">
+              {canReport ? (
+                <button
+                  type="button"
+                  onClick={reportMuseum}
+                  disabled={reported.has(museum.id)}
+                  aria-haspopup="dialog"
+                  aria-label={reported.has(museum.id) ? `${museum.name} reported` : `Report ${museum.name}`}
+                  className={quietButton}
+                >
+                  {reported.has(museum.id) ? "Reported" : "Report"}
+                </button>
+              ) : null}
+              <Link href="/" className="text-[0.5625rem] uppercase tracking-[0.3em] text-bone/40 transition-colors hover:text-bone">
+                Made with Muse
+              </Link>
+            </div>
           </div>
         </section>
       ) : null}

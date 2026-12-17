@@ -69,6 +69,7 @@ function fromUpload(a: Awaited<ReturnType<typeof addArtwork>> & { ok: true }): S
     for_sale: false,
     created_at: new Date().toISOString(),
     admire_count: 0,
+    is_hidden: false,
   };
 }
 
@@ -485,6 +486,11 @@ export default function ArtworkLibrary({
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                         />
                         {a.for_sale ? <Badge className="absolute bottom-2 right-2 bg-ink/70">For sale</Badge> : null}
+                        {a.is_hidden ? (
+                          <Badge tone="ember" className="absolute right-2 top-2 bg-ink/80">
+                            Hidden
+                          </Badge>
+                        ) : null}
                       </span>
                       <span className="mt-3 flex items-start justify-between gap-2">
                         <span className="min-w-0">
@@ -551,6 +557,7 @@ export default function ArtworkLibrary({
                     <span className="block truncate text-sm font-light text-bone/90">{a.title || "Untitled"}</span>
                     <span className="block truncate text-xs font-light text-bone/45">
                       {meta(a)}
+                      {a.is_hidden ? <span className="text-ember"> · Hidden by the moderators</span> : null}
                       {a.for_sale ? " · For sale" : ""}
                       {a.admire_count > 0 ? <span className="md:hidden"> · {admireText(a.admire_count)}</span> : null}
                     </span>

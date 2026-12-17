@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import { z } from "zod";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getMuseum, getProfile, ONBOARDING_DONE, requireUser } from "@/lib/dal";
@@ -16,6 +17,7 @@ import {
   type StudioMuseum,
   type StudioPlacement,
   type StudioRoom,
+  type WeekStats,
 } from "./types";
 
 /**
@@ -45,6 +47,7 @@ export const getStudio = cache(async (path = "/studio") => {
     slug: museum.slug,
     room_style: museum.room_style,
     is_published: museum.is_published,
+    is_hidden: museum.is_hidden,
   };
   return { member, profile, museum: studioMuseum };
 });
@@ -107,4 +110,28 @@ export async function getStudioGuestbook(museumId: string) {
 export async function countUnreadNotifications(userId: string) {
   const supabase = await createClient();
   return countUnread(supabase, userId);
+}
+
+const count = z.number().int().nonnegative();
+const weekSchema = z.object({
+  days: z.array(z.object({ day: z.string(), visitors: count, admires: count, followers: count })).length(7),
+  visitors: count,
+  admires: count,
+  followers: count,
+});
+
+/**
+ * The Visitors card: unique visitors, admires and new followers over the last
+ * seven days, counted by the database for the signed-in artist only. Null when
+ * the numbers can't be read (the card says so instead of showing zeros).
+ */
+export async function getWeekStats(): Promise<WeekStats | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("studio_week_stats");
+  if (error) {
+    console.error("[studio] week stats", error.message);
+    return null;
+  }
+  const parsed = weekSchema.safeParse(data);
+  return parsed.success ? parsed.data : null;
 }

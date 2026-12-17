@@ -41,8 +41,10 @@ export type PublicMuseum = {
   rooms: PublicRoom[];
   /** How many members follow the artist (kept by the database). */
   followerCount: number;
-  /** The owner looking at their own closed museum. */
+  /** The owner looking at their own closed (or hidden) museum. */
   preview: boolean;
+  /** Hidden by the moderators after a report: only its owner can open it. */
+  hidden: boolean;
 };
 
 /** Who is looking, when signed in. Null for visitors without an account. */

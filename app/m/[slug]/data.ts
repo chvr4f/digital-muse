@@ -8,13 +8,13 @@ import { countVisibleEntries, visibleEntries } from "@/lib/guestbook";
 import type { MuseumViewer, PublicGuestbook, PublicMuseum, PublicPiece, PublicRoom } from "@/components/museum/types";
 
 const PIECE_COLUMNS =
-  "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, story, for_sale, price, admire_count";
+  "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, story, for_sale, price, admire_count, is_hidden";
 
 /**
  * A museum as visitors see it, in visiting order. Null when there's no such
- * museum or it's closed; its owner still sees a closed museum, as a preview.
- * Row level security already hides closed museums from everyone else; the
- * check here keeps that true for the owner's own session too.
+ * museum or it's closed or hidden by the moderators; its owner still sees it, as
+ * a preview. Row level security already hides those museums, and hidden pieces,
+ * from everyone else; the checks here keep that true for the owner's own session.
  */
 export const getPublicMuseum = cache(async (slug: string): Promise<PublicMuseum | null> => {
   if (!SLUG_PATTERN.test(slug)) return null;
@@ -22,12 +22,12 @@ export const getPublicMuseum = cache(async (slug: string): Promise<PublicMuseum 
 
   const { data: museum } = await supabase
     .from("museums")
-    .select("id, owner_id, name, slug, room_style, is_published, follower_count")
+    .select("id, owner_id, name, slug, room_style, is_published, is_hidden, follower_count")
     .eq("slug", slug)
     .maybeSingle();
   if (!museum) return null;
   let preview = false;
-  if (!museum.is_published) {
+  if (!museum.is_published || museum.is_hidden) {
     const viewer = await getCurrentUser();
     if (viewer?.id !== museum.owner_id) return null;
     preview = true;
@@ -70,7 +70,7 @@ export const getPublicMuseum = cache(async (slug: string): Promise<PublicMuseum 
       .filter((p) => p.room_id === room.id)
       .flatMap((p): PublicPiece[] => {
         const a = byId.get(p.artwork_id);
-        if (!a) return [];
+        if (!a || a.is_hidden) return [];
         const forSale = sells && a.for_sale;
         return [
           {
@@ -113,6 +113,7 @@ export const getPublicMuseum = cache(async (slug: string): Promise<PublicMuseum 
     rooms: shown.length ? shown : [{ id: "empty", name: museum.name, style: museumStyle, pieces: [] }],
     followerCount: museum.follower_count,
     preview,
+    hidden: museum.is_hidden,
   };
 });
 

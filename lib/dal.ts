@@ -29,7 +29,7 @@ export const getProfile = cache(async (userId: string) => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("profiles")
-    .select("id, display_name, bio, avatar_url, plan, requested_plan, contact_email, website")
+    .select("id, display_name, bio, avatar_url, plan, requested_plan, contact_email, website, is_admin")
     .eq("id", userId)
     .maybeSingle();
   return data;
@@ -39,7 +39,7 @@ export const getMuseum = cache(async (userId: string) => {
   const supabase = await createClient();
   const { data } = await supabase
     .from("museums")
-    .select("id, name, slug, room_style, is_published, onboarding_step, created_at")
+    .select("id, name, slug, room_style, is_published, is_hidden, onboarding_step, created_at")
     .eq("owner_id", userId)
     .maybeSingle();
   return data;

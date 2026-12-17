@@ -70,3 +70,10 @@ export const followSchema = z.object({
 export const markReadSchema = z.object({
   upTo: z.iso.datetime({ offset: true }),
 });
+
+/** An admin's decision on a reported thing: hide it, dismiss its reports, or show it again. */
+export const moderateSchema = z.object({
+  target: z.enum(["guestbook", "artwork", "museum"]),
+  targetId: z.uuid(),
+  action: z.enum(["hide", "dismiss", "restore"]),
+});

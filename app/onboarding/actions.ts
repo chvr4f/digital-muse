@@ -5,6 +5,7 @@ import { z } from "zod";
 import { firstIssue, member, SIGNED_OUT, UNEXPECTED, type Failure, type Result } from "@/lib/actions";
 import { ONBOARDING_DONE } from "@/lib/dal";
 import { pickSlots, SLOTS_PER_ROOM } from "@/lib/room";
+import { screenUpload } from "@/lib/uploadSafety";
 import {
   artworkDetailsSchema,
   museumNameSchema,
@@ -101,6 +102,18 @@ export async function addArtwork(input: unknown): Promise<Result<{ artwork: Artw
   const imagePath = `${ctx.userId}/${id}.${ext}`;
   const thumbPath = `${ctx.userId}/${id}-thumb.${thumbExt}`;
   const bucket = ctx.supabase.storage.from("artworks");
+
+  // the safety check (a pass-through for now: see lib/uploadSafety.ts)
+  const screening = await screenUpload({
+    bucket: "artworks",
+    paths: [imagePath, thumbPath],
+    kind: "artwork",
+    userId: ctx.userId,
+  });
+  if (!screening.ok) {
+    await bucket.remove([imagePath, thumbPath]);
+    return { ok: false, error: screening.error };
+  }
 
   const { data, error } = await ctx.supabase
     .from("artworks")

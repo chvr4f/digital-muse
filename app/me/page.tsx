@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { countOpenReports } from "@/app/admin/data";
 import { getMuseum, getProfile, ONBOARDING_DONE, requireUser } from "@/lib/dal";
 import { intentParam } from "@/lib/intent";
 import { museumUrl } from "@/lib/slug";
@@ -27,6 +28,7 @@ export default async function MePage() {
   const firstName = profile?.display_name?.trim().split(/\s+/)[0];
   const artist = Boolean(museum && museum.onboarding_step >= ONBOARDING_DONE);
   const unread = notices.filter((n) => n.unread).length;
+  const openReports = profile?.is_admin ? await countOpenReports() : 0;
 
   return (
     <div className="flex flex-col gap-12">
@@ -161,6 +163,21 @@ export default async function MePage() {
           <span className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/45">Signed in as</span>
           <span className="text-sm font-light text-bone/80">{user.email}</span>
         </div>
+        {profile?.is_admin ? (
+          <div className="mt-6 flex flex-col gap-3 border-t border-bone/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-light text-bone/70">
+              <span className="text-[0.625rem] uppercase tracking-[0.35em] text-gilt">Moderation</span>
+              <span className="mt-1 block lining-nums">
+                {openReports
+                  ? `${openReports} open ${openReports === 1 ? "report" : "reports"} waiting.`
+                  : "No open reports."}
+              </span>
+            </p>
+            <Link href="/admin/reports" className="btn-ghost btn-compact shrink-0">
+              Open the reports
+            </Link>
+          </div>
+        ) : null}
       </Panel>
     </div>
   );

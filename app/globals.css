@@ -258,6 +258,20 @@ body {
   animation: admire-pop 0.7s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Sparkline: the week's line draws itself once, left to right */
+@keyframes spark-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.spark-draw {
+  stroke-dasharray: 1;
+  animation: spark-draw 1.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scroll-line::after {
     animation: none;
@@ -266,6 +280,9 @@ body {
     display: none;
   }
   .admire-pop {
+    animation: none;
+  }
+  .spark-draw {
     animation: none;
   }
 }
