@@ -2,6 +2,9 @@
 <!--
   Muse sign-up confirmation. The link carries a token hash to /auth/callback, which confirms the
   address in whichever browser opens it (no need to be the browser that signed up).
+  .RedirectTo is the emailRedirectTo the app asked for: /auth/callback?next=…&via=email, where next
+  is onboarding for artists and the museum a collector joined from. It must be on the project's
+  redirect allow list (SITE_URL/**), or Auth falls back to the bare site address and the link breaks.
   Hosted project: paste this into Authentication > Email Templates > Confirm signup.
 -->
 <html lang="en">
@@ -28,7 +31,7 @@
             </tr>
             <tr>
               <td align="center" style="padding-top:20px;font-family:Georgia,'Times New Roman',serif;font-size:34px;line-height:1.15;font-weight:300;color:#ece7dd;">
-                Your doors are almost open.
+                One step from the door.
               </td>
             </tr>
             <tr>
@@ -38,13 +41,13 @@
             </tr>
             <tr>
               <td align="center" style="font-size:15px;line-height:1.7;font-weight:300;color:#b9b3a8;">
-                Confirm this address and we'll take you straight to your first room.
+                Confirm this address and we'll take you back to where you were: your first room, or the museum you joined from.
               </td>
             </tr>
             <tr>
               <td align="center" style="padding-top:36px;">
                 <a
-                  href="{{ .SiteURL }}/auth/callback?token_hash={{ .TokenHash }}&type=email&next=/onboarding"
+                  href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email"
                   style="display:inline-block;padding:16px 38px;border-radius:999px;background:#bd9160;color:#0c0b09;font-size:12px;letter-spacing:3px;text-transform:uppercase;text-decoration:none;"
                 >
                   Confirm and enter

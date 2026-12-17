@@ -1,10 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { getCurrentUser } from "@/lib/dal";
+import { getCurrentUser, getProfile } from "@/lib/dal";
 import { isRoomStyle, type RoomStyle } from "@/lib/room";
 import { SLUG_PATTERN } from "@/lib/slug";
-import type { PublicMuseum, PublicPiece, PublicRoom } from "@/components/museum/types";
+import type { MuseumViewer, PublicMuseum, PublicPiece, PublicRoom } from "@/components/museum/types";
 
 const PIECE_COLUMNS =
   "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, story, for_sale, price";
@@ -96,6 +96,8 @@ export const getPublicMuseum = cache(async (slug: string): Promise<PublicMuseum 
   const shown = hung.length ? hung : visiting.slice(0, 1);
 
   return {
+    id: museum.id,
+    artistId: museum.owner_id,
     name: museum.name,
     slug: museum.slug,
     style: museumStyle,
@@ -110,3 +112,12 @@ export const getPublicMuseum = cache(async (slug: string): Promise<PublicMuseum 
     preview,
   };
 });
+
+/** The signed-in visitor, if any, as the museum shows them. */
+export async function getViewer(museum: PublicMuseum): Promise<MuseumViewer | null> {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const profile = await getProfile(user.id);
+  const name = profile?.display_name?.trim() || user.email?.split("@")[0] || "Member";
+  return { id: user.id, name, isOwner: user.id === museum.artistId };
+}

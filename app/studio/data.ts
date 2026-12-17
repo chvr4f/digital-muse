@@ -24,7 +24,9 @@ import {
 export const getStudio = cache(async (path = "/studio") => {
   const user = await requireUser(path);
   const [profile, museum] = await Promise.all([getProfile(user.id), getMuseum(user.id)]);
-  if (!museum || museum.onboarding_step < ONBOARDING_DONE) redirect("/onboarding");
+  // visitors' accounts (collectors) have no studio; artists finish their museum first
+  if (!museum) redirect(user.wantsMuseum ? "/onboarding" : "/me");
+  if (museum.onboarding_step < ONBOARDING_DONE) redirect("/onboarding");
 
   const plan = isPlanSlug(profile?.plan) ? profile.plan : "resident";
   const member: StudioMember = {

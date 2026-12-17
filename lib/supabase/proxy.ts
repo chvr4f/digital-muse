@@ -4,9 +4,9 @@ import type { Database } from "./database.types";
 import { supabaseEnv } from "./env";
 
 /** Paths that need a signed-in member. */
-const PROTECTED = ["/studio", "/onboarding"];
+const PROTECTED = ["/studio", "/onboarding", "/me", "/admin"];
 /** Paths a signed-in member has no reason to see. */
-const GUEST_ONLY = ["/login", "/signup"];
+const GUEST_ONLY = ["/login", "/signup", "/join"];
 
 function startsWithAny(pathname: string, prefixes: string[]) {
   return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));

@@ -32,7 +32,9 @@ export default async function LoginPage({
           <FormNotice tone={errorText ? "error" : "info"}>{errorText ?? noticeText}</FormNotice>
         </div>
       ) : null}
-      <LoginForm next={target} />
+      <div className="w-full max-w-sm">
+        <LoginForm next={target} />
+      </div>
     </PlaceholderPage>
   );
 }

@@ -23,6 +23,9 @@ export type PublicRoom = { id: string; name: string; style: RoomStyle; pieces: P
 
 /** Everything the public museum needs, in visiting order. */
 export type PublicMuseum = {
+  id: string;
+  /** The artist's member id (follows point at it). */
+  artistId: string;
   name: string;
   slug: string;
   style: RoomStyle;
@@ -36,4 +39,12 @@ export type PublicMuseum = {
   rooms: PublicRoom[];
   /** The owner looking at their own closed museum. */
   preview: boolean;
+};
+
+/** Who is looking, when signed in. Null for visitors without an account. */
+export type MuseumViewer = {
+  id: string;
+  name: string;
+  /** The artist looking at their own museum. */
+  isOwner: boolean;
 };

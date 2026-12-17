@@ -31,7 +31,22 @@ export const signUpSchema = z.object({
   billing: z.enum(["monthly", "yearly"]).catch("monthly"),
 });
 
-export const resendSchema = z.object({ email });
+/** A visitor's account ("collector"): no museum, no onboarding. `next` is where they were (a museum, usually). */
+export const joinSchema = z.object({
+  displayName: z
+    .string()
+    .trim()
+    .min(1, "Tell us what to call you.")
+    .max(80, "Keep your name under 80 characters."),
+  email,
+  password: z
+    .string()
+    .min(8, "Use at least 8 characters.")
+    .max(72, "Keep your password under 72 characters."),
+  next: z.string().optional(),
+});
+
+export const resendSchema = z.object({ email, next: z.string().optional() });
 
 export const oauthSchema = z.object({
   next: z.string().optional(),

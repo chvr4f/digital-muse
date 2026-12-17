@@ -9,7 +9,13 @@ export const getCurrentUser = cache(async () => {
   const { data } = await supabase.auth.getClaims();
   const claims = data?.claims;
   if (!claims?.sub) return null;
-  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : null };
+  const meta = (claims.user_metadata ?? {}) as Record<string, unknown>;
+  return {
+    id: claims.sub,
+    email: typeof claims.email === "string" ? claims.email : null,
+    /** Signed up to open a museum (the artist path): without one yet, they belong in onboarding, not /me. */
+    wantsMuseum: meta.wants_museum === true,
+  };
 });
 
 /** For pages that only members see: sends everyone else to /login, then back here. */

@@ -1,10 +1,34 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * A modal built on <dialog>: the browser keeps focus inside, makes the page
- * behind inert, closes on Esc and hands focus back afterwards.
+ * Tab and Shift+Tab go round the dialog's own controls and never out of it, in
+ * every browser (Safari otherwise skips buttons and links, and lets Tab leave for
+ * the browser's toolbar). A radio group is one stop, at its chosen option.
+ */
+function trapTab(e: KeyboardEvent<HTMLDialogElement>) {
+  if (e.key !== "Tab") return;
+  const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => {
+    if (el.getClientRects().length === 0) return false;
+    if (el instanceof HTMLInputElement && el.type === "radio" && !el.checked) {
+      return !e.currentTarget.querySelector(`input[type="radio"][name="${CSS.escape(el.name)}"]:checked`);
+    }
+    return true;
+  });
+  if (items.length === 0) return;
+  e.preventDefault();
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  const next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : at === -1 || at === items.length - 1 ? 0 : at + 1;
+  items[next].focus();
+}
+
+/**
+ * A modal built on <dialog>: focus stays inside (see trapTab), the page behind
+ * is inert, Esc closes it and focus goes back afterwards.
  *
  * - "center": a card in the middle (confirmations, upgrade notes)
  * - "drawer": a full-height panel from the right (edit forms)
@@ -52,6 +76,7 @@ export default function Dialog({
         e.preventDefault();
         onClose();
       }}
+      onKeyDown={trapTab}
       // a click on the backdrop (the dialog element itself, outside its content) closes it
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();

@@ -8,6 +8,7 @@ import { supabaseEnv } from "@/lib/supabase/env";
 import { SITE_URL } from "@/lib/site";
 import {
   fieldErrors,
+  joinSchema,
   oauthSchema,
   resendSchema,
   safeNext,
@@ -47,7 +48,7 @@ function friendly(error: AuthError): string {
       return "Confirm your email first. The link is in your inbox.";
     case "user_already_exists":
     case "email_exists":
-      return "There's already a museum under this email. Sign in instead.";
+      return "There's already an account under this email. Sign in instead.";
     case "weak_password":
       return "Choose a stronger password: longer, and harder to guess.";
     case "email_address_invalid":
@@ -102,15 +103,44 @@ export async function signUp(_prev: AuthState, formData: FormData): Promise<Auth
     email,
     password,
     options: {
-      emailRedirectTo: `${await origin()}/auth/callback?next=/onboarding&via=email`,
+      emailRedirectTo: await confirmLink("/onboarding"),
       // handle_new_user() copies these into the profile; the plan itself stays Resident until billing exists.
-      data: { display_name: displayName, requested_plan: plan },
+      // wants_museum: until the museum exists, signing in leads back to onboarding rather than /me.
+      data: { display_name: displayName, requested_plan: plan, wants_museum: true },
     },
   });
   if (error) return { status: "error", message: friendly(error), values };
 
   // With email confirmation off (some hosted setups) the member is signed in straight away.
   if (data.session) redirect("/onboarding");
+  return { status: "check-email", email };
+}
+
+/** Where a confirmation link lands: /auth/callback, then `next`. */
+async function confirmLink(next: string) {
+  return `${await origin()}/auth/callback?next=${encodeURIComponent(next)}&via=email`;
+}
+
+/** A visitor's account: name, email and password, no museum. They come back to `next` (the museum they were in). */
+export async function joinAsCollector(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const parsed = joinSchema.safeParse(Object.fromEntries(formData));
+  const values = {
+    email: String(formData.get("email") ?? ""),
+    displayName: String(formData.get("displayName") ?? ""),
+  };
+  if (!parsed.success) return { status: "error", fields: fieldErrors(parsed.error), values };
+
+  const { displayName, email, password } = parsed.data;
+  const next = safeNext(parsed.data.next, "/me");
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { emailRedirectTo: await confirmLink(next), data: { display_name: displayName } },
+  });
+  if (error) return { status: "error", message: friendly(error), values };
+
+  if (data.session) redirect(next);
   return { status: "check-email", email };
 }
 
@@ -123,7 +153,8 @@ export async function resendConfirmation(_prev: AuthState, formData: FormData): 
   const { error } = await supabase.auth.resend({
     type: "signup",
     email,
-    options: { emailRedirectTo: `${await origin()}/auth/callback?next=/onboarding&via=email` },
+    // /studio sends artists on to onboarding and collectors to /me
+    options: { emailRedirectTo: await confirmLink(safeNext(parsed.data.next, "/studio")) },
   });
   if (error) return { status: "error", message: friendly(error), email };
   return { status: "resent", email };

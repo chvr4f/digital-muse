@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
+import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
+import { recordVisit } from "@/lib/visits";
+import { VISITOR_COOKIE } from "@/lib/visitor";
 import MuseumExperience from "@/components/museum/MuseumExperience";
 import type { PublicMuseum } from "@/components/museum/types";
-import { getPublicMuseum } from "./data";
+import { getPublicMuseum, getViewer } from "./data";
 
 // TODO(subdomains): serve <slug>.muse.app as well, with a rewrite in proxy.ts to /m/<slug>
 // (and point museumUrl() in lib/slug.ts at the subdomain once DNS and certificates exist).
@@ -72,12 +76,27 @@ export default async function MuseumPage({ params }: PageProps<"/m/[slug]">) {
   const { slug } = await params;
   const museum = await getPublicMuseum(slug);
   if (!museum) notFound();
-  // TODO(analytics): record the visit here once Analytics exists (the Studio's visitor count reads it).
+  const [viewer, cookieStore, requestHeaders] = await Promise.all([getViewer(museum), cookies(), headers()]);
+
+  // counted after the page is on its way, once per visitor per day
+  if (!museum.preview) {
+    const visit = {
+      museumId: museum.id,
+      ownerId: museum.artistId,
+      viewerId: viewer?.id ?? null,
+      cookieId: cookieStore.get(VISITOR_COOKIE)?.value,
+      userAgent: requestHeaders.get("user-agent"),
+      prefetch:
+        requestHeaders.get("next-router-prefetch") === "1" ||
+        /prefetch/i.test(requestHeaders.get("sec-purpose") ?? requestHeaders.get("purpose") ?? ""),
+    };
+    after(() => recordVisit(visit));
+  }
 
   return (
     <main className="h-dvh overflow-hidden bg-ink">
       <MuseumText museum={museum} />
-      <MuseumExperience museum={museum} />
+      <MuseumExperience museum={museum} viewer={viewer} />
     </main>
   );
 }

@@ -11,9 +11,10 @@ import { Walk, WalkRig, type WalkPath } from "@/components/room/walk";
 import ArtworkViewer, { type ViewerPiece } from "@/components/ui/ArtworkViewer";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
 import { Thumb } from "@/components/onboarding/ui";
+import SignInModal from "@/components/auth/SignInModal";
 import { EndHall, Forecourt, INK, PickBridge, Picker } from "./Scenery";
 import type { LetterLine } from "./lettering";
-import type { PublicMuseum, PublicPiece } from "./types";
+import type { MuseumViewer, PublicMuseum, PublicPiece } from "./types";
 
 /** Scrolling walks each room from in front of its door to near the back wall. */
 const ROOM_WALK: WalkPath = { start: 8, end: -17.5 };
@@ -41,6 +42,8 @@ type Stop =
 
 const textButton =
   "text-[0.6875rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone disabled:cursor-not-allowed disabled:opacity-40";
+const headerPill =
+  "shrink-0 rounded-full border border-bone/20 bg-ink/60 px-4 py-2 text-[0.625rem] uppercase tracking-[0.3em] text-bone/80 backdrop-blur-md transition-colors hover:border-gilt/60 hover:text-bone";
 
 function roman(n: number) {
   const table: [number, string][] = [
@@ -83,7 +86,7 @@ function details(piece: PublicPiece) {
  * hangs, framed with its label, and at the end a wall about the artist. Visitors
  * can also scroll to walk and drag to look; pictures open in the viewing room.
  */
-export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
+export default function MuseumWalk({ museum, viewer }: { museum: PublicMuseum; viewer: MuseumViewer | null }) {
   const { artist, rooms } = museum;
   const endIndex = rooms.length;
   const reducedMotion = useReducedMotion() ?? false;
@@ -121,6 +124,8 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
   const [open, setOpen] = useState<PublicPiece | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [pointing, setPointing] = useState(false);
+  /** The members' entrance, open over the museum (it closes itself once someone is signed in). */
+  const [entrance, setEntrance] = useState<{ reason?: string } | null>(null);
 
   const atRef = useRef(0);
   const shownRef = useRef(0);
@@ -465,16 +470,32 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
             </p>
           ) : null}
         </div>
-        {room && room.pieces.length ? (
-          <button
-            type="button"
-            onClick={() => setListOpen(true)}
-            aria-label={`Works in this room: ${room.pieces.length}`}
-            className="pointer-events-auto shrink-0 rounded-full border border-bone/20 bg-ink/60 px-4 py-2 text-[0.625rem] uppercase tracking-[0.3em] text-bone/80 backdrop-blur-md transition-colors hover:border-gilt/60 hover:text-bone"
-          >
-            Works <span className="ml-1 text-bone/45 lining-nums">{room.pieces.length}</span>
-          </button>
-        ) : null}
+        <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+          {room && room.pieces.length ? (
+            <button
+              type="button"
+              onClick={() => setListOpen(true)}
+              aria-label={`Works in this room: ${room.pieces.length}`}
+              className={headerPill}
+            >
+              Works <span className="ml-1 text-bone/45 lining-nums">{room.pieces.length}</span>
+            </button>
+          ) : null}
+          {viewer ? (
+            <Link
+              href={viewer.isOwner ? "/studio" : "/me"}
+              aria-label={viewer.isOwner ? `Signed in as ${viewer.name}. Back to your studio` : `Signed in as ${viewer.name}. Your account`}
+              title={viewer.name}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-gilt/40 bg-ink/60 font-display text-base text-gilt backdrop-blur-md transition-colors hover:border-gilt hover:text-bone"
+            >
+              <span aria-hidden>{viewer.name.trim().charAt(0).toUpperCase() || "M"}</span>
+            </Link>
+          ) : (
+            <button type="button" onClick={() => setEntrance({})} aria-haspopup="dialog" className={headerPill}>
+              Sign in
+            </button>
+          )}
+        </div>
       </header>
 
       {/* the welcome wall's text, beside the first door */}
@@ -679,6 +700,13 @@ export default function MuseumWalk({ museum }: { museum: PublicMuseum }) {
       </Dialog>
 
       <ArtworkViewer piece={viewerPiece} onClose={closeViewer} />
+
+      <SignInModal
+        open={entrance !== null && !viewer}
+        onClose={() => setEntrance(null)}
+        next={`/m/${museum.slug}`}
+        reason={entrance?.reason}
+      />
     </div>
   );
 }

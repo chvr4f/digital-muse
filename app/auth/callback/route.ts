@@ -42,6 +42,14 @@ export async function GET(request: NextRequest) {
     return toLogin("error=link");
   }
 
+  // Google on the artist path (/signup → /onboarding): remember they came for a museum, as email signups do
+  if (next.startsWith("/onboarding")) {
+    const { data } = await supabase.auth.getUser();
+    if (data.user && data.user.user_metadata?.wants_museum !== true) {
+      await supabase.auth.updateUser({ data: { wants_museum: true } });
+    }
+  }
+
   const plan = searchParams.get("plan");
   if (isPlanSlug(plan) && plan !== "resident") {
     const { data } = await supabase.auth.getClaims();

@@ -20,8 +20,43 @@ export type Database = {
   };
   public: {
     Tables: {
+      admires: {
+        Row: {
+          artwork_id: string;
+          created_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          artwork_id: string;
+          created_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          artwork_id?: string;
+          created_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "admires_artwork_id_fkey";
+            columns: ["artwork_id"];
+            isOneToOne: false;
+            referencedRelation: "artworks";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "admires_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       artworks: {
         Row: {
+          admire_count: number;
           created_at: string;
           for_sale: boolean;
           height_cm: number | null;
@@ -45,6 +80,7 @@ export type Database = {
         };
         ComputedFields: never;
         Insert: {
+          admire_count?: number;
           created_at?: string;
           for_sale?: boolean;
           height_cm?: number | null;
@@ -67,6 +103,7 @@ export type Database = {
           year?: number | null;
         };
         Update: {
+          admire_count?: number;
           created_at?: string;
           for_sale?: boolean;
           height_cm?: number | null;
@@ -98,9 +135,120 @@ export type Database = {
           },
         ];
       };
+      follows: {
+        Row: {
+          artist_id: string;
+          created_at: string;
+          follower_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          artist_id: string;
+          created_at?: string;
+          follower_id?: string;
+        };
+        Update: {
+          artist_id?: string;
+          created_at?: string;
+          follower_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "follows_artist_id_fkey";
+            columns: ["artist_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "follows_follower_id_fkey";
+            columns: ["follower_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      guestbook_entries: {
+        Row: {
+          body: string;
+          created_at: string;
+          id: string;
+          is_hidden: boolean;
+          museum_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          created_at?: string;
+          id?: string;
+          is_hidden?: boolean;
+          museum_id: string;
+          user_id?: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          id?: string;
+          is_hidden?: boolean;
+          museum_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "guestbook_entries_museum_id_fkey";
+            columns: ["museum_id"];
+            isOneToOne: false;
+            referencedRelation: "museums";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "guestbook_entries_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      museum_visits: {
+        Row: {
+          id: number;
+          museum_id: string;
+          visit_day: string;
+          visited_at: string;
+          visitor_hash: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          id?: never;
+          museum_id: string;
+          visit_day?: string;
+          visited_at?: string;
+          visitor_hash: string;
+        };
+        Update: {
+          id?: never;
+          museum_id?: string;
+          visit_day?: string;
+          visited_at?: string;
+          visitor_hash?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "museum_visits_museum_id_fkey";
+            columns: ["museum_id"];
+            isOneToOne: false;
+            referencedRelation: "museums";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       museums: {
         Row: {
           created_at: string;
+          follower_count: number;
           id: string;
           is_published: boolean;
           name: string;
@@ -109,10 +257,12 @@ export type Database = {
           room_style: Database["public"]["Enums"]["room_style"];
           slug: string;
           updated_at: string;
+          visit_count: number;
         };
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          follower_count?: number;
           id?: string;
           is_published?: boolean;
           name: string;
@@ -121,9 +271,11 @@ export type Database = {
           room_style?: Database["public"]["Enums"]["room_style"];
           slug: string;
           updated_at?: string;
+          visit_count?: number;
         };
         Update: {
           created_at?: string;
+          follower_count?: number;
           id?: string;
           is_published?: boolean;
           name?: string;
@@ -132,6 +284,7 @@ export type Database = {
           room_style?: Database["public"]["Enums"]["room_style"];
           slug?: string;
           updated_at?: string;
+          visit_count?: number;
         };
         Relationships: [
           {
@@ -191,8 +344,10 @@ export type Database = {
           created_at: string;
           display_name: string | null;
           id: string;
+          is_admin: boolean;
           plan: Database["public"]["Enums"]["plan_tier"];
           requested_plan: Database["public"]["Enums"]["plan_tier"] | null;
+          role: Database["public"]["Enums"]["member_role"];
           updated_at: string;
           website: string | null;
         };
@@ -204,8 +359,10 @@ export type Database = {
           created_at?: string;
           display_name?: string | null;
           id: string;
+          is_admin?: boolean;
           plan?: Database["public"]["Enums"]["plan_tier"];
           requested_plan?: Database["public"]["Enums"]["plan_tier"] | null;
+          role?: Database["public"]["Enums"]["member_role"];
           updated_at?: string;
           website?: string | null;
         };
@@ -216,12 +373,83 @@ export type Database = {
           created_at?: string;
           display_name?: string | null;
           id?: string;
+          is_admin?: boolean;
           plan?: Database["public"]["Enums"]["plan_tier"];
           requested_plan?: Database["public"]["Enums"]["plan_tier"] | null;
+          role?: Database["public"]["Enums"]["member_role"];
           updated_at?: string;
           website?: string | null;
         };
         Relationships: [];
+      };
+      rate_limit_events: {
+        Row: {
+          action: string;
+          created_at: string;
+          scope: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          created_at?: string;
+          scope?: string | null;
+          user_id: string;
+        };
+        Update: {
+          action?: string;
+          created_at?: string;
+          scope?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "rate_limit_events_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      reports: {
+        Row: {
+          created_at: string;
+          id: string;
+          reason: string;
+          reporter_id: string;
+          status: Database["public"]["Enums"]["report_status"];
+          target_id: string;
+          target_type: Database["public"]["Enums"]["report_target"];
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          reason: string;
+          reporter_id?: string;
+          status?: Database["public"]["Enums"]["report_status"];
+          target_id: string;
+          target_type: Database["public"]["Enums"]["report_target"];
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          reason?: string;
+          reporter_id?: string;
+          status?: Database["public"]["Enums"]["report_status"];
+          target_id?: string;
+          target_type?: Database["public"]["Enums"]["report_target"];
+        };
+        Relationships: [
+          {
+            foreignKeyName: "reports_reporter_id_fkey";
+            columns: ["reporter_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
       };
       rooms: {
         Row: {
@@ -268,12 +496,23 @@ export type Database = {
     };
     Functions: {
       artwork_is_public: { Args: { artwork: string }; Returns: boolean };
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
       is_hex_palette: { Args: { colors: string[] }; Returns: boolean };
       is_reserved_slug: { Args: { candidate: string }; Returns: boolean };
+      member_cards: {
+        Args: { ids: string[] };
+        Returns: {
+          avatar_url: string;
+          display_name: string;
+          id: string;
+        }[];
+      };
       museum_is_public: { Args: { museum: string }; Returns: boolean };
+      owns_artwork: { Args: { artwork: string }; Returns: boolean };
       owns_museum: { Args: { museum: string }; Returns: boolean };
       plan_limit: { Args: { kind: string; tier: Database["public"]["Enums"]["plan_tier"] }; Returns: number };
       profile_is_public: { Args: { profile: string }; Returns: boolean };
+      record_visit: { Args: { p_museum: string; p_visitor: string }; Returns: undefined };
       reorder_rooms: { Args: { p_rooms: string[] }; Returns: undefined };
       room_museum: { Args: { room: string }; Returns: string };
       save_room_layout: {
@@ -295,7 +534,10 @@ export type Database = {
       slug_available: { Args: { candidate: string }; Returns: boolean };
     };
     Enums: {
+      member_role: "artist" | "collector";
       plan_tier: "resident" | "curator" | "patron";
+      report_status: "open" | "resolved";
+      report_target: "artwork" | "guestbook" | "museum";
       room_style: "classic_wood" | "white_cube" | "stone_hall" | "dark_gallery";
     };
     CompositeTypes: {
@@ -407,7 +649,10 @@ export const Constants = {
   },
   public: {
     Enums: {
+      member_role: ["artist", "collector"],
       plan_tier: ["resident", "curator", "patron"],
+      report_status: ["open", "resolved"],
+      report_target: ["artwork", "guestbook", "museum"],
       room_style: ["classic_wood", "white_cube", "stone_hall", "dark_gallery"],
     },
   },
