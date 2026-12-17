@@ -16,6 +16,8 @@ export type Credit = {
 
 const CC_BY = { name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" };
 const CC0 = { name: "CC0 1.0", url: "https://creativecommons.org/publicdomain/zero/1.0/" };
+const SMK = { name: "SMK – National Gallery of Denmark", url: "https://sketchfab.com/smkmuseum" };
+const CMA = { name: "Cleveland Museum of Art", url: "https://sketchfab.com/clevelandart" };
 
 /**
  * 3D models, by filename in `public/models/`. Filled in from the author, source and
@@ -25,9 +27,51 @@ const CC0 = { name: "CC0 1.0", url: "https://creativecommons.org/publicdomain/ze
  * TODO: confirm each license on its source page before launch.
  */
 export const MODEL_CREDITS: Record<string, Credit> = {
+  "discobolus.glb": {
+    title: "Discobolus (The Discus Thrower)",
+    author: SMK,
+    source: "https://sketchfab.com/3d-models/discobolus-the-discus-thrower-50f50abf45414ad8a658325df7a5fcb3",
+    license: CC0,
+  },
+  "apollo_belvedere.glb": {
+    title: "Apollo Belvedere",
+    author: SMK,
+    source: "https://sketchfab.com/3d-models/apollo-belvedere-fe5c0cffdc2a4f3985872212c692af0c",
+    license: CC0,
+  },
+  "kore.glb": {
+    title: "Kore dressed in chiton and cape (epiblema)",
+    author: SMK,
+    source: "https://sketchfab.com/3d-models/kore-dressed-in-chiton-and-cape-epiblema-185f351f4d1249749b4c88b0d2c27511",
+    license: CC0,
+  },
+  "memnon.glb": {
+    title: "Memnon of Ethiopia",
+    author: SMK,
+    source: "https://sketchfab.com/3d-models/memnon-of-ethiopia-55dad8f5a12544f0b2f40183ef919932",
+    license: CC0,
+  },
+  "doryphoros.glb": {
+    title: "Doryphoros (The Spear Bearer)",
+    author: SMK,
+    source: "https://sketchfab.com/3d-models/doryphoros-the-spear-bearer-2b213f98afa742a5880af130b4d4eddc",
+    license: CC0,
+  },
+  "terpsichore.glb": {
+    title: "Terpsichore Lyran (Muse of Lyric Poetry), Antonio Canova, 1816",
+    author: CMA,
+    source: "https://sketchfab.com/3d-models/1968212-terpsichore-lyran-6827af1276ab407ebbfa1e7d0a4b9a19",
+    license: CC0,
+  },
+  "zeus_artemision.glb": {
+    title: "Zeus or Poseidon from the Artemision",
+    author: SMK,
+    source: "https://sketchfab.com/3d-models/zeus-or-poseidon-from-the-artemision-d4876aa609304682945145debedfc77e",
+    license: CC0,
+  },
   "venus.glb": {
     title: "Venus de Milo (Aphrodite of Milos)",
-    author: { name: "SMK – National Gallery of Denmark", url: "https://sketchfab.com/smkmuseum" },
+    author: SMK,
     source: "https://sketchfab.com/3d-models/venus-de-milo-aphrodite-of-milos-53082b5d6cef4c34a9701a2a24f58075",
     license: CC0,
   },

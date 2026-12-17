@@ -34,8 +34,10 @@ export type CustomModel = {
  *
  *   export const SCULPTURE_MODEL: CustomModel | null = { file: "muse.glb", fitAxis: "height" };
  */
-// The Fallen Angel was removed (Sketchfab Standard license): the built-in knot stands here.
-export const SCULPTURE_MODEL: CustomModel | null = null;
+// Discobolus, SMK's scan of a plaster cast (CC0). Simplified from 202k triangles to ~71k,
+// smooth normals, marble, Draco. At 3.8 m tall it turns within 1.33 m of the centre, inside
+// the dais's 1.5 m top tier. (The Fallen Angel and the Nike were removed: licenses.)
+export const SCULPTURE_MODEL: CustomModel | null = { file: "discobolus.glb", fitAxis: "height" };
 
 /**
  * Replace paintings by their artwork id (see `lib/artworks.ts`). Any id you
@@ -59,14 +61,14 @@ export const PAINTING_MODELS: Record<number, CustomModel> = {};
  *   ];
  */
 export const CORRIDOR_MODELS: (CustomModel | null)[] = [
-  // plinth 1 (z −34, left) — built-in study (Nike was removed: NonCommercial license)
-  null,
+  // plinth 1 (z −34, left) — Apollo Belvedere (SMK cast, CC0)
+  { file: "apollo_belvedere.glb", fitAxis: "height" },
   // plinth 2 (z −38.5, right) — Venus, the classical standing ideal
   { file: "venus.glb", fitAxis: "height" },
   // plinth 3 (z −43, left) — Rodin's Thinker (seated), sized down a touch
   { file: "thinker.glb", fitAxis: "height", scale: 0.92 },
-  // plinth 4 (z −46.5, right) — built-in study (Antinous was removed: NonCommercial license)
-  null,
+  // plinth 4 (z −46.5, right) — Kore in chiton and cape, the draped figure (SMK cast, CC0)
+  { file: "kore.glb", fitAxis: "height" },
 ];
 
 /**
@@ -75,9 +77,24 @@ export const CORRIDOR_MODELS: (CustomModel | null)[] = [
  * abstract gold shape.
  */
 export const STORE_MODELS: (CustomModel | null)[] = [
-  // pedestal 1 — built-in gold shape (The Fallen Angel was removed: Sketchfab Standard license)
-  null,
+  // pedestal 1 — Memnon of Ethiopia, a portrait bust near life size (SMK cast, CC0)
+  { file: "memnon.glb", fitAxis: "height", scale: 0.7 },
   { file: "angel_wings.glb", fitAxis: "height" },
+];
+
+/**
+ * The three plinths in the Membership room, one per plan from left to right:
+ * Resident, Curator (the highlighted plan, centre) and Patron. A statue turns
+ * slowly on its plinth; leave an entry null to keep the floating gold shape.
+ * These files are baked gilt (one gold material) to keep the room's gold look.
+ */
+export const MEMBERSHIP_MODELS: (CustomModel | null)[] = [
+  // Resident — Doryphoros, the Spear Bearer (SMK cast, CC0)
+  { file: "doryphoros.glb", fitAxis: "height" },
+  // Curator — Canova's Terpsichore Lyran, Muse of lyric poetry (Cleveland Museum of Art, CC0)
+  { file: "terpsichore.glb", fitAxis: "height" },
+  // Patron — Zeus or Poseidon from the Artemision (SMK cast, CC0)
+  { file: "zeus_artemision.glb", fitAxis: "height" },
 ];
 
 /**

@@ -4,6 +4,7 @@ import PlaceholderPage, { Lede } from "@/components/ui/PlaceholderPage";
 import { IMAGE_CREDITS, MODEL_CREDITS, type Credit } from "@/lib/credits";
 import {
   CORRIDOR_MODELS,
+  MEMBERSHIP_MODELS,
   PAINTING_IMAGES,
   PAINTING_MODELS,
   SCULPTURE_MODEL,
@@ -22,7 +23,13 @@ const LINK = "underline decoration-bone/25 underline-offset-4 transition-colors 
 
 /** Every model the scene shows, once each, in the order a visitor meets them. */
 function modelEntries(): Entry[] {
-  const used = [SCULPTURE_MODEL, ...CORRIDOR_MODELS, ...Object.values(PAINTING_MODELS), ...STORE_MODELS];
+  const used = [
+    SCULPTURE_MODEL,
+    ...CORRIDOR_MODELS,
+    ...Object.values(PAINTING_MODELS),
+    ...STORE_MODELS,
+    ...MEMBERSHIP_MODELS,
+  ];
   const files = new Set(used.filter((model): model is CustomModel => model !== null).map((model) => model.file));
   return [...files].map((file) => {
     const credit = MODEL_CREDITS[file] ?? {};
