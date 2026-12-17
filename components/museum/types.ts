@@ -52,3 +52,17 @@ export type MuseumViewer = {
   /** The pieces in this museum they admire. */
   admired: string[];
 };
+
+/** A guestbook signature as visitors see it (plain text; the author's name and picture only). */
+export type GuestbookEntry = {
+  id: string;
+  body: string;
+  createdAt: string;
+  author: { id: string; name: string; avatarUrl: string | null };
+};
+
+/** Entries newest first; `more` when older ones are left to load. */
+export type GuestbookPage = { entries: GuestbookEntry[]; more: boolean };
+
+/** The guestbook on the last wall: the first page and how many have signed. */
+export type PublicGuestbook = GuestbookPage & { total: number };

@@ -84,3 +84,13 @@ export function SettingsSkeleton() {
     </Frame>
   );
 }
+
+export function GuestbookSkeleton() {
+  return (
+    <Frame label="Loading your guestbook">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className={`h-24 ${block}`} />
+      ))}
+    </Frame>
+  );
+}

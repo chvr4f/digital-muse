@@ -14,6 +14,7 @@ const NAV = [
   { href: "/studio", label: "Home" },
   { href: "/studio/artworks", label: "Artworks" },
   { href: "/studio/rooms", label: "Rooms" },
+  { href: "/studio/guestbook", label: "Guestbook" },
   { href: "/studio/settings", label: "Settings" },
 ] as const;
 

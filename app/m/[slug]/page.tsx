@@ -7,7 +7,7 @@ import { recordVisit } from "@/lib/visits";
 import { VISITOR_COOKIE } from "@/lib/visitor";
 import MuseumExperience from "@/components/museum/MuseumExperience";
 import type { PublicMuseum } from "@/components/museum/types";
-import { getPublicMuseum, getViewer } from "./data";
+import { getGuestbook, getPublicMuseum, getViewer } from "./data";
 
 // TODO(subdomains): serve <slug>.muse.app as well, with a rewrite in proxy.ts to /m/<slug>
 // (and point museumUrl() in lib/slug.ts at the subdomain once DNS and certificates exist).
@@ -77,7 +77,12 @@ export default async function MuseumPage({ params, searchParams }: PageProps<"/m
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const museum = await getPublicMuseum(slug);
   if (!museum) notFound();
-  const [viewer, cookieStore, requestHeaders] = await Promise.all([getViewer(museum), cookies(), headers()]);
+  const [viewer, guestbook, cookieStore, requestHeaders] = await Promise.all([
+    getViewer(museum),
+    getGuestbook(museum),
+    cookies(),
+    headers(),
+  ]);
 
   // counted after the page is on its way, once per visitor per day
   if (!museum.preview) {
@@ -97,7 +102,7 @@ export default async function MuseumPage({ params, searchParams }: PageProps<"/m
   return (
     <main className="h-dvh overflow-hidden bg-ink">
       <MuseumText museum={museum} />
-      <MuseumExperience museum={museum} viewer={viewer} intent={parseIntent(query.intent)} />
+      <MuseumExperience museum={museum} viewer={viewer} guestbook={guestbook} intent={parseIntent(query.intent)} />
     </main>
   );
 }

@@ -1,6 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type PointerEvent,
+} from "react";
 import Link from "next/link";
 import { Canvas } from "@react-three/fiber";
 import { useReducedMotion } from "framer-motion";
@@ -12,13 +21,16 @@ import ArtworkViewer, { type ViewerPiece } from "@/components/ui/ArtworkViewer";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
 import { Thumb } from "@/components/onboarding/ui";
 import SignInModal from "@/components/auth/SignInModal";
-import { rememberIntent, returnPath, takeIntent, type MuseumIntent } from "@/lib/intent";
+import { intentParam, rememberIntent, returnPath, takeIntent, type MuseumIntent } from "@/lib/intent";
 import { toggleAdmire } from "@/app/m/[slug]/actions";
 import AdmireButton from "./AdmireButton";
 import { AdmireCount } from "./AdmireMark";
+import GuestbookPanel from "./GuestbookPanel";
+import ReportDialog, { type ReportSubject } from "./ReportDialog";
+import { useGuestbook } from "./useGuestbook";
 import { EndHall, Forecourt, INK, PickBridge, Picker } from "./Scenery";
 import type { LetterLine } from "./lettering";
-import type { MuseumViewer, PublicMuseum, PublicPiece } from "./types";
+import type { GuestbookEntry, MuseumViewer, PublicGuestbook, PublicMuseum, PublicPiece } from "./types";
 
 /** Scrolling walks each room from in front of its door to near the back wall. */
 const ROOM_WALK: WalkPath = { start: 8, end: -17.5 };
@@ -92,13 +104,23 @@ function details(piece: PublicPiece) {
  */
 type Admire = { admired: boolean; count: number };
 
+/** Wide enough for the guestbook to stand beside the last wall; narrower, it opens as a drawer. */
+const WIDE = "(min-width: 1280px)";
+const watchWide = (onChange: () => void) => {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+};
+
 export default function MuseumWalk({
   museum,
   viewer,
+  guestbook,
   intent,
 }: {
   museum: PublicMuseum;
   viewer: MuseumViewer | null;
+  guestbook: PublicGuestbook;
   intent: MuseumIntent | null;
 }) {
   const { artist, rooms } = museum;
@@ -144,6 +166,13 @@ export default function MuseumWalk({
   const [admires, setAdmires] = useState<Record<string, Admire>>({});
   /** A short line about something that didn't work (read out too). */
   const [notice, setNotice] = useState<string | null>(null);
+  const book = useGuestbook(museum.id, guestbook);
+  /** The guestbook's form is open; on narrow screens the guestbook opens as a drawer. */
+  const [composing, setComposing] = useState(false);
+  const [bookOpen, setBookOpen] = useState(false);
+  const [reporting, setReporting] = useState<ReportSubject | null>(null);
+  const [reported, setReported] = useState<ReadonlySet<string>>(() => new Set());
+  const wide = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => false);
 
   const atRef = useRef(0);
   const shownRef = useRef(0);
@@ -347,15 +376,49 @@ export default function MuseumWalk({
     );
   };
 
-  // back from signing in to admire: open the piece, and admire it if this browser asked to
+  // ———————————————— the guestbook ————————————————
+
+  /** At the last wall, the guestbook in view (a drawer on narrow screens), its form open if asked. */
+  const openGuestbook = (compose: boolean) => {
+    if (atRef.current !== lastStop || shownRef.current !== endIndex) goTo(lastStop);
+    setComposing(compose && !viewer?.isOwner && !museum.preview);
+    if (!wide) setBookOpen(true);
+  };
+
+  const signInToSign = () =>
+    setEntrance({ reason: "Sign in to sign the guestbook.", next: returnPath(museum.slug, { kind: "guestbook" }) });
+
+  const reportEntry = (entry: GuestbookEntry) =>
+    setReporting({ type: "guestbook", id: entry.id, label: `the entry by ${entry.author.name}` });
+
+  const guestbookPanel = (headingId: string) => (
+    <GuestbookPanel
+      book={book}
+      viewer={viewer}
+      closed={museum.preview}
+      composing={composing}
+      onCompose={setComposing}
+      onSignIn={signInToSign}
+      onReport={reportEntry}
+      reported={reported}
+      artistFirstName={firstName}
+      headingId={headingId}
+      aside={wide ? null : <CloseButton onClick={() => setBookOpen(false)} label="Close the guestbook" />}
+    />
+  );
+
+  // back from signing in: finish what they were doing
   useEffect(() => {
-    if (!viewer || !intent || intent.kind !== "admire") return;
-    const key = `${viewer.id}:${intent.artworkId}`;
+    if (!viewer || !intent) return;
+    const key = `${viewer.id}:${intentParam(intent)}`;
     if (intentDone.current === key) return;
     const timer = window.setTimeout(() => {
       intentDone.current = key;
       // the address goes back to the museum's own, so a reload or a shared link doesn't carry the intent
-      window.history.replaceState(window.history.state, "", `/m/${museum.slug}`);
+      window.history.replaceState(null, "", `/m/${museum.slug}`);
+      // the guestbook: at the last wall, the form open
+      if (intent.kind === "guestbook") return openGuestbook(true);
+      // a piece: open it, and admire it if this browser asked to
       const stop = stops.find((s) => s.kind === "piece" && s.piece.id === intent.artworkId);
       if (!stop || stop.kind !== "piece") return;
       const asked = takeIntent(museum.slug, intent);
@@ -636,13 +699,14 @@ export default function MuseumWalk({
       {atEnd && !fading ? (
         <section
           aria-label="About the artist"
-          className="absolute inset-x-4 bottom-5 rounded-sm border border-bone/10 bg-ink/65 p-6 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-10 md:top-1/2 md:w-[26rem] md:-translate-y-1/2"
+          className="absolute inset-x-4 bottom-5 rounded-sm border border-bone/10 bg-ink/65 p-6 backdrop-blur-md md:inset-x-auto md:bottom-8 md:left-1/2 md:w-[28rem] md:-translate-x-1/2 xl:bottom-auto xl:left-10 xl:top-1/2 xl:w-[26rem] xl:translate-x-0 xl:-translate-y-1/2"
         >
-          {/* the wall above says who; the card carries the words and the ways to get in touch (only those there are) */}
+          {/* the wall above says who; the card carries the words and the ways to get in touch (only those there are).
+              Below xl it stands on the floor, under the lettering; from xl it moves beside it, with the guestbook opposite. */}
           <h2 className="sr-only">About {artist.name}</h2>
           {artist.bio ? (
             <p
-              className={`max-h-[18vh] overflow-y-auto whitespace-pre-line text-[0.875rem] font-light leading-[1.8] text-bone/75 md:max-h-[36vh] ${
+              className={`max-h-[18vh] overflow-y-auto whitespace-pre-line text-[0.875rem] font-light leading-[1.8] text-bone/75 xl:max-h-[36vh] ${
                 artist.email || artist.website ? "mb-6" : ""
               }`}
             >
@@ -663,9 +727,25 @@ export default function MuseumWalk({
               ) : null}
             </div>
           ) : null}
+          {wide ? null : (
+            <button
+              type="button"
+              onClick={() => openGuestbook(false)}
+              aria-haspopup="dialog"
+              className={`group flex w-full items-center justify-between gap-4 text-left ${
+                artist.bio || artist.email || artist.website ? "mt-6 border-t border-bone/10 pt-5" : ""
+              }`}
+            >
+              <span className="museum-label">Guestbook</span>
+              <span className="text-[0.75rem] font-light text-bone/60 transition-colors group-hover:text-gilt lining-nums">
+                {book.total ? `${book.total} ${book.total === 1 ? "signature" : "signatures"}` : "Be the first to sign"}
+                <span aria-hidden> →</span>
+              </span>
+            </button>
+          )}
           <div
             className={`flex flex-wrap items-center justify-between gap-4 ${
-              artist.bio || artist.email || artist.website ? "mt-6 border-t border-bone/10 pt-5" : ""
+              artist.bio || artist.email || artist.website || !wide ? "mt-6 border-t border-bone/10 pt-5" : ""
             }`}
           >
             <div className="flex items-center gap-5">
@@ -680,6 +760,16 @@ export default function MuseumWalk({
               Made with Muse
             </Link>
           </div>
+        </section>
+      ) : null}
+
+      {/* the guestbook, by the way out */}
+      {atEnd && !fading && wide ? (
+        <section
+          aria-labelledby="guestbook-wall"
+          className="absolute right-10 top-1/2 flex max-h-[calc(100dvh-11rem)] w-[24rem] -translate-y-1/2 flex-col rounded-sm border border-bone/10 bg-ink/65 backdrop-blur-md"
+        >
+          {guestbookPanel("guestbook-wall")}
         </section>
       ) : null}
 
@@ -806,6 +896,16 @@ export default function MuseumWalk({
       </Dialog>
 
       <ArtworkViewer piece={viewerPiece} onClose={closeViewer} />
+
+      <Dialog open={bookOpen && !wide && atEnd} onClose={() => setBookOpen(false)} title="Guestbook" variant="drawer">
+        <div className="flex h-full flex-col">{guestbookPanel("guestbook-drawer")}</div>
+      </Dialog>
+
+      <ReportDialog
+        subject={reporting}
+        onClose={() => setReporting(null)}
+        onReported={(subject) => setReported((prev) => new Set(prev).add(subject.id))}
+      />
 
       {/* above the viewing room, so a failed admire is seen where it was clicked */}
       <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-5 z-[60] flex justify-center px-4 md:top-8">

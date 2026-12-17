@@ -1,7 +1,18 @@
 "use server";
 
-import { member, SIGNED_OUT, UNEXPECTED, type Result } from "@/lib/actions";
-import { admireSchema } from "@/lib/validation/social";
+import { firstIssue, member, SIGNED_OUT, UNEXPECTED, type Result } from "@/lib/actions";
+import { ENTRY_COLUMNS, visibleEntries, withAuthors } from "@/lib/guestbook";
+import { REPORT_REASONS } from "@/lib/reports";
+import { createClient } from "@/lib/supabase/server";
+import { GUESTBOOK_MAX } from "@/lib/limits";
+import {
+  admireSchema,
+  guestbookPageSchema,
+  guestbookSchema,
+  plainText,
+  reportSchema,
+} from "@/lib/validation/social";
+import type { GuestbookEntry, GuestbookPage } from "@/components/museum/types";
 
 export type AdmireResult = Result<{ admired: boolean; count: number }>;
 
@@ -35,4 +46,91 @@ export async function toggleAdmire(input: unknown): Promise<AdmireResult> {
 
   const { data } = await ctx.supabase.from("artworks").select("admire_count").eq("id", artworkId).maybeSingle();
   return { ok: true, admired: admire, count: data?.admire_count ?? 0 };
+}
+
+// ———————————————— the guestbook ————————————————
+
+export type SignResult = Result<{ entry: GuestbookEntry; trimmed: boolean }>;
+
+/**
+ * Signs an open museum's guestbook as the signed-in member. The text is made
+ * plain here (links, emails and markup left out); the database checks it again
+ * and keeps the limits: one entry per museum every 10 minutes, 5 an hour.
+ */
+export async function signGuestbook(input: unknown): Promise<SignResult> {
+  const parsed = guestbookSchema.safeParse(input);
+  if (!parsed.success) return firstIssue(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+
+  const body = plainText(parsed.data.body);
+  if (!body) {
+    return { ok: false, field: "body", error: "Write a few words. Links and code are left out of the guestbook." };
+  }
+  if (body.length > GUESTBOOK_MAX) return { ok: false, field: "body", error: "Keep it to 500 characters." };
+
+  const { data, error } = await ctx.supabase
+    .from("guestbook_entries")
+    .insert({ museum_id: parsed.data.museumId, body })
+    .select(ENTRY_COLUMNS)
+    .single();
+  if (error || !data) {
+    const message = error?.message ?? "";
+    if (message.includes("rate_limit:guestbook_museum")) {
+      return { ok: false, code: "rate_limit", error: "You signed this guestbook a few minutes ago. You can write again in ten minutes." };
+    }
+    if (message.includes("rate_limit:guestbook")) {
+      return { ok: false, code: "rate_limit", error: "You've signed five guestbooks this hour. Come back a little later." };
+    }
+    if (error?.code === "42501" || error?.code === "23503") return { ok: false, error: "This guestbook is closed right now." };
+    if (error?.code === "23514") {
+      return { ok: false, field: "body", error: "Write a few words. Links and code are left out of the guestbook." };
+    }
+    console.error("[guestbook]", error?.code, message);
+    return UNEXPECTED;
+  }
+
+  const [named] = await withAuthors(ctx.supabase, [data]);
+  return { ok: true, entry: named.entry, trimmed: body !== parsed.data.body.trim() };
+}
+
+/** Older entries of an open guestbook (anyone may read them). */
+export async function moreGuestbook(input: unknown): Promise<Result<GuestbookPage>> {
+  const parsed = guestbookPageSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Couldn't load more entries." };
+  const supabase = await createClient();
+  const page = await visibleEntries(supabase, parsed.data.museumId, parsed.data.before);
+  return { ok: true, ...page };
+}
+
+// ———————————————— reports ————————————————
+
+/**
+ * Reports something visitors can see to the moderators. One open report per
+ * member per thing (a second is taken as the first), 10 an hour.
+ */
+export async function reportContent(input: unknown): Promise<Result> {
+  const parsed = reportSchema.safeParse(input);
+  if (!parsed.success) return firstIssue(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+  const { target, targetId, reason, details } = parsed.data;
+  const text = plainText(details);
+  const label = REPORT_REASONS.find((r) => r.value === reason)?.label ?? reason;
+
+  const { error } = await ctx.supabase.from("reports").insert({
+    target_type: target,
+    target_id: targetId,
+    reason: text ? `${label}: ${text}` : label,
+  });
+  // already reported and still open: that's what they wanted
+  if (error && error.code !== "23505") {
+    if (error.message.includes("rate_limit:reports")) {
+      return { ok: false, code: "rate_limit", error: "You've sent a lot of reports this hour. Try again a little later." };
+    }
+    if (error.message.includes("report:not_found")) return { ok: false, code: "not_found", error: "This is no longer on show." };
+    console.error("[report]", error.code, error.message);
+    return UNEXPECTED;
+  }
+  return { ok: true };
 }

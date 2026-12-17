@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { MuseumIntent } from "@/lib/intent";
-import type { MuseumViewer, PublicMuseum } from "./types";
+import type { MuseumViewer, PublicGuestbook, PublicMuseum } from "./types";
 
 function Opening({ name }: { name: string }) {
   return (
@@ -23,10 +23,12 @@ const MuseumWalk = dynamic(() => import("./MuseumWalk"), { ssr: false, loading: 
 export default function MuseumExperience({
   museum,
   viewer,
+  guestbook,
   intent,
 }: {
   museum: PublicMuseum;
   viewer: MuseumViewer | null;
+  guestbook: PublicGuestbook;
   /** What the visitor was doing before signing in, to finish now. */
   intent: MuseumIntent | null;
 }) {
@@ -36,7 +38,7 @@ export default function MuseumExperience({
         <Opening name={museum.name} />
       </div>
       <div className="absolute inset-0">
-        <MuseumWalk museum={museum} viewer={viewer} intent={intent} />
+        <MuseumWalk museum={museum} viewer={viewer} guestbook={guestbook} intent={intent} />
       </div>
     </div>
   );

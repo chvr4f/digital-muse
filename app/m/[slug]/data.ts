@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser, getProfile } from "@/lib/dal";
 import { isRoomStyle, type RoomStyle } from "@/lib/room";
 import { SLUG_PATTERN } from "@/lib/slug";
-import type { MuseumViewer, PublicMuseum, PublicPiece, PublicRoom } from "@/components/museum/types";
+import { countVisibleEntries, visibleEntries } from "@/lib/guestbook";
+import type { MuseumViewer, PublicGuestbook, PublicMuseum, PublicPiece, PublicRoom } from "@/components/museum/types";
 
 const PIECE_COLUMNS =
   "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, story, for_sale, price, admire_count";
@@ -128,4 +129,11 @@ export async function getViewer(museum: PublicMuseum): Promise<MuseumViewer | nu
   ]);
   const name = profile?.display_name?.trim() || user.email?.split("@")[0] || "Member";
   return { id: user.id, name, isOwner: user.id === museum.artistId, admired: (admires ?? []).map((a) => a.artwork_id) };
+}
+
+/** The guestbook on the last wall: its newest visible entries and how many have signed. */
+export async function getGuestbook(museum: PublicMuseum): Promise<PublicGuestbook> {
+  const supabase = await createClient();
+  const [page, total] = await Promise.all([visibleEntries(supabase, museum.id), countVisibleEntries(supabase, museum.id)]);
+  return { ...page, total };
 }

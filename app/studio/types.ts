@@ -1,5 +1,6 @@
 import type { Database } from "@/lib/supabase/database.types";
 import type { PlanSlug } from "@/lib/plans";
+import type { GuestbookEntry } from "@/components/museum/types";
 
 type Tables = Database["public"]["Tables"];
 
@@ -54,3 +55,6 @@ export type StudioMember = {
   artworkLimit: number | null;
   roomLimit: number | null;
 };
+
+/** A guestbook entry as the artist sees it: hidden ones too. */
+export type StudioEntry = GuestbookEntry & { hidden: boolean };

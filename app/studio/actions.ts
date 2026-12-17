@@ -7,6 +7,8 @@ import { fieldIssues, firstIssue, member, SIGNED_OUT, UNEXPECTED, type Failure, 
 import { isPlaceholderName, PLACEHOLDER_MESSAGE } from "@/lib/museumName";
 import { NUDGE_COOKIE, nudgeSchema, readDismissed } from "@/lib/nudges";
 import { uuidSchema } from "@/lib/validation/onboarding";
+import { allEntries } from "@/lib/guestbook";
+import { hideEntrySchema } from "@/lib/validation/social";
 import {
   artworkUpdateSchema,
   avatarSchema,
@@ -22,6 +24,7 @@ import {
   ROOM_COLUMNS,
   STUDIO_ARTWORK_COLUMNS,
   type StudioArtwork,
+  type StudioEntry,
   type StudioMuseum,
   type StudioPlacement,
   type StudioRoom,
@@ -351,4 +354,37 @@ export async function dismissNudge(raw: unknown): Promise<Result> {
   });
   revalidatePath("/studio");
   return { ok: true };
+}
+
+// ———————————————————————————— guestbook ————————————————————————————
+
+/** Hides an entry from the museum, or shows it again. Only the museum's owner can (RLS). */
+export async function setEntryHidden(input: unknown): Promise<Result<{ hidden: boolean }>> {
+  const parsed = hideEntrySchema.safeParse(input);
+  if (!parsed.success) return firstIssue(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+  const { data, error } = await ctx.supabase
+    .from("guestbook_entries")
+    .update({ is_hidden: parsed.data.hidden })
+    .eq("id", parsed.data.entryId)
+    .select("is_hidden")
+    .maybeSingle();
+  if (error) {
+    console.error("[guestbook hide]", error.code, error.message);
+    return UNEXPECTED;
+  }
+  if (!data) return { ok: false, code: "not_found", error: "That entry is gone. Reload to see the guestbook as it is." };
+  return { ok: true, hidden: data.is_hidden };
+}
+
+/** Older entries of the member's own guestbook. */
+export async function moreStudioEntries(input: unknown): Promise<Result<{ entries: StudioEntry[]; more: boolean }>> {
+  const parsed = z.object({ before: z.iso.datetime({ offset: true }) }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Couldn't load more entries." };
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+  const { data: museum } = await ctx.supabase.from("museums").select("id").eq("owner_id", ctx.userId).maybeSingle();
+  if (!museum) return { ok: false, code: "not_found", error: "Couldn't find your museum." };
+  return { ok: true, ...(await allEntries(ctx.supabase, museum.id, parsed.data.before)) };
 }

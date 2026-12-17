@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getMuseum, getProfile, ONBOARDING_DONE, requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
+import { allEntries } from "@/lib/guestbook";
 import { PLAN_LIMITS, isPlanSlug } from "@/lib/plans";
 import { SITE_URL } from "@/lib/site";
 import {
@@ -87,4 +88,16 @@ export async function requestOrigin() {
   const h = await headers();
   const host = h.get("x-forwarded-host") ?? h.get("host");
   return host ? `${h.get("x-forwarded-proto") ?? "http"}://${host}` : SITE_URL.origin;
+}
+
+/** The guestbook for its owner: the newest entries (hidden ones too), with how many in all and how many hidden. */
+export async function getStudioGuestbook(museumId: string) {
+  const supabase = await createClient();
+  const count = (hidden?: boolean) => {
+    let query = supabase.from("guestbook_entries").select("id", { count: "exact", head: true }).eq("museum_id", museumId);
+    if (hidden !== undefined) query = query.eq("is_hidden", hidden);
+    return query.then(({ count }) => count ?? 0);
+  };
+  const [page, total, hidden] = await Promise.all([allEntries(supabase, museumId), count(), count(true)]);
+  return { ...page, total, hidden };
 }
