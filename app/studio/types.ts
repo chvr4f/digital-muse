@@ -5,7 +5,7 @@ type Tables = Database["public"]["Tables"];
 
 /** Every artwork field the studio shows or edits. */
 export const STUDIO_ARTWORK_COLUMNS =
-  "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, story, tags, palette, price, for_sale, created_at" as const;
+  "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, story, tags, palette, price, for_sale, created_at, admire_count" as const;
 
 export type StudioArtwork = Pick<
   Tables["artworks"]["Row"],
@@ -25,7 +25,18 @@ export type StudioArtwork = Pick<
   | "price"
   | "for_sale"
   | "created_at"
+  | "admire_count"
 >;
+
+/** How the artworks page can order the library (`?sort=`). */
+export const SORTS = [
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "admired", label: "Most admired" },
+  { value: "title", label: "Title A–Z" },
+] as const;
+export type Sort = (typeof SORTS)[number]["value"];
+export const isSort = (value: string): value is Sort => SORTS.some((s) => s.value === value);
 
 export const ROOM_COLUMNS = "id, name, order_index, style" as const;
 export type StudioRoom = Pick<Tables["rooms"]["Row"], "id" | "name" | "order_index" | "style">;

@@ -4,20 +4,32 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEv
 import { AnimatePresence, motion } from "framer-motion";
 import { addArtwork } from "@/app/onboarding/actions";
 import { deleteArtworks } from "@/app/studio/actions";
-import type { StudioArtwork, StudioMember } from "@/app/studio/types";
+import { SORTS, type Sort, type StudioArtwork, type StudioMember } from "@/app/studio/types";
 import { artworkLimitMessage } from "@/lib/plans";
 import { MAX_FILE_BYTES, createUploadQueue, type UploadItem } from "@/lib/upload";
 import { FormNotice } from "@/components/auth/fields";
 import ArtworkForm from "./ArtworkForm";
 import Confirm from "./Confirm";
 import Dialog from "@/components/ui/Dialog";
+import AdmireMark from "@/components/museum/AdmireMark";
 import { useUpgrade } from "./Upgrade";
 import { Badge, EmptyState, PageHeader, ProgressLine, Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif";
 type View = "grid" | "list";
 
-export type LibraryInitial = { q: string; tag: string; view: View; edit: string | null; upload: boolean };
+export type LibraryInitial = { q: string; tag: string; view: View; sort: Sort; edit: string | null; upload: boolean };
+
+const byNewest = (a: StudioArtwork, b: StudioArtwork) => b.created_at.localeCompare(a.created_at);
+const ORDER: Record<Sort, (a: StudioArtwork, b: StudioArtwork) => number> = {
+  newest: byNewest,
+  oldest: (a, b) => a.created_at.localeCompare(b.created_at),
+  admired: (a, b) => b.admire_count - a.admire_count || byNewest(a, b),
+  // untitled pieces go last
+  title: (a, b) => (a.title ? 0 : 1) - (b.title ? 0 : 1) || (a.title ?? "").localeCompare(b.title ?? "") || byNewest(a, b),
+};
+
+const admireText = (n: number) => `${n} ${n === 1 ? "admire" : "admires"}`;
 
 const isImage = (file: File) => file.type.startsWith("image/") || /\.(heic|heif|avif)$/i.test(file.name);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -49,7 +61,15 @@ function uploadLabel(item: UploadItem) {
 
 /** A freshly uploaded piece has no story, tags or price yet. */
 function fromUpload(a: Awaited<ReturnType<typeof addArtwork>> & { ok: true }): StudioArtwork {
-  return { ...a.artwork, story: null, tags: [], price: null, for_sale: false, created_at: new Date().toISOString() };
+  return {
+    ...a.artwork,
+    story: null,
+    tags: [],
+    price: null,
+    for_sale: false,
+    created_at: new Date().toISOString(),
+    admire_count: 0,
+  };
 }
 
 export default function ArtworkLibrary({
@@ -70,6 +90,7 @@ export default function ArtworkLibrary({
   const [q, setQ] = useState(initial.q);
   const [tag, setTag] = useState(initial.tag);
   const [view, setView] = useState<View>(initial.view);
+  const [sort, setSort] = useState<Sort>(initial.sort);
   const [editing, setEditing] = useState<string | null>(
     initial.edit && artworks.some((a) => a.id === initial.edit) ? initial.edit : null,
   );
@@ -112,11 +133,12 @@ export default function ArtworkLibrary({
     if (q.trim()) params.set("q", q.trim());
     if (tag) params.set("tag", tag);
     if (view === "list") params.set("view", "list");
+    if (sort !== "newest") params.set("sort", sort);
     if (editing) params.set("edit", editing);
     const search = params.toString();
     // null state, as the docs show: passing Next's own state makes the router skip the sync and restore the old URL later
     window.history.replaceState(null, "", search ? `?${search}` : window.location.pathname);
-  }, [q, tag, view, editing]);
+  }, [q, tag, view, sort, editing]);
 
   const allTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -125,11 +147,13 @@ export default function ArtworkLibrary({
   }, [list]);
 
   const needle = q.trim().toLowerCase();
-  const shown = list.filter(
-    (a) =>
-      (!tag || a.tags.includes(tag)) &&
-      (!needle || [a.title, a.medium, a.year?.toString(), ...a.tags].some((v) => v?.toLowerCase().includes(needle))),
-  );
+  const shown = list
+    .filter(
+      (a) =>
+        (!tag || a.tags.includes(tag)) &&
+        (!needle || [a.title, a.medium, a.year?.toString(), ...a.tags].some((v) => v?.toLowerCase().includes(needle))),
+    )
+    .sort(ORDER[sort]);
   const editingArtwork = list.find((a) => a.id === editing);
   const selecting = selectMode || selected.size > 0;
   const allShownSelected = shown.length > 0 && shown.every((a) => selected.has(a.id));
@@ -347,6 +371,20 @@ export default function ArtworkLibrary({
                   ) : null}
                 </select>
               </label>
+              <label className="flex min-w-40 flex-col gap-1">
+                <span className={fieldLabel}>Sort</span>
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as Sort)}
+                  className={`${inputClass} cursor-pointer appearance-none pr-6`}
+                >
+                  {SORTS.map((s) => (
+                    <option key={s.value} value={s.value} className="bg-ink">
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </div>
             <div className="flex items-center gap-6">
               <button type="button" onClick={() => (selecting ? clearSelection() : setSelectMode(true))} className={textButton}>
@@ -464,11 +502,20 @@ export default function ArtworkLibrary({
                             )}
                           </span>
                         </span>
-                        <span
-                          title={hungNote(a)}
-                          className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${hungIn[a.id]?.length ? "bg-gilt" : "border border-bone/30"}`}
-                        />
-                        <span className="sr-only">{hungNote(a)}</span>
+                        <span className="flex shrink-0 items-center gap-2.5">
+                          {a.admire_count > 0 ? (
+                            <span title={admireText(a.admire_count)} className="flex items-center gap-1 text-[0.6875rem] text-gilt/85 lining-nums">
+                              <AdmireMark filled className="h-2.5 w-2.5" />
+                              <span aria-hidden>{a.admire_count}</span>
+                              <span className="sr-only">{admireText(a.admire_count)}</span>
+                            </span>
+                          ) : null}
+                          <span
+                            title={hungNote(a)}
+                            className={`mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${hungIn[a.id]?.length ? "bg-gilt" : "border border-bone/30"}`}
+                          />
+                          <span className="sr-only">{hungNote(a)}</span>
+                        </span>
                       </span>
                     </button>
                     <div className="absolute left-2 top-2">{checkbox(a, selecting)}</div>
@@ -492,7 +539,7 @@ export default function ArtworkLibrary({
               {shown.map((a) => (
                 <li
                   key={a.id}
-                  className={`group grid grid-cols-[auto_3.5rem_1fr_auto] items-center gap-4 border-b py-3 md:grid-cols-[auto_3.5rem_2fr_1fr_1.4fr_auto] ${
+                  className={`group grid grid-cols-[auto_3.5rem_1fr_auto] items-center gap-4 border-b py-3 md:grid-cols-[auto_3.5rem_2fr_1fr_1.4fr_3.5rem_6.5rem] ${
                     selected.has(a.id) ? "border-gilt/40 bg-gilt/[0.04]" : "border-bone/10"
                   }`}
                 >
@@ -505,6 +552,7 @@ export default function ArtworkLibrary({
                     <span className="block truncate text-xs font-light text-bone/45">
                       {meta(a)}
                       {a.for_sale ? " · For sale" : ""}
+                      {a.admire_count > 0 ? <span className="md:hidden"> · {admireText(a.admire_count)}</span> : null}
                     </span>
                   </span>
                   <span className="hidden text-xs font-light text-bone/55 md:block">{size(a)}</span>
@@ -512,7 +560,15 @@ export default function ArtworkLibrary({
                     <span className="block truncate text-xs font-light text-bone/55">{a.tags.join(", ") || "—"}</span>
                     <span className="block truncate text-[0.6875rem] font-light text-bone/35">{hungNote(a)}</span>
                   </span>
-                  <button type="button" onClick={() => setEditing(a.id)} className={textButton}>
+                  <span
+                    title={admireText(a.admire_count)}
+                    className={`hidden items-center gap-1.5 text-xs lining-nums md:flex ${a.admire_count ? "text-gilt/85" : "text-bone/30"}`}
+                  >
+                    <AdmireMark filled={a.admire_count > 0} className="h-2.5 w-2.5" />
+                    <span aria-hidden>{a.admire_count}</span>
+                    <span className="sr-only">{admireText(a.admire_count)}</span>
+                  </span>
+                  <button type="button" onClick={() => setEditing(a.id)} className={`${textButton} justify-self-end`}>
                     {hasDetails(a) ? "Edit" : "Add details"}
                     <span className="sr-only"> for {a.title || "Untitled"}</span>
                   </button>

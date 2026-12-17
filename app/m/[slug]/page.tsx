@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
+import { parseIntent } from "@/lib/intent";
 import { recordVisit } from "@/lib/visits";
 import { VISITOR_COOKIE } from "@/lib/visitor";
 import MuseumExperience from "@/components/museum/MuseumExperience";
@@ -72,8 +73,8 @@ function MuseumText({ museum }: { museum: PublicMuseum }) {
   );
 }
 
-export default async function MuseumPage({ params }: PageProps<"/m/[slug]">) {
-  const { slug } = await params;
+export default async function MuseumPage({ params, searchParams }: PageProps<"/m/[slug]">) {
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   const museum = await getPublicMuseum(slug);
   if (!museum) notFound();
   const [viewer, cookieStore, requestHeaders] = await Promise.all([getViewer(museum), cookies(), headers()]);
@@ -96,7 +97,7 @@ export default async function MuseumPage({ params }: PageProps<"/m/[slug]">) {
   return (
     <main className="h-dvh overflow-hidden bg-ink">
       <MuseumText museum={museum} />
-      <MuseumExperience museum={museum} viewer={viewer} />
+      <MuseumExperience museum={museum} viewer={viewer} intent={parseIntent(query.intent)} />
     </main>
   );
 }

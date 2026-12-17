@@ -36,7 +36,10 @@ export default function ArtworkViewer({ piece, onClose }: { piece: ViewerPiece |
     // the dialog itself takes focus (no ring on the close button for mouse and touch); Tab reaches the controls
     dialog.current?.focus({ preventScroll: true });
 
+    // a dialog opened over the viewing room (the sign-in card) has the keys and focus until it closes
+    const dialogOpen = () => document.querySelector("dialog[open]") !== null;
     const onKey = (e: KeyboardEvent) => {
+      if (dialogOpen()) return;
       if (e.key === "Escape") {
         e.preventDefault();
         onClose();
@@ -61,6 +64,7 @@ export default function ArtworkViewer({ piece, onClose }: { piece: ViewerPiece |
     };
     // focus that lands outside (a click on the page behind, a script) is pulled back in
     const onFocusIn = (e: FocusEvent) => {
+      if (dialogOpen()) return;
       if (dialog.current && !dialog.current.contains(e.target as Node)) {
         dialog.current.focus({ preventScroll: true });
       }

@@ -7,7 +7,7 @@ export type Failure = {
   ok: false;
   error: string;
   field?: string;
-  code?: "signed_out" | "plan_limit" | "conflict" | "not_found";
+  code?: "signed_out" | "plan_limit" | "conflict" | "not_found" | "rate_limit";
 };
 export type Result<T = object> = ({ ok: true } & T) | Failure;
 

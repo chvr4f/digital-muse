@@ -7,7 +7,7 @@ import { SLUG_PATTERN } from "@/lib/slug";
 import type { MuseumViewer, PublicMuseum, PublicPiece, PublicRoom } from "@/components/museum/types";
 
 const PIECE_COLUMNS =
-  "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, story, for_sale, price";
+  "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, story, for_sale, price, admire_count";
 
 /**
  * A museum as visitors see it, in visiting order. Null when there's no such
@@ -86,6 +86,7 @@ export const getPublicMuseum = cache(async (slug: string): Promise<PublicMuseum 
             story: a.story,
             forSale,
             price: forSale ? a.price : null,
+            admireCount: a.admire_count,
           },
         ];
       }),
@@ -117,7 +118,14 @@ export const getPublicMuseum = cache(async (slug: string): Promise<PublicMuseum 
 export async function getViewer(museum: PublicMuseum): Promise<MuseumViewer | null> {
   const user = await getCurrentUser();
   if (!user) return null;
-  const profile = await getProfile(user.id);
+  const pieceIds = museum.rooms.flatMap((r) => r.pieces.map((p) => p.id));
+  const supabase = await createClient();
+  const [profile, { data: admires }] = await Promise.all([
+    getProfile(user.id),
+    pieceIds.length
+      ? supabase.from("admires").select("artwork_id").eq("user_id", user.id).in("artwork_id", pieceIds)
+      : Promise.resolve({ data: [] as { artwork_id: string }[] }),
+  ]);
   const name = profile?.display_name?.trim() || user.email?.split("@")[0] || "Member";
-  return { id: user.id, name, isOwner: user.id === museum.artistId };
+  return { id: user.id, name, isOwner: user.id === museum.artistId, admired: (admires ?? []).map((a) => a.artwork_id) };
 }

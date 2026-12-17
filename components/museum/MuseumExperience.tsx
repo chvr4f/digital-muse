@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type { MuseumIntent } from "@/lib/intent";
 import type { MuseumViewer, PublicMuseum } from "./types";
 
 function Opening({ name }: { name: string }) {
@@ -19,14 +20,23 @@ function Opening({ name }: { name: string }) {
 const MuseumWalk = dynamic(() => import("./MuseumWalk"), { ssr: false, loading: () => null });
 
 /** The 3D museum, loaded in the browser; the same title card shows while its code arrives. */
-export default function MuseumExperience({ museum, viewer }: { museum: PublicMuseum; viewer: MuseumViewer | null }) {
+export default function MuseumExperience({
+  museum,
+  viewer,
+  intent,
+}: {
+  museum: PublicMuseum;
+  viewer: MuseumViewer | null;
+  /** What the visitor was doing before signing in, to finish now. */
+  intent: MuseumIntent | null;
+}) {
   return (
     <div className="relative h-dvh w-full">
       <div className="absolute inset-0">
         <Opening name={museum.name} />
       </div>
       <div className="absolute inset-0">
-        <MuseumWalk museum={museum} viewer={viewer} />
+        <MuseumWalk museum={museum} viewer={viewer} intent={intent} />
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { isDismissed, NUDGE_COOKIE } from "@/lib/nudges";
 import { findPlan, planIncludes } from "@/lib/plans";
 import { isRoomStyle, ROOM_STYLES, SLOTS_PER_ROOM } from "@/lib/room";
 import { museumDomain, museumUrl } from "@/lib/slug";
+import AdmireMark from "@/components/museum/AdmireMark";
 import FeatureButton from "@/components/studio/FeatureButton";
 import Nudge from "@/components/studio/Nudge";
 import ShareButton from "@/components/studio/ShareButton";
@@ -216,14 +217,22 @@ export default async function StudioHome() {
               <li key={art.id}>
                 <Link
                   href={`/studio/artworks?edit=${art.id}`}
-                  aria-label={`Edit ${art.title || "Untitled"}`}
-                  className="group block aspect-square overflow-hidden rounded-sm border border-bone/10 bg-charcoal"
+                  aria-label={`Edit ${art.title || "Untitled"}${
+                    art.admire_count ? `, ${art.admire_count} ${art.admire_count === 1 ? "admire" : "admires"}` : ""
+                  }`}
+                  className="group relative block aspect-square overflow-hidden rounded-sm border border-bone/10 bg-charcoal"
                 >
                   <Thumb
                     src={art.thumb_url ?? art.image_url}
                     alt=""
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
                   />
+                  {art.admire_count ? (
+                    <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-full bg-ink/75 px-2 py-0.5 text-[0.625rem] text-gilt lining-nums backdrop-blur-sm">
+                      <AdmireMark filled className="h-2 w-2" />
+                      {art.admire_count}
+                    </span>
+                  ) : null}
                 </Link>
               </li>
             ))}

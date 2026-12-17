@@ -12,6 +12,10 @@ import ArtworkViewer, { type ViewerPiece } from "@/components/ui/ArtworkViewer";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
 import { Thumb } from "@/components/onboarding/ui";
 import SignInModal from "@/components/auth/SignInModal";
+import { rememberIntent, returnPath, takeIntent, type MuseumIntent } from "@/lib/intent";
+import { toggleAdmire } from "@/app/m/[slug]/actions";
+import AdmireButton from "./AdmireButton";
+import { AdmireCount } from "./AdmireMark";
 import { EndHall, Forecourt, INK, PickBridge, Picker } from "./Scenery";
 import type { LetterLine } from "./lettering";
 import type { MuseumViewer, PublicMuseum, PublicPiece } from "./types";
@@ -86,7 +90,17 @@ function details(piece: PublicPiece) {
  * hangs, framed with its label, and at the end a wall about the artist. Visitors
  * can also scroll to walk and drag to look; pictures open in the viewing room.
  */
-export default function MuseumWalk({ museum, viewer }: { museum: PublicMuseum; viewer: MuseumViewer | null }) {
+type Admire = { admired: boolean; count: number };
+
+export default function MuseumWalk({
+  museum,
+  viewer,
+  intent,
+}: {
+  museum: PublicMuseum;
+  viewer: MuseumViewer | null;
+  intent: MuseumIntent | null;
+}) {
   const { artist, rooms } = museum;
   const endIndex = rooms.length;
   const reducedMotion = useReducedMotion() ?? false;
@@ -125,7 +139,11 @@ export default function MuseumWalk({ museum, viewer }: { museum: PublicMuseum; v
   const [listOpen, setListOpen] = useState(false);
   const [pointing, setPointing] = useState(false);
   /** The members' entrance, open over the museum (it closes itself once someone is signed in). */
-  const [entrance, setEntrance] = useState<{ reason?: string } | null>(null);
+  const [entrance, setEntrance] = useState<{ reason?: string; next?: string } | null>(null);
+  /** The visitor's admires as they change here, over what the page arrived with. */
+  const [admires, setAdmires] = useState<Record<string, Admire>>({});
+  /** A short line about something that didn't work (read out too). */
+  const [notice, setNotice] = useState<string | null>(null);
 
   const atRef = useRef(0);
   const shownRef = useRef(0);
@@ -133,6 +151,10 @@ export default function MuseumWalk({ museum, viewer }: { museum: PublicMuseum; v
   const surface = useRef<HTMLDivElement>(null);
   const press = useRef<{ x: number; y: number; lastX: number; id: number; moved: boolean; at: number } | null>(null);
   const hoverFrame = useRef(0);
+  /** Per piece: the latest admire request (older answers are ignored), and the last state the server confirmed. */
+  const admireSeq = useRef(new Map<string, number>());
+  const admireConfirmed = useRef(new Map<string, Admire>());
+  const intentDone = useRef<string | null>(null);
 
   const room = shown < endIndex ? rooms[shown] : null;
   const atEnd = room === null;
@@ -268,7 +290,91 @@ export default function MuseumWalk({ museum, viewer }: { museum: PublicMuseum; v
 
   const closeViewer = useCallback(() => setOpen(null), []);
 
-  const viewerPiece = useMemo<ViewerPiece | null>(() => {
+  // ———————————————— admiring ————————————————
+
+  const admiredAtArrival = useMemo(() => new Set(viewer?.admired ?? []), [viewer]);
+  /** The artist doesn't admire their own work: no button for them. */
+  const canAdmire = !viewer?.isOwner && !museum.preview;
+  const admireOf = (piece: PublicPiece): Admire =>
+    admires[piece.id] ?? { admired: admiredAtArrival.has(piece.id), count: piece.admireCount };
+
+  /** Admire or stop admiring (`want` forces one); shown at once, then squared with what the server counted. */
+  const admire = async (piece: PublicPiece, want?: boolean) => {
+    if (!canAdmire) return;
+    if (!viewer) {
+      const ask: MuseumIntent = { kind: "admire", artworkId: piece.id };
+      rememberIntent(museum.slug, ask);
+      setEntrance({ reason: `Sign in to admire “${piece.title || "Untitled"}”.`, next: returnPath(museum.slug, ask) });
+      return;
+    }
+    const now = admireOf(piece);
+    const next = want ?? !now.admired;
+    if (next === now.admired) return;
+    const seq = (admireSeq.current.get(piece.id) ?? 0) + 1;
+    admireSeq.current.set(piece.id, seq);
+    setNotice(null);
+    setAdmires((all) => ({ ...all, [piece.id]: { admired: next, count: Math.max(0, now.count + (next ? 1 : -1)) } }));
+
+    const result = await toggleAdmire({ artworkId: piece.id, admire: next }).catch(() => null);
+    if (result?.ok) admireConfirmed.current.set(piece.id, { admired: result.admired, count: result.count });
+    if (admireSeq.current.get(piece.id) !== seq) return; // a later click has the last word
+    if (result?.ok) {
+      setAdmires((all) => ({ ...all, [piece.id]: { admired: result.admired, count: result.count } }));
+      return;
+    }
+    // back to what the server last said
+    const back = admireConfirmed.current.get(piece.id) ?? {
+      admired: admiredAtArrival.has(piece.id),
+      count: piece.admireCount,
+    };
+    setAdmires((all) => ({ ...all, [piece.id]: back }));
+    if (result?.code === "signed_out") setEntrance({ reason: result.error, next: `/m/${museum.slug}` });
+    else setNotice(result?.error ?? "Couldn't reach the museum. Check your connection and try again.");
+  };
+
+  const admireButton = (piece: PublicPiece) => {
+    // the artist reads how each piece is doing; they don't admire their own
+    if (viewer?.isOwner) return <AdmireCount count={piece.admireCount} />;
+    if (!canAdmire) return null;
+    const state = admireOf(piece);
+    return (
+      <AdmireButton
+        admired={state.admired}
+        count={state.count}
+        title={piece.title || "Untitled"}
+        onToggle={() => void admire(piece)}
+      />
+    );
+  };
+
+  // back from signing in to admire: open the piece, and admire it if this browser asked to
+  useEffect(() => {
+    if (!viewer || !intent || intent.kind !== "admire") return;
+    const key = `${viewer.id}:${intent.artworkId}`;
+    if (intentDone.current === key) return;
+    const timer = window.setTimeout(() => {
+      intentDone.current = key;
+      // the address goes back to the museum's own, so a reload or a shared link doesn't carry the intent
+      window.history.replaceState(window.history.state, "", `/m/${museum.slug}`);
+      const stop = stops.find((s) => s.kind === "piece" && s.piece.id === intent.artworkId);
+      if (!stop || stop.kind !== "piece") return;
+      const asked = takeIntent(museum.slug, intent);
+      show(stop.piece.id);
+      if (asked) void admire(stop.piece, true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per intent and member
+  }, [viewer, intent]);
+
+  // the notice goes after a few seconds
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  // rebuilt each render: the admire button in it follows the count
+  const viewerPiece = ((): ViewerPiece | null => {
     if (!open) return null;
     const title = open.title || "Untitled";
     const buy = artist.email
@@ -282,12 +388,13 @@ export default function MuseumWalk({ museum, viewer }: { museum: PublicMuseum; v
       medium: details(open),
       story: open.story,
       // TODO(store): a real checkout for Patron members; until then the artist is written to directly
-      actions: open.forSale ? (
+      actions: (
         <>
-          {open.price !== null ? (
+          {admireButton(open)}
+          {open.forSale && open.price !== null ? (
             <span className="font-display text-2xl font-light text-bone lining-nums">{formatPrice(open.price)}</span>
           ) : null}
-          {buy ? (
+          {!open.forSale ? null : buy ? (
             <a
               href={buy}
               target={artist.email ? undefined : "_blank"}
@@ -302,9 +409,9 @@ export default function MuseumWalk({ museum, viewer }: { museum: PublicMuseum; v
             </span>
           )}
         </>
-      ) : null,
+      ),
     };
-  }, [open, artist]);
+  })();
 
   // ———————————————— input ————————————————
 
@@ -579,17 +686,16 @@ export default function MuseumWalk({ museum, viewer }: { museum: PublicMuseum; v
       {/* the piece the tour stands before: its wall label, and a way to look closer */}
       {caption ? (
         <div className="pointer-events-none absolute inset-x-4 bottom-24 flex justify-center md:bottom-28 xl:inset-x-auto xl:bottom-6 xl:right-8 xl:justify-end">
-          <button
-            type="button"
-            onClick={() => show(caption.id)}
-            className="pointer-events-auto max-w-xs rounded-sm border border-bone/10 bg-ink/60 px-5 py-3 text-left backdrop-blur-md transition-colors hover:border-gilt/40"
-          >
-            <span className="block truncate font-display text-lg font-light text-bone">{caption.title || "Untitled"}</span>
-            <span className="mt-0.5 block truncate text-xs font-light text-bone/50">
-              {[caption.year, caption.medium].filter(Boolean).join(" · ") || artist.name}
-            </span>
-            <span className="mt-2 block text-[0.5625rem] uppercase tracking-[0.3em] text-gilt">Look closer</span>
-          </button>
+          <div className="pointer-events-auto flex min-w-0 max-w-md items-end gap-4 rounded-sm border border-bone/10 bg-ink/60 py-3 pl-5 pr-4 backdrop-blur-md transition-colors hover:border-gilt/40">
+            <button type="button" onClick={() => show(caption.id)} className="min-w-0 flex-1 text-left">
+              <span className="block truncate font-display text-lg font-light text-bone">{caption.title || "Untitled"}</span>
+              <span className="mt-0.5 block truncate text-xs font-light text-bone/50">
+                {[caption.year, caption.medium].filter(Boolean).join(" · ") || artist.name}
+              </span>
+              <span className="mt-2 block text-[0.5625rem] uppercase tracking-[0.3em] text-gilt">Look closer</span>
+            </button>
+            {admireButton(caption)}
+          </div>
         </div>
       ) : null}
 
@@ -701,10 +807,19 @@ export default function MuseumWalk({ museum, viewer }: { museum: PublicMuseum; v
 
       <ArtworkViewer piece={viewerPiece} onClose={closeViewer} />
 
+      {/* above the viewing room, so a failed admire is seen where it was clicked */}
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-5 z-[60] flex justify-center px-4 md:top-8">
+        {notice ? (
+          <p className="pointer-events-auto max-w-md rounded-sm border border-ember/30 bg-ink/90 px-5 py-3 text-center text-[0.8125rem] font-light leading-relaxed text-bone/85 backdrop-blur-md">
+            {notice}
+          </p>
+        ) : null}
+      </div>
+
       <SignInModal
         open={entrance !== null && !viewer}
         onClose={() => setEntrance(null)}
-        next={`/m/${museum.slug}`}
+        next={entrance?.next ?? `/m/${museum.slug}`}
         reason={entrance?.reason}
       />
     </div>

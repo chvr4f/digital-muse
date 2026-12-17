@@ -17,6 +17,8 @@ export type PublicPiece = {
   /** Only set when the artist sells from their museum (Patron) and the piece is for sale. */
   forSale: boolean;
   price: number | null;
+  /** How many members admire it (kept by the database). */
+  admireCount: number;
 };
 
 export type PublicRoom = { id: string; name: string; style: RoomStyle; pieces: PublicPiece[] };
@@ -47,4 +49,6 @@ export type MuseumViewer = {
   name: string;
   /** The artist looking at their own museum. */
   isOwner: boolean;
+  /** The pieces in this museum they admire. */
+  admired: string[];
 };
