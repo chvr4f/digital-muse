@@ -385,12 +385,12 @@
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
     "external": {
-      // Google sign-in. To turn it on locally: create an OAuth client (Web application) in Google Cloud
-      // with the redirect URI http://127.0.0.1:54321/auth/v1/callback, put its id and secret in
-      // supabase/.env as SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID / _SECRET, set "enabled": true, and
-      // restart with `npx supabase stop && npx supabase start`.
+      // Google sign-in. It needs an OAuth client (Web application) in Google Cloud with the redirect URI
+      // http://127.0.0.1:54321/auth/v1/callback; put its id and secret in supabase/.env (git ignores it) as
+      // SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID / _SECRET, then `npx supabase stop && npx supabase start`.
+      // Without a client, set "enabled": false; the app then says Google isn't switched on yet.
       "google": {
-        "enabled": false,
+        "enabled": true,
         "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
         "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
         "skip_nonce_check": true
