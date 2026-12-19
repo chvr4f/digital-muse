@@ -46,7 +46,7 @@ export const getPublicMuseum = cache(async (slug: string): Promise<PublicMuseum 
   const { data: placements } = rooms.length
     ? await supabase
         .from("placements")
-        .select("room_id, artwork_id, wall_slot")
+        .select("room_id, artwork_id, wall_slot, note")
         .in(
           "room_id",
           rooms.map((r) => r.id),
@@ -85,6 +85,7 @@ export const getPublicMuseum = cache(async (slug: string): Promise<PublicMuseum 
             year: a.year,
             medium: a.medium,
             story: a.story,
+            note: p.note,
             forSale,
             price: forSale ? a.price : null,
             admireCount: a.admire_count,

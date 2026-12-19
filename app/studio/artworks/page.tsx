@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import ArtworkLibrary from "@/components/studio/ArtworkLibrary";
+import { aiEnabled } from "@/lib/ai";
 import { isSort } from "../types";
 import { getArtworks, getPlacements, getRooms, getStudio } from "../data";
 
@@ -29,6 +30,7 @@ export default async function ArtworksPage({ searchParams }: PageProps<"/studio/
     <ArtworkLibrary
       artworks={artworks}
       hungIn={hungIn}
+      ai={aiEnabled()}
       member={{ userId: member.userId, plan: member.plan, artworkLimit: member.artworkLimit }}
       initial={{
         q: one(params.q).slice(0, 100),

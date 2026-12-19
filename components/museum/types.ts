@@ -14,6 +14,8 @@ export type PublicPiece = {
   year: number | null;
   medium: string | null;
   story: string | null;
+  /** The curator's note for this piece in this room (written with the AI curator, kept by the artist). */
+  note: string | null;
   /** Only set when the artist sells from their museum (Patron) and the piece is for sale. */
   forSale: boolean;
   price: number | null;

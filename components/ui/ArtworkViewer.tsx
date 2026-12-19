@@ -14,6 +14,8 @@ export type ViewerPiece = {
   /** The line above the title, e.g. "Rosa Ortega — 2021". */
   kicker: string;
   medium?: string | null;
+  /** The curator's note for the piece in this room, above the artist's story. */
+  note?: string | null;
   story?: string | null;
   /** Links under the story (acquire, buy…). */
   actions?: ReactNode;
@@ -144,6 +146,12 @@ export default function ArtworkViewer({ piece, onClose }: { piece: ViewerPiece |
                   <p className="mt-3 text-xs uppercase tracking-[0.25em] text-bone/40">{piece.medium}</p>
                 ) : null}
                 <div className="gilt-rule my-7 w-20" />
+                {piece.note ? (
+                  <div className="mb-7">
+                    <p className="mb-2 text-[0.5625rem] uppercase tracking-[0.3em] text-bone/40">Curator&apos;s note</p>
+                    <p className="font-display text-lg font-light italic leading-relaxed text-bone/80">{piece.note}</p>
+                  </div>
+                ) : null}
                 {piece.story ? (
                   <p className="whitespace-pre-line break-words text-sm font-light leading-[1.9] text-bone/65 md:text-[0.9375rem]">
                     {piece.story}

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SLOTS_PER_ROOM } from "@/lib/room";
-import { centimetres, hex, museumName, roomStyleSchema, slugSchema, text, year } from "./onboarding";
+import { NOTE_MAX } from "./ai";
+import { centimetres, hex, museumName, roomStyleSchema, slugSchema, tagsSchema, text, year } from "./onboarding";
 
 /** Every field of an artwork, as the edit drawer sends it. */
 export const artworkUpdateSchema = z.object({
@@ -11,10 +12,7 @@ export const artworkUpdateSchema = z.object({
   width_cm: centimetres,
   height_cm: centimetres,
   story: text(5000, "Keep the story under 5,000 characters."),
-  tags: z
-    .array(z.string().trim().toLowerCase().min(1).max(40, "Keep each tag under 40 characters."))
-    .max(30, "Up to 30 tags.")
-    .transform((tags) => [...new Set(tags)]),
+  tags: tagsSchema,
   palette: z.array(hex, { error: "Colours are #rrggbb." }).max(8, "Up to 8 colours."),
   price: z
     .number({ error: "Use a price like 1200." })
@@ -53,7 +51,20 @@ export const layoutSchema = z
   .object({
     roomId: z.uuid(),
     slots: z
-      .array(z.object({ artwork_id: z.uuid(), wall_slot: z.int().min(0).max(SLOTS_PER_ROOM - 1) }))
+      .array(
+        z.object({
+          artwork_id: z.uuid(),
+          wall_slot: z.int().min(0).max(SLOTS_PER_ROOM - 1),
+          /** Leave out to keep the piece's curator's note; null or "" clears it. */
+          note: z
+            .string()
+            .trim()
+            .max(NOTE_MAX, `Keep each note under ${NOTE_MAX} characters.`)
+            .transform((v) => (v === "" ? null : v))
+            .nullable()
+            .optional(),
+        }),
+      )
       .max(SLOTS_PER_ROOM),
   })
   .superRefine(({ slots }, ctx) => {

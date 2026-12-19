@@ -43,7 +43,7 @@ export const isSort = (value: string): value is Sort => SORTS.some((s) => s.valu
 export const ROOM_COLUMNS = "id, name, order_index, style" as const;
 export type StudioRoom = Pick<Tables["rooms"]["Row"], "id" | "name" | "order_index" | "style">;
 
-export type StudioPlacement = Pick<Tables["placements"]["Row"], "id" | "room_id" | "artwork_id" | "wall_slot">;
+export type StudioPlacement = Pick<Tables["placements"]["Row"], "id" | "room_id" | "artwork_id" | "wall_slot" | "note">;
 
 export type StudioMuseum = Pick<Tables["museums"]["Row"], "id" | "name" | "slug" | "room_style" | "is_published" | "is_hidden">;
 

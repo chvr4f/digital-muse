@@ -76,7 +76,7 @@ export const getRooms = cache(async (museumId: string): Promise<StudioRoom[]> =>
 export const getPlacements = cache(async (roomIds: string[]): Promise<StudioPlacement[]> => {
   if (!roomIds.length) return [];
   const supabase = await createClient();
-  const { data } = await supabase.from("placements").select("id, room_id, artwork_id, wall_slot").in("room_id", roomIds);
+  const { data } = await supabase.from("placements").select("id, room_id, artwork_id, wall_slot, note").in("room_id", roomIds);
   return data ?? [];
 });
 

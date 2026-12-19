@@ -57,6 +57,11 @@ export const year = z
   .max(3000, "Use a year like 2024.")
   .nullable();
 
+export const tagsSchema = z
+  .array(z.string().trim().toLowerCase().min(1).max(40, "Keep each tag under 40 characters."))
+  .max(30, "Up to 30 tags.")
+  .transform((tags) => [...new Set(tags)]);
+
 /** The quick-details grid saves one or more fields at a time. */
 export const artworkDetailsSchema = z.object({
   id: z.uuid(),
@@ -65,6 +70,7 @@ export const artworkDetailsSchema = z.object({
   medium: text(120, "Keep the medium under 120 characters.").optional(),
   width_cm: centimetres.optional(),
   height_cm: centimetres.optional(),
+  tags: tagsSchema.optional(),
 });
 
 export const roomStyleSchema = z.enum(["classic_wood", "white_cube", "stone_hall", "dark_gallery"]);

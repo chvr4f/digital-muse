@@ -4,7 +4,7 @@ type Tables = Database["public"]["Tables"];
 
 /** The artwork fields the onboarding screens use. */
 export const ARTWORK_COLUMNS =
-  "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, palette" as const;
+  "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, palette, tags" as const;
 
 export type ArtworkItem = Pick<
   Tables["artworks"]["Row"],
@@ -19,6 +19,7 @@ export type ArtworkItem = Pick<
   | "width_cm"
   | "height_cm"
   | "palette"
+  | "tags"
 >;
 
 export type MuseumItem = Pick<
@@ -42,4 +43,6 @@ export type OnboardingData = {
   placements: PlacementItem[];
   /** This site's address, for the share link and QR code. */
   origin: string;
+  /** AI suggestions are switched on (a provider and key are configured). */
+  ai: boolean;
 };

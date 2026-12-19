@@ -5,6 +5,7 @@ import { updateArtwork } from "@/app/studio/actions";
 import type { StudioArtwork } from "@/app/studio/types";
 import type { PlanSlug } from "@/lib/plans";
 import { FormNotice } from "@/components/auth/fields";
+import LabelSuggest, { SUGGEST_PRIVACY, type SuggestField } from "@/components/ai/LabelSuggest";
 import { CloseButton } from "@/components/ui/Dialog";
 import { Switch, Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
@@ -29,6 +30,7 @@ export default function ArtworkForm({
   artwork,
   plan,
   allTags,
+  ai,
   onClose,
   onSaved,
   onDelete,
@@ -36,6 +38,7 @@ export default function ArtworkForm({
   artwork: StudioArtwork;
   plan: PlanSlug;
   allTags: string[];
+  ai: boolean;
   onClose: () => void;
   onSaved: (artwork: StudioArtwork) => void;
   onDelete: () => void;
@@ -127,6 +130,16 @@ export default function ArtworkForm({
 
   const aspect = (artwork.image_width ?? 4) / (artwork.image_height ?? 3);
 
+  // a suggestion goes into the form; Save stores it with everything else
+  const takeSuggestion = (field: SuggestField, value: string | string[]) => {
+    if (field === "tags") {
+      setTags((prev) => [...new Set([...prev, ...(value as string[])])].slice(0, 30));
+    } else {
+      set(field)(value as string);
+    }
+    return null;
+  };
+
   return (
     <form onSubmit={submit} noValidate className="flex min-h-full flex-col">
       <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-bone/10 bg-[#0e0d0c]/95 px-6 py-4 backdrop-blur md:px-8">
@@ -146,6 +159,13 @@ export default function ArtworkForm({
             style={{ aspectRatio: aspect }}
           />
         </div>
+
+        {ai ? (
+          <div className="flex flex-col gap-1.5">
+            <LabelSuggest artworkId={artwork.id} pieceName={artwork.title || "this piece"} onUse={takeSuggestion} />
+            <p className="text-[0.6875rem] font-light text-bone/35">{SUGGEST_PRIVACY} What you use goes into the form; Save keeps it.</p>
+          </div>
+        ) : null}
 
         {input("title", "Title", { placeholder: "Untitled", maxLength: 200 })}
         <div className="grid grid-cols-[6rem_1fr] gap-6">

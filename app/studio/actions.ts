@@ -212,7 +212,7 @@ export async function saveLayout(input: unknown): Promise<Result<{ placements: S
   refreshStudio();
   return {
     ok: true,
-    placements: data.map(({ id, room_id, artwork_id, wall_slot }) => ({ id, room_id, artwork_id, wall_slot })),
+    placements: data.map(({ id, room_id, artwork_id, wall_slot, note }) => ({ id, room_id, artwork_id, wall_slot, note })),
   };
 }
 

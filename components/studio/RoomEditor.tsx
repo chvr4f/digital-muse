@@ -4,8 +4,10 @@ import { useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { CurateProposal } from "@/app/ai/actions";
 import { deleteRoom, saveLayout, updateRoom } from "@/app/studio/actions";
 import type { StudioArtwork, StudioPlacement, StudioRoom } from "@/app/studio/types";
+import { planIncludes, type PlanSlug } from "@/lib/plans";
 import {
   ROOM,
   ROOM_STYLES,
@@ -23,6 +25,8 @@ import type { RoomPictureData } from "@/components/room/RoomScene";
 import { WALL_ORDER, WALL_TONE } from "@/components/room/tones";
 import { FormNotice } from "@/components/auth/fields";
 import Confirm from "./Confirm";
+import CurateDialog from "./CurateDialog";
+import FeatureButton from "./FeatureButton";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
 import { EmptyState, Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
@@ -46,6 +50,11 @@ function toLayout(placements: StudioPlacement[]): Layout {
   return Object.fromEntries(placements.map((p) => [p.wall_slot, p.artwork_id]));
 }
 
+/** artwork id → its curator's note in this room. */
+function toNotes(placements: StudioPlacement[]): Record<string, string> {
+  return Object.fromEntries(placements.flatMap((p) => (p.note ? [[p.artwork_id, p.note]] : [])));
+}
+
 function slotName(slot: number) {
   const s = SLOTS[slot];
   const n = SLOTS.filter((x) => x.wall === s.wall).findIndex((x) => x.index === slot) + 1;
@@ -60,6 +69,8 @@ export default function RoomEditor({
   elsewhere,
   museumStyle,
   canDelete,
+  plan,
+  ai,
 }: {
   room: StudioRoom;
   rooms: Pick<StudioRoom, "id" | "name">[];
@@ -69,6 +80,9 @@ export default function RoomEditor({
   elsewhere: Record<string, string[]>;
   museumStyle: RoomStyle;
   canDelete: boolean;
+  plan: PlanSlug;
+  /** An AI provider is configured. */
+  ai: boolean;
 }) {
   const router = useRouter();
   const [layout, setLayout] = useState<Layout>(() => toLayout(placements));
@@ -87,6 +101,8 @@ export default function RoomEditor({
   const [preview, setPreview] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [notes, setNotes] = useState<Record<string, string>>(() => toNotes(placements));
+  const [curating, setCurating] = useState(false);
 
   const byId = new Map(artworks.map((a) => [a.id, a]));
   const slotOf = new Map(Object.entries(layout).map(([slot, id]) => [id, Number(slot)]));
@@ -97,24 +113,52 @@ export default function RoomEditor({
 
   // ———————————————— saving ————————————————
 
-  const commit = async (next: Layout, message?: string) => {
+  /**
+   * Saves the walls. Pieces keep their curator's notes unless `noteChanges` sets one
+   * (a string) or clears it (null). Returns the error, if any.
+   */
+  const commit = async (next: Layout, message?: string, noteChanges: Record<string, string | null> = {}) => {
     setLayout(next);
     setSelection(null);
     const seq = ++saveSeq.current;
     setStatus({ text: "Saving…", tone: "info" });
     const result = await saveLayout({
       roomId: room.id,
-      slots: Object.entries(next).map(([slot, artwork_id]) => ({ artwork_id, wall_slot: Number(slot) })),
+      slots: Object.entries(next).map(([slot, artwork_id]) => ({
+        artwork_id,
+        wall_slot: Number(slot),
+        ...(artwork_id in noteChanges ? { note: noteChanges[artwork_id] } : {}),
+      })),
     });
-    if (seq !== saveSeq.current) return; // a newer change is on its way
+    if (seq !== saveSeq.current) return null; // a newer change is on its way
     if (result.ok) {
       saved.current = next;
+      setNotes(toNotes(result.placements));
       setStatus({ text: message ?? "Saved.", tone: "info" });
-    } else {
-      setLayout(saved.current);
-      setStatus({ text: result.error, tone: "error" });
+      return null;
     }
+    setLayout(saved.current);
+    setStatus({ text: result.error, tone: "error" });
+    return result.error;
   };
+
+  const acceptHang = (proposal: CurateProposal) => {
+    const next: Layout = Object.fromEntries(proposal.slots.map((s) => [s.wall_slot, s.artwork_id]));
+    const changes = Object.fromEntries(proposal.slots.flatMap((s) => (s.note ? [[s.artwork_id, s.note]] : [])));
+    const written = Object.keys(changes).length;
+    return commit(
+      next,
+      written ? "The curator's hang is up, with a note beside each piece." : "The curator's hang is up.",
+      changes,
+    );
+  };
+
+  const dropNotes = (ids: string[]) =>
+    void commit(
+      layout,
+      ids.length === 1 ? "Note removed." : "Notes removed.",
+      Object.fromEntries(ids.map((id) => [id, null])),
+    );
 
   /** Hangs a piece in a slot. If it was already on these walls, whatever hung in the target swaps into its old place. */
   const place = (artworkId: string, slot: number) => {
@@ -265,6 +309,12 @@ export default function RoomEditor({
     (a) => !needle || [a.title, a.medium, ...a.tags].some((v) => v?.toLowerCase().includes(needle)),
   );
   const selectedArtwork = selection?.kind === "artwork" ? byId.get(selection.id) : undefined;
+
+  // what hangs, in the order visitors meet it
+  const tour = Object.entries(layout)
+    .map(([slot, artwork_id]) => ({ artwork_id, wall_slot: Number(slot) }))
+    .sort((a, b) => a.wall_slot - b.wall_slot);
+  const hungNotes = tour.flatMap((t) => (notes[t.artwork_id] ? [{ id: t.artwork_id, art: byId.get(t.artwork_id), note: notes[t.artwork_id] }] : []));
 
   // ———————————————— drawing ————————————————
 
@@ -435,6 +485,15 @@ export default function RoomEditor({
             <button type="button" onClick={fillEmpty} disabled={!unhung.length || filled >= SLOTS_PER_ROOM} className={`pb-3 ${textButton}`}>
               Hang the rest{unhung.length ? ` (${unhung.length})` : ""}
             </button>
+            {planIncludes(plan, "curator") ? (
+              <button type="button" onClick={() => setCurating(true)} aria-haspopup="dialog" className="btn-ghost btn-compact">
+                <span aria-hidden className="mr-2">✦</span>Curate
+              </button>
+            ) : (
+              <FeatureButton feature="ai-curator" plan={plan} className="btn-ghost btn-compact">
+                <span aria-hidden className="mr-2">✦</span>Curate
+              </FeatureButton>
+            )}
             <button type="button" onClick={() => setPreview(true)} className="btn-primary btn-compact">
               Preview in 3D
             </button>
@@ -549,6 +608,43 @@ export default function RoomEditor({
         </div>
       </div>
 
+      {hungNotes.length ? (
+        <section aria-labelledby="room-notes" className="flex flex-col gap-4 rounded-sm border border-bone/10 bg-[#141210]/50 p-5 md:p-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <div className="flex flex-col gap-1">
+              <h2 id="room-notes" className="font-display text-xl font-light text-bone">
+                Curator&apos;s notes
+              </h2>
+              <p className="text-xs font-light text-bone/45">Visitors read these on each piece&apos;s label. Your own story stays as you wrote it.</p>
+            </div>
+            <button type="button" onClick={() => dropNotes(hungNotes.map((n) => n.id))} className={textButton}>
+              Remove all
+            </button>
+          </div>
+          <ol className="flex flex-col">
+            {hungNotes.map((n) => (
+              <li key={n.id} className="flex items-start gap-4 border-b border-bone/10 py-3 last:border-b-0">
+                <span className="h-10 w-10 shrink-0 overflow-hidden rounded-[2px] bg-charcoal">
+                  {n.art ? <Thumb src={n.art.thumb_url ?? n.art.image_url} alt="" className="h-full w-full object-cover" /> : null}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="truncate text-sm font-light text-bone/85">{n.art?.title || "Untitled"}</span>
+                  <span className="text-[0.8125rem] font-light italic leading-relaxed text-bone/60">{n.note}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => dropNotes([n.id])}
+                  aria-label={`Remove the note on ${n.art?.title || "Untitled"}`}
+                  className={`${textButton} shrink-0 pt-1 text-bone/45`}
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+
       {canDelete ? (
         <div className="flex justify-end border-t border-bone/10 pt-6">
           <button type="button" onClick={() => setConfirmDelete(true)} className={`${textButton} text-ember hover:text-ember/70`}>
@@ -571,6 +667,18 @@ export default function RoomEditor({
           </div>
         </div>
       </Dialog>
+
+      <CurateDialog
+        open={curating}
+        onClose={() => setCurating(false)}
+        roomId={room.id}
+        roomName={savedName}
+        hung={tour}
+        byId={byId}
+        notes={notes}
+        ai={ai}
+        onAccept={acceptHang}
+      />
 
       <Confirm
         open={confirmDelete}

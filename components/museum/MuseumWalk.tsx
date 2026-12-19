@@ -539,6 +539,7 @@ export default function MuseumWalk({
       title,
       kicker: [artist.name, open.year].filter(Boolean).join(" — "),
       medium: details(open),
+      note: open.note,
       story: open.story,
       // TODO(store): a real checkout for Patron members; until then the artist is written to directly
       actions: (
@@ -879,15 +880,19 @@ export default function MuseumWalk({
         </section>
       ) : null}
 
-      {/* the piece the tour stands before: its wall label, and a way to look closer */}
+      {/* the piece the tour stands before: its wall label, and a way to look closer. On wide screens it sits
+          bottom right, just above the tour bar's line, so a long title or a note never runs under the bar. */}
       {caption ? (
-        <div className="pointer-events-none absolute inset-x-4 bottom-24 flex justify-center md:bottom-28 xl:inset-x-auto xl:bottom-6 xl:right-8 xl:justify-end">
+        <div className="pointer-events-none absolute inset-x-4 bottom-24 flex justify-center md:bottom-28 xl:inset-x-auto xl:bottom-24 xl:right-8 xl:justify-end">
           <div className="pointer-events-auto flex min-w-0 max-w-md items-end gap-4 rounded-sm border border-bone/10 bg-ink/60 py-3 pl-5 pr-4 backdrop-blur-md transition-colors hover:border-gilt/40">
             <button type="button" onClick={() => show(caption.id)} className="min-w-0 flex-1 text-left">
               <span className="block truncate font-display text-lg font-light text-bone">{caption.title || "Untitled"}</span>
               <span className="mt-0.5 block truncate text-xs font-light text-bone/50">
                 {[caption.year, caption.medium].filter(Boolean).join(" · ") || artist.name}
               </span>
+              {caption.note ? (
+                <span className="mt-1.5 line-clamp-2 block text-xs font-light italic leading-snug text-bone/70">{caption.note}</span>
+              ) : null}
               <span className="mt-2 block text-[0.5625rem] uppercase tracking-[0.3em] text-gilt">Look closer</span>
             </button>
             {admireButton(caption)}

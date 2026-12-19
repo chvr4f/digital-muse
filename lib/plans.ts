@@ -109,7 +109,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
     id: "ai-curator",
     name: "AI Curator",
     plan: "curator",
-    blurb: "Tag your pieces from their images and let a curator hang each room by colour, theme or year.",
+    blurb: "Let a curator hang each room by colour, theme or year, with a short note beside every piece.",
   },
   {
     id: "store",

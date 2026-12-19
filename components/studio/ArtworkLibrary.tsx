@@ -76,12 +76,15 @@ function fromUpload(a: Awaited<ReturnType<typeof addArtwork>> & { ok: true }): S
 export default function ArtworkLibrary({
   artworks,
   hungIn,
+  ai,
   member,
   initial,
 }: {
   artworks: StudioArtwork[];
   /** Room names each piece hangs in. */
   hungIn: Record<string, string[]>;
+  /** AI suggestions are switched on. */
+  ai: boolean;
   member: Pick<StudioMember, "userId" | "plan" | "artworkLimit">;
   initial: LibraryInitial;
 }) {
@@ -627,6 +630,7 @@ export default function ArtworkLibrary({
             artwork={editingArtwork}
             plan={member.plan}
             allTags={allTags}
+            ai={ai}
             onClose={() => setEditing(null)}
             onSaved={(saved) => {
               setList((prev) => prev.map((a) => (a.id === saved.id ? saved : a)));

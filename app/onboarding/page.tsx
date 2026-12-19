@@ -4,6 +4,7 @@ import { getMuseum, getProfile, ONBOARDING_DONE, requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
 import { PLAN_LIMITS, isPlanSlug } from "@/lib/plans";
 import { SITE_URL } from "@/lib/site";
+import { aiEnabled } from "@/lib/ai";
 import Wizard from "@/components/onboarding/Wizard";
 import { ARTWORK_COLUMNS, type OnboardingData } from "./types";
 
@@ -51,6 +52,7 @@ export default async function OnboardingPage() {
     rooms: rooms ?? [],
     placements: placements ?? [],
     origin: await origin(),
+    ai: aiEnabled(),
   };
 
   return <Wizard data={data} />;

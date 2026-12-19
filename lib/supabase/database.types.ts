@@ -358,6 +358,7 @@ export type Database = {
         Row: {
           artwork_id: string;
           id: string;
+          note: string | null;
           order_index: number;
           room_id: string;
           wall_slot: number;
@@ -366,6 +367,7 @@ export type Database = {
         Insert: {
           artwork_id: string;
           id?: string;
+          note?: string | null;
           order_index?: number;
           room_id: string;
           wall_slot: number;
@@ -373,6 +375,7 @@ export type Database = {
         Update: {
           artwork_id?: string;
           id?: string;
+          note?: string | null;
           order_index?: number;
           room_id?: string;
           wall_slot?: number;
@@ -594,6 +597,7 @@ export type Database = {
       plan_limit: { Args: { kind: string; tier: Database["public"]["Enums"]["plan_tier"] }; Returns: number };
       profile_is_public: { Args: { profile: string }; Returns: boolean };
       record_visit: { Args: { p_museum: string; p_visitor: string }; Returns: undefined };
+      refund_ai_allowance: { Args: { p_action: string; p_user: string }; Returns: undefined };
       reorder_rooms: { Args: { p_rooms: string[] }; Returns: undefined };
       report_queue: {
         Args: { p_limit?: number; p_status: Database["public"]["Enums"]["report_status"] };
@@ -623,6 +627,7 @@ export type Database = {
         Returns: {
           artwork_id: string;
           id: string;
+          note: string | null;
           order_index: number;
           room_id: string;
           wall_slot: number;
@@ -636,6 +641,7 @@ export type Database = {
       };
       slug_available: { Args: { candidate: string }; Returns: boolean };
       studio_week_stats: { Args: Record<PropertyKey, never>; Returns: Json };
+      take_ai_allowance: { Args: { p_action: string; p_scope?: string }; Returns: number };
     };
     Enums: {
       member_role: "artist" | "collector";

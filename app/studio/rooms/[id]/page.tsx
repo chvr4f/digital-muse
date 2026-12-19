@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
+import { aiEnabled } from "@/lib/ai";
 import { isRoomStyle } from "@/lib/room";
 import RoomEditor from "@/components/studio/RoomEditor";
 import { getArtworks, getPlacements, getRooms, getStudio } from "../../data";
@@ -37,6 +38,8 @@ export default async function RoomEditorPage({ params }: PageProps<"/studio/room
       elsewhere={elsewhere}
       museumStyle={isRoomStyle(museum.room_style) ? museum.room_style : "classic_wood"}
       canDelete={rooms.length > 1}
+      plan={member.plan}
+      ai={aiEnabled()}
     />
   );
 }

@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { updateArtworkDetails } from "@/app/onboarding/actions";
 import type { ArtworkItem } from "@/app/onboarding/types";
+import LabelSuggest, { SUGGEST_PRIVACY, type SuggestField } from "@/components/ai/LabelSuggest";
 import { StepActions, StepHeader, Thumb } from "./ui";
 import type { StepProps } from "./Wizard";
 
@@ -24,7 +25,7 @@ const inputClass =
   "w-full min-w-0 rounded-none border-0 border-b border-bone/15 bg-transparent px-0 py-1.5 text-[0.875rem] font-light text-bone transition-colors placeholder:text-bone/25 hover:border-bone/30 focus:border-gilt focus:outline-none aria-[invalid=true]:border-ember/70";
 
 /** One artwork's quick details; each field saves when you leave it. */
-function DetailRow({ artwork, onSaved }: { artwork: ArtworkItem; onSaved: (a: ArtworkItem) => void }) {
+function DetailRow({ artwork, ai, onSaved }: { artwork: ArtworkItem; ai: boolean; onSaved: (a: ArtworkItem) => void }) {
   const [values, setValues] = useState<Record<Field, string>>({
     title: asText(artwork.title),
     year: asText(artwork.year),
@@ -52,6 +53,18 @@ function DetailRow({ artwork, onSaved }: { artwork: ArtworkItem; onSaved: (a: Ar
     } else {
       setState({ status: "error", field, message: result.error });
     }
+  };
+
+  // a suggestion the member uses is saved straight away, like a field they typed
+  const takeSuggestion = async (field: SuggestField, value: string | string[]) => {
+    const update =
+      field === "tags" ? { tags: [...new Set([...(artwork.tags ?? []), ...(value as string[])])] } : { [field]: value as string };
+    const result = await updateArtworkDetails({ id: artwork.id, ...update });
+    if (!result.ok) return result.error;
+    if (field !== "tags") setValues((v) => ({ ...v, [field]: value as string }));
+    onSaved(result.artwork);
+    setState({ status: "idle" });
+    return null;
   };
 
   const bind = (field: Field, label: string) => ({
@@ -92,6 +105,21 @@ function DetailRow({ artwork, onSaved }: { artwork: ArtworkItem; onSaved: (a: Ar
           <span className="pb-1.5 text-xs text-bone/35">cm</span>
         </div>
       </div>
+      {artwork.tags?.length ? (
+        <p className="col-start-2 text-[0.6875rem] font-light text-bone/45 md:col-span-4">
+          <span className="sr-only">Tags: </span>
+          {artwork.tags.join(" · ")}
+        </p>
+      ) : null}
+      {ai ? (
+        <LabelSuggest
+          artworkId={artwork.id}
+          pieceName={artwork.title || "this piece"}
+          onUse={takeSuggestion}
+          compact
+          className="col-start-2 md:col-span-4"
+        />
+      ) : null}
       <p
         aria-live="polite"
         className={`col-start-2 min-h-4 text-[0.6875rem] font-light md:col-span-4 ${
@@ -104,14 +132,10 @@ function DetailRow({ artwork, onSaved }: { artwork: ArtworkItem; onSaved: (a: Ar
   );
 }
 
-export default function StepDetails({ artworks, setArtworks, queue, go, busy }: StepProps) {
+export default function StepDetails({ data, artworks, setArtworks, queue, go, busy }: StepProps) {
   const replace = (updated: ArtworkItem) => setArtworks((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
   const items = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
   const stillUploading = items.filter((it) => it.status !== "error").length;
-
-  // TODO(phase 5): AI tagging. For pieces whose fields are still empty, call
-  // POST /api/ai/tag-artwork with the image and offer its title, medium, tags
-  // and palette as suggestions the member can accept or discard, row by row.
 
   return (
     <div className="flex flex-col items-center">
@@ -124,7 +148,17 @@ export default function StepDetails({ artworks, setArtworks, queue, go, busy }: 
             <span className="italic">for the wall labels.</span>
           </>
         }
-        lede="Title, year, medium and size. Each field saves as you leave it; a real size also hangs the piece at its true scale."
+        lede={
+          <>
+            Title, year, medium and size. Each field saves as you leave it; a real size also hangs the piece at its true scale.
+            {data.ai ? (
+              <>
+                {" "}
+                Stuck for words? <span className="text-bone/70">Suggest</span> offers a title, medium and tags to use or discard. {SUGGEST_PRIVACY}
+              </>
+            ) : null}
+          </>
+        }
       />
 
       <div className="mt-12 w-full">
@@ -138,7 +172,7 @@ export default function StepDetails({ artworks, setArtworks, queue, go, busy }: 
         {artworks.length ? (
           <ul>
             {artworks.map((art) => (
-              <DetailRow key={art.id} artwork={art} onSaved={replace} />
+              <DetailRow key={art.id} artwork={art} ai={data.ai} onSaved={replace} />
             ))}
           </ul>
         ) : (
