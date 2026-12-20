@@ -15,7 +15,7 @@ export type Credit = {
 };
 
 const CC_BY = { name: "CC BY 4.0", url: "https://creativecommons.org/licenses/by/4.0/" };
-const CC0 = { name: "CC0 1.0", url: "https://creativecommons.org/publicdomain/zero/1.0/" };
+export const CC0 = { name: "CC0 1.0", url: "https://creativecommons.org/publicdomain/zero/1.0/" };
 const SMK = { name: "SMK – National Gallery of Denmark", url: "https://sketchfab.com/smkmuseum" };
 const CMA = { name: "Cleveland Museum of Art", url: "https://sketchfab.com/clevelandart" };
 

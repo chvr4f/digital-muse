@@ -12,6 +12,8 @@ export type PublicPiece = {
   heightCm: number | null;
   title: string | null;
   year: number | null;
+  /** Who made it and when, for a piece that isn't by the museum's artist (the demo's works). */
+  credit?: string;
   medium: string | null;
   story: string | null;
   /** The curator's note for this piece in this room (written with the AI curator, kept by the artist). */
@@ -47,6 +49,8 @@ export type PublicMuseum = {
   preview: boolean;
   /** Hidden by the moderators after a report: only its owner can open it. */
   hidden: boolean;
+  /** The sample museum at /demo: nobody's account, so nothing to admire, follow, sign or report. */
+  demo?: boolean;
 };
 
 /** Who is looking, when signed in. Null for visitors without an account. */

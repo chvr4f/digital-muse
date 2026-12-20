@@ -23,6 +23,13 @@ const CanvasScene = dynamic(() => import("./CanvasScene"), { ssr: false });
 const PAN_SECTION = sectionIndex("work");
 const PAN_PER_WIDTH = 1.6;
 
+/** A link to the next room walks there; one further away cuts, behind a short dip to dark. */
+const NEXT_ROOM = 1.3;
+const WALK_SECONDS = 0.9;
+const DIP_MS = 420;
+/** When, in the dip, it is fully dark and the page moves. */
+const DIP_DARK = 0.38;
+
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 function webglAvailable() {
@@ -41,10 +48,11 @@ export default function Experience() {
   const [webgl, setWebgl] = useState<boolean | null>(null);
   const [artworkId, setArtworkId] = useState<number | null>(null);
   const lenisRef = useRef<Lenis | null>(null);
+  const dipRef = useRef<HTMLDivElement>(null);
 
   // capability probe — decides 3D vs. editorial fallback before anything mounts
   useEffect(() => {
-    // coming back from /signup etc. must not resume the previous visit's walk
+    // a fresh scene each time; where the walk starts comes from the page's scroll (restored on Back)
     world.progress = 0;
     world.revealedAt = 0;
     world.sceneStarted = false;
@@ -93,12 +101,25 @@ export default function Experience() {
     });
     // the page may already be scrolled (a /#section link, scroll restoration)
     syncProgress(lenis);
+    world.cut = true;
 
-    // section links fly the camera there: longer walks take a little longer
+    const cutTo = (y: number) => {
+      lenis.scrollTo(y, { immediate: true, force: true });
+      world.cut = true;
+      world.lastInput = performance.now();
+    };
+    let dipTimer = 0;
     registerScroller((y, immediate) => {
-      if (immediate || world.reducedMotion) return lenis.scrollTo(y, { immediate: true });
-      const rooms = Math.abs(y - lenis.scroll) / window.innerHeight;
-      lenis.scrollTo(y, { duration: Math.min(1 + rooms * 0.25, 2.6), easing: easeInOutCubic });
+      window.clearTimeout(dipTimer);
+      if (immediate || world.reducedMotion) return cutTo(y);
+      if (Math.abs(y - lenis.scroll) / window.innerHeight <= NEXT_ROOM) {
+        return lenis.scrollTo(y, { duration: WALK_SECONDS, easing: easeInOutCubic });
+      }
+      dipRef.current?.animate(
+        [{ opacity: 0 }, { opacity: 1, offset: DIP_DARK - 0.05 }, { opacity: 1, offset: DIP_DARK + 0.1 }, { opacity: 0 }],
+        { duration: DIP_MS, easing: "ease-in-out" },
+      );
+      dipTimer = window.setTimeout(() => cutTo(y), DIP_MS * DIP_DARK);
     });
     // feed Lenis the display-synced rAF timestamp rather than GSAP's Date.now() clock
     const raf = (_time: number, _delta: number, _frame: number, rafTime?: unknown) =>
@@ -108,6 +129,7 @@ export default function Experience() {
     gsap.ticker.lagSmoothing(0);
 
     return () => {
+      window.clearTimeout(dipTimer);
       registerScroller(null);
       gsap.ticker.remove(raf);
       lenis.destroy();
@@ -183,27 +205,32 @@ export default function Experience() {
     else lenis.start();
   }, [artworkId]);
 
-  if (webgl === null) {
-    return <div className="fixed inset-0 bg-ink" />;
-  }
-
-  if (!webgl) {
-    return (
-      <>
-        <Nav />
-        <Fallback />
-      </>
-    );
-  }
-
+  // until the probe has run (and in the server's HTML), the words stand alone on a lit, empty hall
   return (
-    <>
-      <CanvasScene />
+    <div className="landing">
+      <a
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          document.getElementById("main")?.focus({ preventScroll: true });
+        }}
+        className="btn-primary btn-compact sr-only z-50 focus:not-sr-only focus:!fixed focus:left-4 focus:top-4"
+      >
+        Skip to content
+      </a>
       <Nav />
-      <Overlay />
-      <SectionDots />
-      <ArtworkModal artworkId={artworkId} onClose={closeArtwork} />
-      <Loader />
-    </>
+      <main id="main" tabIndex={-1} className="outline-none">
+        {webgl === false ? <Fallback /> : <Overlay />}
+      </main>
+      {webgl === false ? null : (
+        <>
+          {webgl ? <CanvasScene /> : null}
+          <div ref={dipRef} aria-hidden className="pointer-events-none fixed inset-0 z-10 bg-ink opacity-0" />
+          <SectionDots />
+          <ArtworkModal artworkId={artworkId} onClose={closeArtwork} />
+          <Loader />
+        </>
+      )}
+    </div>
   );
 }

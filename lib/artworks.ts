@@ -319,3 +319,6 @@ function roundedBlob(
   ctx.closePath();
   ctx.fill();
 }
+
+/** The paintings on The Work's wall, in the order they hang (see Paintings.tsx); the others are scenery. */
+export const WALL_WORKS = [3, 4, 5, 6, 8, 9];

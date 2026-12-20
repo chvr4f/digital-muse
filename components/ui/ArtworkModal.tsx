@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import { ARTWORKS, getArtworkCanvas } from "@/lib/artworks";
 import { PAINTING_IMAGES, imageUrl } from "@/lib/customModels";
+import { DEMO_PATH } from "@/lib/demo";
 import ArtworkViewer, { type ViewerPiece } from "./ArtworkViewer";
 
 /** The landing page's paintings in the viewing room, with their demo wall text. */
@@ -36,19 +38,14 @@ export default function ArtworkModal({
       story: art.story,
       actions: (
         <>
-          {/* TODO: point at the real acquisition flow. Until then a bare "#" would throw the page
-              back to the top behind the viewer, so the click is held. */}
-          <a
-            href="#"
-            onClick={(e) => e.preventDefault()}
-            className="inline-block border-b border-gilt/50 pb-1 text-[0.6875rem] uppercase tracking-[0.3em] text-gilt transition-colors duration-300 hover:border-gilt"
+          {/* the wall holds museum works shown as examples, not stock for sale */}
+          <span className="text-sm text-bone/70">An example from a museum collection, not for sale.</span>
+          <Link
+            href={DEMO_PATH}
+            className="nav-link text-[0.8125rem] uppercase tracking-[0.16em] text-[#d9ba8c] transition-colors duration-300 hover:text-bone"
           >
-            Acquire this piece
-          </a>
-          {/* the wall holds public-domain museum works shown as examples, not stock for sale */}
-          <span className="rounded-full border border-bone/15 px-3 py-1 text-[0.5625rem] uppercase tracking-[0.28em] text-bone/50">
-            Demo piece
-          </span>
+            Walk the demo museum
+          </Link>
         </>
       ),
     };

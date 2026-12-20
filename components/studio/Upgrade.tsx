@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import Link from "next/link";
 import { findPlan, type PlanSlug } from "@/lib/plans";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
+import PlanFeatureName from "@/components/ui/PlanFeatureName";
 import { Badge } from "./ui";
 
 /** Why the upgrade note opened: a locked feature, or a limit that was reached. */
@@ -48,9 +49,9 @@ export function UpgradeProvider({ children, requested }: { children: ReactNode; 
                 </div>
                 <ul className="flex flex-col gap-2">
                   {plan.features.map((f) => (
-                    <li key={f} className="flex items-center gap-3 text-sm font-light text-bone/70">
+                    <li key={f.name} className="flex items-center gap-3 text-sm font-light text-bone/70">
                       <span aria-hidden className="h-px w-4 bg-gilt/70" />
-                      {f}
+                      <PlanFeatureName feature={f} />
                     </li>
                   ))}
                 </ul>

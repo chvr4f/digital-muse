@@ -8,7 +8,8 @@ import FrameDriver from "./scene/FrameDriver";
 export default function CanvasScene() {
   return (
     // pan-y: the browser keeps vertical swipes (scrolling), sideways ones reach the look-around
-    <div className="fixed inset-0 z-0 touch-pan-y touch-pinch-zoom">
+    // aria-hidden: the words and the list of works are in the page itself
+    <div aria-hidden className="fixed inset-0 z-0 touch-pan-y touch-pinch-zoom">
       <Canvas
         // FrameDriver decides when to render (frame cap, idle throttle, pause)
         frameloop="never"

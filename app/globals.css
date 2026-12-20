@@ -2,6 +2,12 @@
 
 /* short windows (laptops, phones in a browser): tighter vertical rhythm so panels fit below the nav */
 @custom-variant short (@media (max-height: 56rem));
+/* a small laptop's window, once the browser has taken its bars */
+@custom-variant low (@media (max-height: 43rem));
+/* a phone held sideways */
+@custom-variant flat (@media (max-height: 30rem));
+/* room for the landing hero's text beside the statue (CameraRig frames the lobby by the same rule) */
+@custom-variant wide (@media (min-width: 48rem) and (min-aspect-ratio: 6/5));
 
 @theme {
   --color-ink: #09090b;
@@ -174,6 +180,127 @@ body {
 .btn-compact {
   padding: 0.75rem 1.6rem;
   font-size: 0.6875rem;
+}
+
+/* Keyboard focus, on every page: the gilt ring instead of the browser's own */
+.btn-primary:focus-visible,
+.btn-ghost:focus-visible,
+.nav-link:focus-visible {
+  outline: 2px solid var(--color-gilt);
+  outline-offset: 4px;
+}
+.nav-link:focus-visible {
+  border-radius: 2px;
+}
+.nav-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* ——— the landing page: larger type than the app's own screens, read at a distance over the museum ——— */
+.landing {
+  --header-h: 4rem;
+}
+@media (min-width: 48rem) {
+  .landing {
+    --header-h: 4.75rem;
+  }
+}
+.landing .museum-label {
+  font-size: 0.8125rem;
+  letter-spacing: 0.12em;
+  color: #d9b286;
+}
+@media (min-width: 48rem) {
+  .landing .museum-label {
+    letter-spacing: 0.2em;
+  }
+}
+.landing .headline {
+  text-wrap-style: balance; /* not the text-wrap shorthand: it would undo whitespace-nowrap */
+}
+.landing .btn-primary,
+.landing .btn-ghost {
+  font-size: 0.8125rem;
+  letter-spacing: 0.16em;
+}
+.landing .btn-ghost {
+  background: rgba(9, 9, 11, 0.55);
+  border-color: rgba(236, 231, 221, 0.4);
+  backdrop-filter: none;
+}
+.landing .btn-ghost:hover {
+  border-color: var(--color-gilt);
+  background: rgba(9, 9, 11, 0.75);
+}
+.landing-copy {
+  font-size: 1rem;
+  line-height: 1.65;
+  color: rgba(236, 231, 221, 0.92);
+  text-wrap: pretty;
+}
+@media (min-width: 48rem) {
+  .landing-copy {
+    font-size: 1.125rem;
+    line-height: 1.6;
+  }
+}
+
+/* A phone held sideways: the words get smaller so the heading and buttons still fit under the header */
+@media (max-height: 30rem) {
+  .landing {
+    --header-h: 3.25rem;
+  }
+  .landing [data-panel] .museum-label,
+  .landing [data-panel] .gilt-rule {
+    display: none;
+  }
+  .landing [data-panel] .headline {
+    font-size: 2rem;
+  }
+  .landing [data-panel] .landing-copy {
+    margin-top: 0.75rem;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+  .landing [data-panel] .btn-primary,
+  .landing [data-panel] .btn-ghost {
+    padding: 0.7rem 1.1rem;
+    letter-spacing: 0.08em;
+  }
+}
+
+/* The calm side of a panel: the wall behind the words goes dark, the rest of the room stays lit.
+   On upright screens the words sit at the foot of the screen, so the shade rises from the floor. */
+.wall-shade {
+  position: absolute;
+  inset: calc(var(--header-h) * -1) 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(0deg, rgba(9, 9, 11, 0.94) 0%, rgba(9, 9, 11, 0.86) 48%, rgba(9, 9, 11, 0) 78%);
+}
+@media (min-width: 48rem) and (min-aspect-ratio: 6/5) {
+  .wall-shade[data-side="left"] {
+    background: linear-gradient(90deg, rgba(9, 9, 11, 0.92) 0%, rgba(9, 9, 11, 0.84) 34%, rgba(9, 9, 11, 0.6) 48%, rgba(9, 9, 11, 0) 66%);
+  }
+  .wall-shade[data-side="right"] {
+    background: linear-gradient(270deg, rgba(9, 9, 11, 0.92) 0%, rgba(9, 9, 11, 0.84) 34%, rgba(9, 9, 11, 0.6) 48%, rgba(9, 9, 11, 0) 66%);
+  }
+  .wall-shade[data-side="foot"] {
+    background: linear-gradient(0deg, rgba(9, 9, 11, 0.94) 0%, rgba(9, 9, 11, 0.86) 40%, rgba(9, 9, 11, 0) 66%);
+  }
+}
+.wall-shade[data-side="all"] {
+  background: rgba(9, 9, 11, 0.66);
+}
+/* The last room: dark inside the ring, so the ring itself keeps its glow */
+.wall-shade[data-side="ring"] {
+  background: radial-gradient(ellipse max(21rem, 30vw) max(19rem, 46vh) at 50% 47%, rgba(9, 9, 11, 0.8) 0%, rgba(9, 9, 11, 0.68) 60%, rgba(9, 9, 11, 0) 100%);
+}
+
+/* Panels the visitor isn't at stay in the page (Tab and screen readers reach them in order) but can't be clicked */
+[data-panel][data-away],
+[data-panel][data-away] * {
+  pointer-events: none !important;
 }
 
 /* Scroll indicator */

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import PlaceholderPage, { Lede } from "@/components/ui/PlaceholderPage";
-import { IMAGE_CREDITS, MODEL_CREDITS, type Credit } from "@/lib/credits";
+import { CC0, IMAGE_CREDITS, MODEL_CREDITS, type Credit } from "@/lib/credits";
+import { DEMO_CREDITS } from "@/lib/demo";
 import {
   CORRIDOR_MODELS,
   MEMBERSHIP_MODELS,
@@ -66,6 +67,9 @@ function paintingEntries(): Entry[] {
   });
 }
 
+/** The works in the demo exhibition, all from one open collection. */
+const demoEntries: Entry[] = DEMO_CREDITS.map(({ source, ...work }) => ({ ...work, credit: { source, license: CC0 } }));
+
 function CreditList({ heading, entries }: { heading: string; entries: Entry[] }) {
   return (
     <section className="mt-16 w-full">
@@ -122,6 +126,7 @@ export default function CreditsPage() {
       </Lede>
       <CreditList heading="Sculpture" entries={modelEntries()} />
       <CreditList heading="Paintings" entries={paintingEntries()} />
+      <CreditList heading="The demo exhibition, from The Met's Open Access collection" entries={demoEntries} />
       <p className="mt-12 max-w-md text-xs font-light leading-relaxed text-bone/45">
         The 3D models were compressed for the web (Draco geometry, WebP textures) and are otherwise
         unchanged.

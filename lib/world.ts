@@ -26,6 +26,8 @@ export const world = {
   reducedMotion: false,
   /** Scroll progress (0..1) of the nearest section's resting point. */
   restProgress: 0,
+  /** The page jumped (a link to a far room, a page opened part-way down): the next frame starts there, no flight. */
+  cut: false,
   /** Touch look-around in The Work, -1..1 (a sideways swipe; the cursor does this with a mouse). */
   pan: 0,
 };

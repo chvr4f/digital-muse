@@ -53,9 +53,9 @@ export function nearestSection(scrollY: number) {
 }
 
 /**
- * Scroll to a section's resting point — through Lenis, so the camera flies
- * there. Returns false when the 3D page isn't mounted, letting a plain `#id`
- * link take over.
+ * Scroll to a section's resting point: the camera walks to the next room and cuts
+ * to one further away (see Experience); `immediate` always cuts. Returns false when
+ * the 3D page isn't mounted, letting a plain `#id` link take over.
  */
 export function scrollToSection(id: string, { immediate = false } = {}) {
   const i = sectionIndex(id);

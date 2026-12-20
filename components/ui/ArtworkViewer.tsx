@@ -94,7 +94,7 @@ export default function ArtworkViewer({ piece, onClose }: { piece: ViewerPiece |
           data-lenis-prevent
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
+          exit={{ opacity: 0, transition: { duration: 0.3 } }}
           transition={{ duration: 0.6, ease: [0.65, 0, 0.35, 1] }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-[#060606]/97 outline-none backdrop-blur-xl"
           onClick={onClose}
@@ -116,7 +116,7 @@ export default function ArtworkViewer({ piece, onClose }: { piece: ViewerPiece |
               <motion.div
                 initial={{ scale: 0.45, opacity: 0, y: 60 }}
                 animate={{ scale: 1, opacity: 1, y: 0 }}
-                exit={{ scale: 0.6, opacity: 0 }}
+                exit={{ scale: 0.8, opacity: 0, transition: { duration: 0.3 } }}
                 transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
                 onClick={(e) => e.stopPropagation()}
                 className="flex w-full min-w-0 justify-center min-[900px]:w-auto min-[900px]:max-w-[60vw] min-[900px]:flex-[0_1_auto]"
@@ -133,7 +133,7 @@ export default function ArtworkViewer({ piece, onClose }: { piece: ViewerPiece |
               <motion.div
                 initial={{ opacity: 0, y: 30 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
+                exit={{ opacity: 0, transition: { duration: 0.2 } }}
                 transition={{ delay: 0.45, duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
                 onClick={(e) => e.stopPropagation()}
                 className="w-full max-w-xl min-[900px]:max-h-[80vh] min-[900px]:w-[clamp(320px,30vw,28rem)] min-[900px]:shrink-0 min-[900px]:overflow-y-auto min-[900px]:overscroll-contain"
@@ -143,17 +143,17 @@ export default function ArtworkViewer({ piece, onClose }: { piece: ViewerPiece |
                   {piece.title}
                 </h3>
                 {piece.medium ? (
-                  <p className="mt-3 text-xs uppercase tracking-[0.25em] text-bone/40">{piece.medium}</p>
+                  <p className="mt-3 text-xs uppercase tracking-[0.2em] text-bone/70">{piece.medium}</p>
                 ) : null}
                 <div className="gilt-rule my-7 w-20" />
                 {piece.note ? (
                   <div className="mb-7">
-                    <p className="mb-2 text-[0.5625rem] uppercase tracking-[0.3em] text-bone/40">Curator&apos;s note</p>
-                    <p className="font-display text-lg font-light italic leading-relaxed text-bone/80">{piece.note}</p>
+                    <p className="mb-2 text-xs uppercase tracking-[0.2em] text-bone/70">Curator&apos;s note</p>
+                    <p className="font-display text-lg font-light italic leading-relaxed text-bone/90">{piece.note}</p>
                   </div>
                 ) : null}
                 {piece.story ? (
-                  <p className="whitespace-pre-line break-words text-sm font-light leading-[1.9] text-bone/65 md:text-[0.9375rem]">
+                  <p className="whitespace-pre-line break-words text-[0.9375rem] leading-[1.75] text-bone/85 md:text-base">
                     {piece.story}
                   </p>
                 ) : null}

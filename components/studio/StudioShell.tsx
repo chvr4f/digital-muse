@@ -97,6 +97,23 @@ function Sidebar({ data, bell, onNavigate }: { data: ShellData; bell?: ReactNode
         <p className="mb-2 text-[0.5625rem] uppercase tracking-[0.35em] text-bone/35">Grow your museum</p>
         {STUDIO_FEATURES.map((feature) => {
           const included = planIncludes(data.plan, feature.plan);
+          const row =
+            "flex items-center justify-between gap-2 whitespace-nowrap py-2 pl-3 text-left text-[0.6875rem] uppercase tracking-[0.16em] text-bone/45 transition-colors hover:text-bone/80";
+          // in the plan and built: straight to where it lives
+          if (included && feature.href) {
+            return (
+              <Link
+                key={feature.id}
+                href={feature.href}
+                onClick={onNavigate}
+                aria-label={`${feature.name}: included in your plan. Open your rooms`}
+                className={row}
+              >
+                {feature.name}
+                <Badge tone="open">Included</Badge>
+              </Link>
+            );
+          }
           return (
             <button
               key={feature.id}
@@ -107,7 +124,7 @@ function Sidebar({ data, bell, onNavigate }: { data: ShellData; bell?: ReactNode
                 onNavigate?.();
                 upgrade({ title: feature.name, blurb: feature.blurb, plan: feature.plan, included });
               }}
-              className="flex items-center justify-between gap-2 whitespace-nowrap py-2 pl-3 text-left text-[0.6875rem] uppercase tracking-[0.16em] text-bone/45 transition-colors hover:text-bone/80"
+              className={row}
             >
               <span className="flex items-center gap-2">
                 {included ? null : (

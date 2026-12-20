@@ -5,6 +5,7 @@ import { isRoomStyle } from "@/lib/room";
 import SignOutButton from "@/components/member/SignOutButton";
 import MuseumForm from "@/components/studio/MuseumForm";
 import ProfileForm from "@/components/studio/ProfileForm";
+import PlanFeatureName from "@/components/ui/PlanFeatureName";
 import FocusFromHash from "@/components/studio/FocusFromHash";
 import { Badge, PageHeader, Panel, ProgressLine, SectionTitle } from "@/components/studio/ui";
 import { countArtworks, getRooms, getStudio } from "../data";
@@ -86,9 +87,9 @@ export default async function SettingsPage() {
                   </div>
                   <ul className="flex flex-col gap-1.5">
                     {p.features.map((f) => (
-                      <li key={f} className="flex items-center gap-3 text-xs font-light text-bone/60">
+                      <li key={f.name} className="flex items-center gap-3 text-xs font-light text-bone/60">
                         <span aria-hidden className="h-px w-3 bg-gilt/70" />
-                        {f}
+                        <PlanFeatureName feature={f} />
                       </li>
                     ))}
                   </ul>

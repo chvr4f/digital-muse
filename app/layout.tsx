@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     template: "%s — Muse",
   },
   description:
-    "Transform your artwork into immersive digital exhibitions powered by AI. Step inside Muse, the digital museum built for artists.",
+    "Upload your work, hang it in a 3D museum of your own, and share one link. Free for one room and 20 works, for artists, studios and estates.",
   // Share previews. Title and description are left out on purpose: Next fills og:title,
   // og:description and the twitter:* fields from each page's own title and description.
   // The image comes from app/opengraph-image.tsx and is used for the Twitter card too.

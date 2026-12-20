@@ -5,13 +5,16 @@ export type PlanSlug = "resident" | "curator" | "patron";
 export type Billing = "monthly" | "yearly";
 export const BILLINGS: Billing[] = ["monthly", "yearly"];
 
+/** One line of a plan. `soon`: promised, not built yet, and always shown as such. */
+export type PlanFeature = { name: string; soon?: true };
+
 export interface Plan {
   slug: PlanSlug;
   tier: string;
   /** What it costs, per billing period. */
   price: Record<Billing, { amount: string; cadence: string }>;
   copy: string;
-  features: string[];
+  features: PlanFeature[];
   featured: boolean;
   cta: string;
 }
@@ -25,9 +28,14 @@ export const PLANS: Plan[] = [
       yearly: { amount: "Free", cadence: "forever" },
     },
     copy: "One exhibition room, twenty artworks, the full architecture.",
-    features: ["1 exhibition room", "20 artworks", "Muse subdomain"],
+    features: [
+      { name: "1 exhibition room" },
+      { name: "20 artworks" },
+      { name: "Your own link and QR code" },
+      { name: "Guestbook and weekly visitors" },
+    ],
     featured: false,
-    cta: "Open Your Room",
+    cta: "Start Free",
   },
   {
     slug: "curator",
@@ -36,10 +44,15 @@ export const PLANS: Plan[] = [
       monthly: { amount: "$19", cadence: "per month" },
       yearly: { amount: "$190", cadence: "per year" },
     },
-    copy: "The working artist's museum — unlimited rooms, AI curation, your own door.",
-    features: ["Unlimited rooms", "AI curator", "Custom domain", "Visitor analytics"],
+    copy: "The working artist's museum: as many rooms as you need, hung with an AI curator.",
+    features: [
+      { name: "Unlimited rooms and artworks" },
+      { name: "AI curator" },
+      { name: "Custom domain", soon: true },
+      { name: "Visitor analytics", soon: true },
+    ],
     featured: true,
-    cta: "Become a Curator",
+    cta: "Start Curator",
   },
   {
     slug: "patron",
@@ -48,10 +61,15 @@ export const PLANS: Plan[] = [
       monthly: { amount: "$49", cadence: "per month" },
       yearly: { amount: "$490", cadence: "per year" },
     },
-    copy: "For studios and estates. Integrated store, team seats, white glove onboarding.",
-    features: ["Everything in Curator", "Integrated store", "5 team seats", "Priority support"],
+    copy: "For studios and estates: sell from the wall, with priority support and hands-on onboarding.",
+    features: [
+      { name: "Everything in Curator" },
+      { name: "Prices and Buy links" },
+      { name: "Checkout in the museum", soon: true },
+      { name: "5 team seats", soon: true },
+    ],
     featured: false,
-    cta: "Become a Patron",
+    cta: "Start Patron",
   },
 ];
 
@@ -96,7 +114,14 @@ export function plansAbove(plan: PlanSlug) {
 }
 
 /** Studio features that belong to a paid plan. They stay visible to everyone, with the plan that opens them. */
-export type StudioFeature = { id: "analytics" | "ai-curator" | "store" | "domain"; name: string; plan: PlanSlug; blurb: string };
+export type StudioFeature = {
+  id: "analytics" | "ai-curator" | "store" | "domain";
+  name: string;
+  plan: PlanSlug;
+  blurb: string;
+  /** Where it lives in the Studio once it's built. Without one, it's still coming. */
+  href?: string;
+};
 
 export const STUDIO_FEATURES: StudioFeature[] = [
   {
@@ -110,6 +135,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
     name: "AI Curator",
     plan: "curator",
     blurb: "Let a curator hang each room by colour, theme or year, with a short note beside every piece.",
+    href: "/studio/rooms",
   },
   {
     id: "store",
@@ -124,6 +150,9 @@ export const STUDIO_FEATURES: StudioFeature[] = [
     blurb: "Open your museum at your own address, like gallery.yourname.com, instead of a Muse subdomain.",
   },
 ];
+
+/** The line under every sign-up button. Keep in step with PLAN_LIMITS. */
+export const FREE_TIER_LINE = "Free for one room and 20 works. No card required.";
 
 /** "Your Resident museum holds 20 pieces." */
 export function artworkLimitMessage(plan: PlanSlug) {

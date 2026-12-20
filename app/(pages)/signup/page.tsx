@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import PlaceholderPage from "@/components/ui/PlaceholderPage";
+import PlanFeatureName from "@/components/ui/PlanFeatureName";
 import SignupForm from "@/components/auth/SignupForm";
 import { PLANS, findPlan, parseBilling, signupHref } from "@/lib/plans";
 
@@ -53,19 +54,19 @@ export default async function SignupPage({
           <p className="text-[0.625rem] uppercase tracking-[0.35em] text-gilt">{selected.tier}</p>
           <p className="font-display mt-4 text-5xl font-light text-bone">
             {price.amount}
-            <span className="ml-2 align-middle text-xs tracking-widest text-bone/40">{price.cadence}</span>
+            <span className="ml-2 align-middle font-sans text-sm text-bone/75">{price.cadence}</span>
           </p>
-          <p className="mt-4 text-[0.8125rem] font-light leading-relaxed text-bone/55">{selected.copy}</p>
+          <p className="mt-4 text-[0.9375rem] leading-relaxed text-bone/80">{selected.copy}</p>
           <ul className="mt-6 space-y-2.5 border-t border-bone/10 pt-6">
             {selected.features.map((f) => (
-              <li key={f} className="flex items-baseline gap-3 text-[0.8125rem] font-light text-bone/70">
-                <span className="text-[0.5rem] text-gilt">◆</span>
-                {f}
+              <li key={f.name} className="flex items-baseline gap-3 text-[0.9375rem] text-bone/85">
+                <span aria-hidden className="text-[0.5rem] text-gilt">◆</span>
+                <PlanFeatureName feature={f} />
               </li>
             ))}
           </ul>
           {selected.slug !== "resident" ? (
-            <p className="mt-6 border-t border-bone/10 pt-6 text-xs font-light leading-relaxed text-bone/50">
+            <p className="mt-6 border-t border-bone/10 pt-6 text-sm leading-relaxed text-bone/85">
               {`You'll open on Resident while ${selected.tier} billing gets ready. We'll remember your choice and let you know the moment it opens.`}
             </p>
           ) : null}

@@ -21,6 +21,7 @@ import ArtworkViewer, { type ViewerPiece } from "@/components/ui/ArtworkViewer";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
 import { Thumb } from "@/components/onboarding/ui";
 import SignInModal from "@/components/auth/SignInModal";
+import { signupHref } from "@/lib/plans";
 import { intentParam, rememberIntent, returnPath, takeIntent, type MuseumIntent } from "@/lib/intent";
 import { toggleAdmire, toggleFollow } from "@/app/m/[slug]/actions";
 import AdmireButton from "./AdmireButton";
@@ -200,6 +201,7 @@ export default function MuseumWalk({
   const outside = room !== null && progress < OUTSIDE_AT;
   const current = stops[at];
   const firstName = artist.name.split(/\s+/)[0];
+  const demo = museum.demo === true;
   const totalWorks = rooms.reduce((n, r) => n + r.pieces.length, 0);
 
   const pictures = useMemo<RoomPictureData[]>(
@@ -333,7 +335,7 @@ export default function MuseumWalk({
 
   const admiredAtArrival = useMemo(() => new Set(viewer?.admired ?? []), [viewer]);
   /** The artist doesn't admire their own work: no button for them. */
-  const canAdmire = !viewer?.isOwner && !museum.preview;
+  const canAdmire = !viewer?.isOwner && !museum.preview && !demo;
   const admireOf = (piece: PublicPiece): Admire =>
     admires[piece.id] ?? { admired: admiredAtArrival.has(piece.id), count: piece.admireCount };
 
@@ -422,7 +424,7 @@ export default function MuseumWalk({
   /** Follow, with the count; the artist reads the count in their own museum. */
   const followControl = () => {
     if (viewer?.isOwner) return <FollowerCount count={museum.followerCount} />;
-    if (museum.preview) return null;
+    if (museum.preview || demo) return null;
     return (
       <FollowButton
         following={followState.following}
@@ -449,7 +451,7 @@ export default function MuseumWalk({
     setReporting({ type: "guestbook", id: entry.id, label: `the entry by ${entry.author.name}` });
 
   /** Anyone but the artist can report a piece or the museum; signing in comes first, the form after. */
-  const canReport = !viewer?.isOwner && !museum.preview;
+  const canReport = !viewer?.isOwner && !museum.preview && !demo;
   const reportPiece = (piece: PublicPiece) => {
     const title = piece.title || "Untitled";
     if (!viewer) {
@@ -537,7 +539,7 @@ export default function MuseumWalk({
       key: open.id,
       src: open.url,
       title,
-      kicker: [artist.name, open.year].filter(Boolean).join(" — "),
+      kicker: open.credit ?? [artist.name, open.year].filter(Boolean).join(" — "),
       medium: details(open),
       note: open.note,
       story: open.story,
@@ -651,7 +653,7 @@ export default function MuseumWalk({
   const endInk = INK[museum.style];
   const contactLine = [artist.email, artist.website && prettyUrl(artist.website)].filter(Boolean).join("   ·   ");
   const endLines: LetterLine[] = [
-    { text: "About the artist", font: "sans", size: 0.15, tracking: 0.42, upper: true, weight: 500, color: endInk.label },
+    { text: demo ? "About this demo" : "About the artist", font: "sans", size: 0.15, tracking: 0.42, upper: true, weight: 500, color: endInk.label },
     { text: artist.name, font: "display", size: 0.66, min: 0.34, weight: 300, color: endInk.name, gap: 0.12 },
     {
       text: contactLine || "Thank you for visiting",
@@ -671,7 +673,7 @@ export default function MuseumWalk({
       <div
         ref={surface}
         role="application"
-        aria-label={`${museum.name}, ${room ? roomLine(shown) : "about the artist"}. Drag to look around; use the arrow keys or scroll to walk; press Enter to look closely at the piece in front of you.`}
+        aria-label={`${museum.name}, ${room ? roomLine(shown) : demo ? "about this demo" : "about the artist"}. Drag to look around; use the arrow keys or scroll to walk; press Enter to look closely at the piece in front of you.`}
         tabIndex={0}
         onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
@@ -729,7 +731,7 @@ export default function MuseumWalk({
           {/* outside a door, or at the last wall, the lettering already says where you are */}
           <div
             aria-hidden={!room || outside}
-            className={`transition-opacity duration-500 ${room && !outside ? "opacity-100" : "opacity-0"}`}
+            className={`transition-opacity duration-500 ${room && !outside ? "opacity-100" : "opacity-0"} ${demo ? "max-sm:hidden" : ""}`}
           >
             <p className="museum-label truncate">{museum.name}</p>
             <p className="mt-2 truncate font-display text-lg font-light text-bone/85">{room ? roomLine(shown) : ""}</p>
@@ -754,7 +756,16 @@ export default function MuseumWalk({
               Works <span className="ml-1 text-bone/45 lining-nums">{room.pieces.length}</span>
             </button>
           ) : null}
-          {viewer ? (
+          {demo ? (
+            <>
+              <Link href="/" className={headerPill}>
+                Back<span className="max-sm:sr-only"> to Muse</span>
+              </Link>
+              <Link href={signupHref("resident")} className={`${headerPill} !border-gilt/60 !text-gilt hover:!text-bone`}>
+                Start free
+              </Link>
+            </>
+          ) : viewer ? (
             <Link
               href={viewer.isOwner ? "/studio" : "/me"}
               aria-label={viewer.isOwner ? `Signed in as ${viewer.name}. Back to your studio` : `Signed in as ${viewer.name}. Your account`}
@@ -775,15 +786,15 @@ export default function MuseumWalk({
       {shown === 0 && outside && !fading ? (
         <section
           aria-label="Welcome"
-          className="absolute inset-x-4 bottom-24 rounded-sm border border-bone/10 bg-ink/60 p-6 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-10 md:top-1/2 md:w-[24rem] md:-translate-y-1/2"
+          className="absolute inset-x-4 bottom-24 rounded-sm border border-bone/10 bg-ink/85 p-6 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-10 md:top-1/2 md:w-[24rem] md:-translate-y-1/2"
         >
           <p className="museum-label mb-4">Welcome</p>
           {artist.bio ? (
-            <p className="max-h-[24vh] overflow-y-auto whitespace-pre-line text-[0.875rem] font-light leading-[1.8] text-bone/80 md:max-h-[40vh]">
+            <p className="max-h-[24vh] overflow-y-auto whitespace-pre-line text-[0.9375rem] leading-[1.7] text-bone/90 md:max-h-[40vh]">
               {artist.bio}
             </p>
           ) : (
-            <p className="text-[0.875rem] font-light leading-[1.8] text-bone/80">
+            <p className="text-[0.9375rem] leading-[1.7] text-bone/90">
               {artist.name} invites you in. Walk through at your own pace, and click any piece to see it closely.
             </p>
           )}
@@ -802,18 +813,28 @@ export default function MuseumWalk({
       {/* the last wall's text and the ways to reach the artist */}
       {atEnd && !fading ? (
         <section
-          aria-label="About the artist"
-          className="absolute inset-x-4 bottom-5 rounded-sm border border-bone/10 bg-ink/65 p-6 backdrop-blur-md md:inset-x-auto md:bottom-8 md:left-1/2 md:w-[28rem] md:-translate-x-1/2 xl:bottom-auto xl:left-10 xl:top-1/2 xl:w-[26rem] xl:translate-x-0 xl:-translate-y-1/2"
+          aria-label={demo ? "About this demo" : "About the artist"}
+          className={`absolute inset-x-4 bottom-5 rounded-sm border border-bone/10 bg-ink/85 p-6 backdrop-blur-md md:inset-x-auto md:bottom-8 md:left-1/2 md:w-[28rem] md:-translate-x-1/2 xl:bottom-auto xl:left-10 xl:top-1/2 xl:translate-x-0 xl:-translate-y-1/2 ${
+            demo ? "xl:w-[21rem]" : "xl:w-[26rem]"
+          }`}
         >
           {/* the wall above says who; the card carries the words, following, and the ways to get in touch (only those there are).
               Below xl it stands on the floor, under the lettering; from xl it moves beside it, with the guestbook opposite. */}
           <h2 className="sr-only">About {artist.name}</h2>
           {artist.bio ? (
-            <p className="mb-6 max-h-[18vh] overflow-y-auto whitespace-pre-line text-[0.875rem] font-light leading-[1.8] text-bone/75 xl:max-h-[36vh]">
+            <p className="mb-6 max-h-[18vh] overflow-y-auto whitespace-pre-line text-[0.9375rem] leading-[1.7] text-bone/90 xl:max-h-[36vh]">
               {artist.bio}
             </p>
           ) : null}
           <div className="flex flex-wrap items-center gap-3">
+            {demo ? (
+              <>
+                <Link href={signupHref()} className="btn-primary btn-compact">
+                  Start your museum
+                </Link>
+                <span className="text-[0.8125rem] text-bone/90">Free for one room and 20 works.</span>
+              </>
+            ) : null}
             {artist.email ? (
               <a href={`mailto:${artist.email}`} className="btn-primary btn-compact">
                 Write to {firstName}
@@ -826,7 +847,7 @@ export default function MuseumWalk({
               </a>
             ) : null}
           </div>
-          {wide ? null : (
+          {wide || demo ? null : (
             <button
               type="button"
               onClick={() => openGuestbook(false)}
@@ -871,7 +892,7 @@ export default function MuseumWalk({
       ) : null}
 
       {/* the guestbook, by the way out */}
-      {atEnd && !fading && wide ? (
+      {atEnd && !fading && wide && !demo ? (
         <section
           aria-labelledby="guestbook-wall"
           className="absolute right-10 top-1/2 flex max-h-[calc(100dvh-11rem)] w-[24rem] -translate-y-1/2 flex-col rounded-sm border border-bone/10 bg-ink/65 backdrop-blur-md"
@@ -888,7 +909,7 @@ export default function MuseumWalk({
             <button type="button" onClick={() => show(caption.id)} className="min-w-0 flex-1 text-left">
               <span className="block truncate font-display text-lg font-light text-bone">{caption.title || "Untitled"}</span>
               <span className="mt-0.5 block truncate text-xs font-light text-bone/50">
-                {[caption.year, caption.medium].filter(Boolean).join(" · ") || artist.name}
+                {[caption.credit ?? caption.year, caption.medium].filter(Boolean).join(" · ") || artist.name}
               </span>
               {caption.note ? (
                 <span className="mt-1.5 line-clamp-2 block text-xs font-light italic leading-snug text-bone/70">{caption.note}</span>
@@ -992,7 +1013,7 @@ export default function MuseumWalk({
                       <span className="min-w-0">
                         <span className="block truncate font-display text-lg font-light text-bone">{p.title || "Untitled"}</span>
                         <span className="block truncate text-xs font-light text-bone/45">
-                          {[p.year, p.medium].filter(Boolean).join(" · ") || " "}
+                          {[p.credit ?? p.year, p.medium].filter(Boolean).join(" · ") || " "}
                         </span>
                         {p.forSale ? (
                           <span className="mt-1 block text-[0.5625rem] uppercase tracking-[0.28em] text-gilt">For sale</span>
