@@ -213,6 +213,10 @@ export default function MuseumWalk({
         slot: p.slot,
         widthCm: p.widthCm,
         heightCm: p.heightCm,
+        label: {
+          title: p.title || "Untitled",
+          line: [p.credit ?? p.year, p.medium].filter(Boolean).join(" · ") || null,
+        },
       })),
     [room],
   );
@@ -435,6 +439,26 @@ export default function MuseumWalk({
     );
   };
 
+  /** Passing the museum on: the phone's share sheet where there is one, else the link copied. */
+  const shareMuseum = async () => {
+    const url = `${window.location.origin}/m/${museum.slug}`;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: museum.name, text: `A museum by ${artist.name}`, url });
+        return;
+      } catch (e) {
+        // closing the share sheet isn't a failure; anything else falls back to copying
+        if (e instanceof DOMException && e.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice({ text: "Link copied. Send it to someone who'd like it.", ok: true });
+    } catch {
+      setNotice({ text: `Couldn't copy the link. It's ${url}` });
+    }
+  };
+
   // ———————————————— the guestbook ————————————————
 
   /** At the last wall, the guestbook in view (a drawer on narrow screens), its form open if asked. */
@@ -532,8 +556,9 @@ export default function MuseumWalk({
   const viewerPiece = ((): ViewerPiece | null => {
     if (!open) return null;
     const title = open.title || "Untitled";
-    const buy = artist.email
-      ? `mailto:${artist.email}?subject=${encodeURIComponent(`Buying “${title}”`)}`
+    // an enquiry goes straight to the artist: by email, or else their website
+    const enquire = artist.email
+      ? `mailto:${artist.email}?subject=${encodeURIComponent(`About “${title}”`)}`
       : artist.website;
     return {
       key: open.id,
@@ -543,21 +568,22 @@ export default function MuseumWalk({
       medium: details(open),
       note: open.note,
       story: open.story,
-      // TODO(store): a real checkout for Patron members; until then the artist is written to directly
+      // TODO(store): a real checkout for Patron members; until then visitors enquire with the artist
       actions: (
         <>
           {admireButton(open)}
           {open.forSale && open.price !== null ? (
             <span className="font-display text-2xl font-light text-bone lining-nums">{formatPrice(open.price)}</span>
           ) : null}
-          {!open.forSale ? null : buy ? (
+          {!open.forSale ? null : enquire ? (
             <a
-              href={buy}
+              href={enquire}
               target={artist.email ? undefined : "_blank"}
               rel={artist.email ? undefined : "noopener noreferrer"}
+              aria-label={`Enquire about “${title}”`}
               className="inline-block border-b border-gilt/50 pb-1 text-[0.6875rem] uppercase tracking-[0.3em] text-gilt transition-colors duration-300 hover:border-gilt"
             >
-              Buy
+              Enquire
             </a>
           ) : (
             <span className="rounded-full border border-bone/15 px-3 py-1 text-[0.5625rem] uppercase tracking-[0.28em] text-bone/50">
@@ -637,7 +663,8 @@ export default function MuseumWalk({
     const label = { font: "sans", size: 0.15, tracking: 0.42, upper: true, weight: 500, color: ink.label } as const;
     if (index === 0) {
       return [
-        { ...label, text: museum.name },
+        // a museum still named after its artist says so once, below
+        { ...label, text: museum.name === artist.name ? "Welcome" : museum.name },
         { text: artist.name, font: "display", size: 0.72, min: 0.36, weight: 300, color: ink.name, gap: 0.12 },
         { text: roomLine(0), font: "display", size: 0.2, italic: true, color: ink.note, gap: 0.1 },
       ];
@@ -841,6 +868,12 @@ export default function MuseumWalk({
               </a>
             ) : null}
             {followControl()}
+            {demo || museum.preview ? null : (
+              <button type="button" onClick={() => void shareMuseum()} className="btn-ghost btn-compact">
+                Share
+                <span className="sr-only"> {museum.name}</span>
+              </button>
+            )}
             {artist.website ? (
               <a href={artist.website} target="_blank" rel="noopener noreferrer" className="btn-ghost btn-compact">
                 {prettyUrl(artist.website)}

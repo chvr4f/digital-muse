@@ -6,10 +6,12 @@ import { addArtwork } from "@/app/onboarding/actions";
 import { deleteArtworks } from "@/app/studio/actions";
 import { SORTS, type Sort, type StudioArtwork, type StudioMember } from "@/app/studio/types";
 import { artworkLimitMessage } from "@/lib/plans";
+import { needsSize, needsTitle } from "@/lib/readiness";
 import { MAX_FILE_BYTES, createUploadQueue, type UploadItem } from "@/lib/upload";
 import { FormNotice } from "@/components/auth/fields";
 import ArtworkForm from "./ArtworkForm";
 import Confirm from "./Confirm";
+import LabelPieces from "./LabelPieces";
 import Dialog from "@/components/ui/Dialog";
 import AdmireMark from "@/components/museum/AdmireMark";
 import { useUpgrade } from "./Upgrade";
@@ -18,7 +20,18 @@ import { Badge, EmptyState, PageHeader, ProgressLine, Thumb, fieldLabel, inputCl
 const ACCEPT = "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif";
 type View = "grid" | "list";
 
-export type LibraryInitial = { q: string; tag: string; view: View; sort: Sort; edit: string | null; upload: boolean };
+export type LibraryInitial = {
+  q: string;
+  tag: string;
+  view: View;
+  sort: Sort;
+  edit: string | null;
+  upload: boolean;
+  /** Open the label step for the pieces visitors see without a title or size (from the checklist). */
+  label: boolean;
+};
+
+const unlabelled = (a: StudioArtwork) => needsTitle(a.title) || needsSize(a);
 
 const byNewest = (a: StudioArtwork, b: StudioArtwork) => b.created_at.localeCompare(a.created_at);
 const ORDER: Record<Sort, (a: StudioArtwork, b: StudioArtwork) => number> = {
@@ -107,12 +120,23 @@ export default function ArtworkLibrary({
   const [showDrop, setShowDrop] = useState(initial.upload);
   const input = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
+  /** The pieces in the label step, in order; null when it's closed. */
+  const [labelling, setLabelling] = useState<string[] | null>(() => {
+    if (!initial.label) return null;
+    // the pieces on the walls first: those are what visitors see
+    const onWalls = artworks.filter((a) => hungIn[a.id]?.length && unlabelled(a));
+    const ids = (onWalls.length ? onWalls : artworks.filter(unlabelled)).map((a) => a.id);
+    return ids.length ? ids : null;
+  });
+  /** Uploaded in this visit and not yet offered for labelling. */
+  const [fresh, setFresh] = useState<string[]>([]);
 
   const [queue] = useState(() =>
     createUploadQueue(member.userId, async (uploaded) => {
       const result = await addArtwork(uploaded);
       if (result.ok) {
         setList((prev) => [fromUpload(result), ...prev]);
+        setFresh((prev) => [...prev, result.artwork.id]);
         return { ok: true, artworkId: result.artwork.id };
       }
       return result.code === "plan_limit"
@@ -122,6 +146,12 @@ export default function ArtworkLibrary({
   );
   const items = useSyncExternalStore(queue.subscribe, queue.getSnapshot, queue.getSnapshot);
   const pending = items.filter((it) => it.status !== "error").length;
+
+  // once a batch has arrived, the label step opens for it (unless a piece is open in the editor)
+  if (pending === 0 && fresh.length > 0 && labelling === null && editing === null) {
+    setLabelling(fresh);
+    setFresh([]);
+  }
 
   // closing the tab mid-upload loses those uploads: ask first
   useEffect(() => {
@@ -401,7 +431,7 @@ export default function ArtworkLibrary({
                     type="button"
                     aria-pressed={view === v}
                     onClick={() => setView(v)}
-                    className={`rounded-full px-4 py-1.5 text-[0.625rem] uppercase tracking-[0.3em] transition-colors ${
+                    className={`rounded-full px-4 py-1.5 text-[0.75rem] uppercase tracking-[0.3em] transition-colors ${
                       view === v ? "bg-bone/10 text-bone" : "text-bone/45 hover:text-bone"
                     }`}
                   >
@@ -445,7 +475,7 @@ export default function ArtworkLibrary({
                       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-linear-to-t from-ink/95 to-transparent px-3 pb-3 pt-8">
                         {item.status === "error" ? (
                           <>
-                            <p className="text-[0.6875rem] font-light leading-snug text-ember">{item.error}</p>
+                            <p className="text-[0.75rem] font-light leading-snug text-ember">{item.error}</p>
                             <div className="flex gap-4">
                               {item.error !== limitText ? (
                                 <button type="button" onClick={() => queue.retry(item.key)} className={textButton}>
@@ -459,7 +489,7 @@ export default function ArtworkLibrary({
                           </>
                         ) : (
                           <>
-                            <p className="text-[0.625rem] uppercase tracking-[0.25em] text-bone/55">{uploadLabel(item)}</p>
+                            <p className="text-[0.75rem] uppercase tracking-[0.25em] text-bone/55">{uploadLabel(item)}</p>
                             <ProgressLine value={item.status === "saving" ? 1 : item.progress} />
                           </>
                         )}
@@ -513,7 +543,7 @@ export default function ArtworkLibrary({
                         </span>
                         <span className="flex shrink-0 items-center gap-2.5">
                           {a.admire_count > 0 ? (
-                            <span title={admireText(a.admire_count)} className="flex items-center gap-1 text-[0.6875rem] text-gilt/85 lining-nums">
+                            <span title={admireText(a.admire_count)} className="flex items-center gap-1 text-[0.75rem] text-gilt/85 lining-nums">
                               <AdmireMark filled className="h-2.5 w-2.5" />
                               <span aria-hidden>{a.admire_count}</span>
                               <span className="sr-only">{admireText(a.admire_count)}</span>
@@ -568,7 +598,7 @@ export default function ArtworkLibrary({
                   <span className="hidden text-xs font-light text-bone/55 md:block">{size(a)}</span>
                   <span className="hidden min-w-0 md:block">
                     <span className="block truncate text-xs font-light text-bone/55">{a.tags.join(", ") || "—"}</span>
-                    <span className="block truncate text-[0.6875rem] font-light text-bone/35">{hungNote(a)}</span>
+                    <span className="block truncate text-[0.75rem] font-light text-bone/35">{hungNote(a)}</span>
                   </span>
                   <span
                     title={admireText(a.admire_count)}
@@ -599,7 +629,7 @@ export default function ArtworkLibrary({
             className="fixed inset-x-0 bottom-6 z-40 flex justify-center px-4 lg:pl-72"
           >
             <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 rounded-full border border-bone/15 bg-ink/85 px-6 py-3 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.9)] backdrop-blur-md">
-              <span className="text-[0.6875rem] uppercase tracking-[0.3em] text-bone">{selected.size} selected</span>
+              <span className="text-[0.75rem] uppercase tracking-[0.3em] text-bone">{selected.size} selected</span>
               <button type="button" onClick={toggleAllShown} className={textButton}>
                 {allShownSelected ? "Unselect shown" : `Select all ${shown.length}`}
               </button>
@@ -609,7 +639,7 @@ export default function ArtworkLibrary({
               <button
                 type="button"
                 onClick={() => setConfirm([...selected])}
-                className="rounded-full border border-ember/50 px-4 py-1.5 text-[0.625rem] uppercase tracking-[0.3em] text-ember transition-colors hover:bg-ember/10"
+                className="rounded-full border border-ember/50 px-4 py-1.5 text-[0.75rem] uppercase tracking-[0.3em] text-ember transition-colors hover:bg-ember/10"
               >
                 Delete
               </button>
@@ -638,6 +668,20 @@ export default function ArtworkLibrary({
               setNotice({ text: `Saved ${saved.title || "the piece"}.`, tone: "info" });
             }}
             onDelete={() => setConfirm([editingArtwork.id])}
+          />
+        ) : null}
+      </Dialog>
+
+      <Dialog open={labelling !== null} onClose={() => setLabelling(null)} title="Label your pieces" variant="drawer">
+        {labelling ? (
+          <LabelPieces
+            pieces={labelling.flatMap((id) => list.find((a) => a.id === id) ?? [])}
+            ai={ai}
+            onSaved={(saved) => setList((prev) => prev.map((a) => (a.id === saved.id ? saved : a)))}
+            onClose={(saved) => {
+              setLabelling(null);
+              if (saved) setNotice({ text: `Labelled ${plural(saved, "piece")}.`, tone: "info" });
+            }}
           />
         ) : null}
       </Dialog>

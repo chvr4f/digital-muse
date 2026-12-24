@@ -32,7 +32,11 @@ export async function generateMetadata({ params }: PageProps<"/m/[slug]">): Prom
     title: museum.name,
     description,
     alternates: { canonical: `/m/${museum.slug}` },
-    openGraph: { title: `${museum.name}, by ${museum.artist.name}`, description, url: `/m/${museum.slug}` },
+    openGraph: {
+      title: museum.name === museum.artist.name ? `A museum by ${museum.artist.name}` : `${museum.name}, by ${museum.artist.name}`,
+      description,
+      url: `/m/${museum.slug}`,
+    },
     // the owner's look at a closed museum stays out of search results
     robots: museum.preview ? { index: false, follow: false } : undefined,
   };

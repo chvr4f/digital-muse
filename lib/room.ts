@@ -19,7 +19,7 @@ export type RoomStyle = "classic_wood" | "white_cube" | "stone_hall" | "dark_gal
 export const ROOM_STYLES: { id: RoomStyle; name: string; blurb: string; preview: string }[] = [
   {
     id: "classic_wood",
-    name: "Classic wood",
+    name: "Oxblood salon",
     blurb: "Oxblood walls, walnut wainscot, an oak floor. The old masters' room.",
     preview: "/rooms/classic_wood.jpg",
   },

@@ -83,7 +83,7 @@ export default function GuestbookList({
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-[0.6875rem] uppercase tracking-[0.3em] text-bone/45 lining-nums">
+      <p className="text-[0.75rem] uppercase tracking-[0.3em] text-bone/45 lining-nums">
         {initial.total} {initial.total === 1 ? "entry" : "entries"}
         {hiddenCount ? ` · ${hiddenCount} hidden` : ""}
       </p>

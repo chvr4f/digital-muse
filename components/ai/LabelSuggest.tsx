@@ -8,7 +8,7 @@ import { textButton } from "@/components/studio/ui";
 export type SuggestField = "title" | "medium" | "tags";
 
 /** Said once wherever suggestions are offered. */
-export const SUGGEST_PRIVACY = "Groq's AI reads the piece's thumbnail to suggest; it keeps nothing.";
+export const SUGGEST_PRIVACY = "An outside AI service looks at a small copy of the image to suggest, and keeps nothing.";
 
 /**
  * "Suggest" for one piece: asks the AI for a title, medium and tags, then lets the member
@@ -113,7 +113,7 @@ export default function LabelSuggest({
     value ? (
       <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1.5">
         <div className="flex min-w-0 items-baseline gap-3">
-          <span className="w-14 shrink-0 text-[0.5625rem] uppercase tracking-[0.3em] text-bone/40">{label}</span>
+          <span className="w-20 shrink-0 text-[0.75rem] uppercase tracking-[0.3em] text-bone/40">{label}</span>
           <span className={field === "title" ? "font-display text-lg font-light italic text-bone" : "text-sm font-light text-bone/85"}>
             {value}
           </span>
@@ -145,14 +145,14 @@ export default function LabelSuggest({
             onClick={ask}
             disabled={status === "asking"}
             aria-busy={status === "asking" || undefined}
-            className={`${textButton} inline-flex items-center gap-2 ${status === "asking" ? "animate-pulse" : ""}`}
+            className={`${textButton} inline-flex items-baseline gap-2 text-left ${status === "asking" ? "animate-pulse" : ""}`}
             aria-label={status === "asking" ? `Reading ${pieceName}…` : `Suggest a title, medium and tags for ${pieceName}`}
           >
             <span aria-hidden className="text-[0.75rem] leading-none">✦</span>
             {status === "asking" ? "Reading the piece…" : compact ? "Suggest" : "Suggest a title, medium and tags"}
           </button>
         ) : null}
-        <p aria-live="polite" className={`text-[0.6875rem] font-light ${message?.error ? "text-ember" : "text-bone/40"}`}>
+        <p aria-live="polite" className={`text-[0.75rem] font-light ${message?.error ? "text-ember" : "text-bone/40"}`}>
           {message?.text ?? ""}
         </p>
       </div>
@@ -178,7 +178,7 @@ export default function LabelSuggest({
           {suggestion.tags.length ? (
             <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-                <span className="w-14 shrink-0 text-[0.5625rem] uppercase tracking-[0.3em] text-bone/40">Tags</span>
+                <span className="w-20 shrink-0 text-[0.75rem] uppercase tracking-[0.3em] text-bone/40">Tags</span>
                 {suggestion.tags.map((tag) => (
                   <span key={tag} className="inline-flex items-center gap-1.5 rounded-full border border-gilt/30 py-0.5 pl-3 pr-1.5 text-xs font-light text-bone/80">
                     {tag}
@@ -217,7 +217,7 @@ export default function LabelSuggest({
           ) : null}
 
           {left !== null ? (
-            <p className="text-[0.6875rem] font-light text-bone/35">
+            <p className="text-[0.75rem] font-light text-bone/35">
               {left} {left === 1 ? "suggestion" : "suggestions"} left today.
             </p>
           ) : null}

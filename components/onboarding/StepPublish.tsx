@@ -3,12 +3,14 @@
 import { useMemo, useState } from "react";
 import { renderSVG } from "uqr";
 import { finishOnboarding, setPublished } from "@/app/onboarding/actions";
+import { readiness } from "@/lib/readiness";
 import { museumDomain, museumUrl } from "@/lib/slug";
 import { FormNotice } from "@/components/auth/fields";
+import { useOpenDoors } from "@/components/studio/OpenDoors";
 import { StepActions, StepHeader } from "./ui";
 import type { StepProps } from "./Wizard";
 
-export default function StepPublish({ data, museum, setMuseum, go, busy }: StepProps) {
+export default function StepPublish({ data, museum, setMuseum, artworks, placements, rooms, go, busy }: StepProps) {
   const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -22,13 +24,30 @@ export default function StepPublish({ data, museum, setMuseum, go, busy }: StepP
     [url],
   );
 
-  const toggle = async () => {
+  const onWalls = new Set(placements.map((p) => p.artwork_id));
+  const ready = readiness({
+    museumName: museum?.name ?? "",
+    bio: data.profile.bio,
+    avatarUrl: data.profile.avatarUrl,
+    contactEmail: data.profile.contactEmail,
+    website: data.profile.website,
+    artworkCount: artworks.length,
+    hung: artworks.filter((a) => onWalls.has(a.id)),
+    firstRoomId: rooms[0]?.id ?? null,
+  });
+
+  const setOpen = async (next: boolean) => {
     setError(null);
     setSaving(true);
-    const result = await setPublished(!open).finally(() => setSaving(false));
+    const result = await setPublished(next).finally(() => setSaving(false));
     if (result.ok) setMuseum(result.museum);
     else setError(result.error);
   };
+  const doors = useOpenDoors({
+    gaps: ready.gaps,
+    onChange: (next) => void setOpen(next),
+    afterword: "Open now and finish as you go, or keep it closed and finish first: your Studio has a checklist for each one.",
+  });
 
   const copy = async () => {
     try {
@@ -63,7 +82,9 @@ export default function StepPublish({ data, museum, setMuseum, go, busy }: StepP
         lede={
           open
             ? "Your museum is open. Anyone with the link can walk in."
-            : "Your museum is ready. Until you open it, only you can see it."
+            : ready.gaps.length
+              ? "Until you open it, only you can see it. Your Studio has a short checklist for opening day."
+              : "Your museum is ready. Until you open it, only you can see it."
         }
       />
 
@@ -73,7 +94,7 @@ export default function StepPublish({ data, museum, setMuseum, go, busy }: StepP
             type="button"
             role="switch"
             aria-checked={open}
-            onClick={toggle}
+            onClick={() => doors.request(!open)}
             disabled={saving}
             className="group flex items-center gap-5 text-left disabled:opacity-60"
           >
@@ -131,6 +152,7 @@ export default function StepPublish({ data, museum, setMuseum, go, busy }: StepP
         </figure>
       </div>
 
+      {doors.dialog}
       <StepActions note={error ? <div className="w-full max-w-md"><FormNotice>{error}</FormNotice></div> : null}>
         <button type="button" onClick={() => go(6)} disabled={busy || leaving} className="btn-ghost">
           Back

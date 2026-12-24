@@ -23,6 +23,17 @@ export const artworkUpdateSchema = z.object({
   for_sale: z.boolean(),
 });
 
+/** The label step after an upload: what visitors read beside a piece, and its size. */
+export const artworkLabelSchema = artworkUpdateSchema.pick({
+  id: true,
+  title: true,
+  year: true,
+  medium: true,
+  width_cm: true,
+  height_cm: true,
+  tags: true,
+});
+
 export const idsSchema = z
   .array(z.uuid())
   .min(1, "Choose at least one piece.")

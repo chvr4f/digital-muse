@@ -12,6 +12,8 @@ const FOCUSABLE =
  */
 function trapTab(e: KeyboardEvent<HTMLDialogElement>) {
   if (e.key !== "Tab") return;
+  // a dialog opened from inside this one keeps Tab to itself
+  if ((e.target as Element).closest("dialog") !== e.currentTarget) return;
   const items = Array.from(e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => {
     if (el.getClientRects().length === 0) return false;
     if (el instanceof HTMLInputElement && el.type === "radio" && !el.checked) {
@@ -95,7 +97,7 @@ export function CloseButton({ onClick, label = "Close" }: { onClick: () => void;
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="flex h-9 w-9 items-center justify-center rounded-full border border-bone/20 text-bone/70 transition-colors hover:border-gilt/60 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gilt focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border lg:h-9 lg:w-9 border-bone/20 text-bone/70 transition-colors hover:border-gilt/60 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gilt focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
     >
       <span aria-hidden>✕</span>
     </button>

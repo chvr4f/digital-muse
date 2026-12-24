@@ -163,7 +163,7 @@ export default function ArtworkForm({
         {ai ? (
           <div className="flex flex-col gap-1.5">
             <LabelSuggest artworkId={artwork.id} pieceName={artwork.title || "this piece"} onUse={takeSuggestion} />
-            <p className="text-[0.6875rem] font-light text-bone/35">{SUGGEST_PRIVACY} What you use goes into the form; Save keeps it.</p>
+            <p className="text-[0.75rem] font-light text-bone/35">{SUGGEST_PRIVACY} What you use goes into the form; Save keeps it.</p>
           </div>
         ) : null}
 
@@ -172,9 +172,12 @@ export default function ArtworkForm({
           {input("year", "Year", { placeholder: "2024", inputMode: "numeric", maxLength: 4 })}
           {input("medium", "Medium", { placeholder: "Oil on linen", maxLength: 120 })}
         </div>
-        <div className="grid grid-cols-2 gap-6">
-          {input("width_cm", "Width (cm)", { placeholder: "80", inputMode: "decimal" })}
-          {input("height_cm", "Height (cm)", { placeholder: "60", inputMode: "decimal" })}
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-6">
+            {input("width_cm", "Width (cm)", { placeholder: "80", inputMode: "decimal" })}
+            {input("height_cm", "Height (cm)", { placeholder: "60", inputMode: "decimal" })}
+          </div>
+          <p className="text-xs font-light text-bone/55">Add the size and the piece hangs at its real scale.</p>
         </div>
 
         <div className="flex flex-col gap-2">
@@ -193,7 +196,7 @@ export default function ArtworkForm({
           />
           <div className="flex justify-between">
             <FieldError id={`${uid}-story-error`} message={errors.story} />
-            <span className="ml-auto text-[0.625rem] text-bone/30">{draft.story.length} / 5000</span>
+            <span className="ml-auto text-[0.75rem] text-bone/30">{draft.story.length} / 5000</span>
           </div>
         </div>
 
@@ -232,7 +235,7 @@ export default function ArtworkForm({
               ))}
             </datalist>
           </div>
-          <p className="text-[0.6875rem] font-light text-bone/40">Press Enter or a comma after each tag.</p>
+          <p className="text-[0.75rem] font-light text-bone/40">Press Enter or a comma after each tag.</p>
           <FieldError id={`${uid}-tags-error`} message={errors.tags ?? Object.entries(errors).find(([k]) => k.startsWith("tags."))?.[1]} />
         </div>
 
@@ -254,7 +257,7 @@ export default function ArtworkForm({
                   type="button"
                   onClick={() => setPalette((prev) => prev.filter((_, j) => j !== i))}
                   aria-label={`Remove colour ${i + 1}`}
-                  className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-bone/30 bg-ink text-[0.625rem] text-bone/70 opacity-0 transition-opacity hover:text-ember focus-visible:opacity-100 group-hover:opacity-100"
+                  className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-bone/30 bg-ink text-[0.75rem] text-bone/70 opacity-0 transition-opacity hover:text-ember focus-visible:opacity-100 group-hover:opacity-100"
                 >
                   ×
                 </button>
@@ -281,11 +284,11 @@ export default function ArtworkForm({
             label="For sale"
             hint={
               plan === "patron"
-                ? "Visitors see a Buy button beside it."
-                : "Marked for sale now; visitors see a Buy button once you're on Patron."
+                ? "Visitors see its price and an Enquire link that writes to you."
+                : "Marked for sale now. Visitors see its price and an Enquire link once you're on Patron."
             }
           />
-          {input("price", "Price", { placeholder: "1200", inputMode: "decimal" })}
+          {input("price", "Price (US dollars)", { placeholder: "1200", inputMode: "decimal" })}
         </div>
       </div>
 

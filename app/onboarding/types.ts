@@ -45,4 +45,6 @@ export type OnboardingData = {
   origin: string;
   /** AI suggestions are switched on (a provider and key are configured). */
   ai: boolean;
+  /** What the welcome and last walls say about the artist (opening warns when it's missing). */
+  profile: { bio: string | null; avatarUrl: string | null; contactEmail: string | null; website: string | null };
 };

@@ -78,13 +78,24 @@ export default function NotificationBell({ unread, onSeen }: { unread: number; o
       seen.current();
     };
 
+    // closing from inside the panel (Esc, ✕, a link) hands focus back to the bell; Safari
+    // doesn't, because a click there never focused the bell in the first place
+    let focusInside = false;
     const onBeforeToggle = (e: Event) => {
       if ((e as ToggleEvent).newState === "open") place();
+      else focusInside = el.contains(document.activeElement);
     };
     const onToggle = (e: Event) => {
       const isOpen = (e as ToggleEvent).newState === "open";
       setOpen(isOpen);
-      if (isOpen) void load();
+      // into the panel, so keyboard and screen reader users land in what just opened
+      // (closing hands focus back to the bell by itself)
+      if (isOpen) {
+        el.focus();
+        void load();
+      } else if (focusInside && (el.contains(document.activeElement) || document.activeElement === document.body)) {
+        button.current?.focus();
+      }
       // seen now: opening it again shows them without the dot while the list refreshes
       else setNotices((all) => (all?.some((n) => n.unread) ? all.map((n) => ({ ...n, unread: false })) : all));
     };
@@ -109,7 +120,7 @@ export default function NotificationBell({ unread, onSeen }: { unread: number; o
         aria-controls={panelId}
         aria-expanded={open}
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
-        className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gilt focus-visible:ring-offset-2 focus-visible:ring-offset-ink ${
+        className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gilt focus-visible:ring-offset-2 focus-visible:ring-offset-ink ${
           open || unread ? "border-gilt/50 text-gilt" : "border-bone/15 text-bone/65 hover:border-gilt/50 hover:text-gilt"
         }`}
       >
@@ -117,7 +128,7 @@ export default function NotificationBell({ unread, onSeen }: { unread: number; o
         {unread ? (
           <span
             aria-hidden
-            className="absolute -right-1.5 -top-1.5 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-gilt px-1 text-[0.5625rem] font-medium text-ink lining-nums"
+            className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-gilt px-1 text-[0.6875rem] font-medium text-ink lining-nums"
           >
             {unread > 9 ? "9+" : unread}
           </span>
@@ -130,7 +141,8 @@ export default function NotificationBell({ unread, onSeen }: { unread: number; o
         popover="auto"
         role="dialog"
         aria-label="Notifications"
-        className="fixed inset-auto m-0 flex-col overflow-hidden rounded-sm border border-bone/12 bg-[#141210] p-0 text-bone shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] open:flex"
+        tabIndex={-1}
+        className="fixed inset-auto m-0 outline-none flex-col overflow-hidden rounded-sm border border-bone/12 bg-[#141210] p-0 text-bone shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] open:flex"
       >
         <div className="flex items-center justify-between gap-4 border-b border-bone/10 px-5 py-4">
           <p className="museum-label">Notifications</p>

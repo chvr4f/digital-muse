@@ -12,8 +12,7 @@ export function useMuseumOpen(published: boolean) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const toggle = () => {
-    const next = !isOpen;
+  const set = (next: boolean) => {
     setError(null);
     startTransition(async () => {
       setOptimistic(next);
@@ -22,5 +21,5 @@ export function useMuseumOpen(published: boolean) {
     });
   };
 
-  return { isOpen, pending, error, toggle };
+  return { isOpen, pending, error, set };
 }

@@ -53,6 +53,12 @@ export default async function OnboardingPage() {
     placements: placements ?? [],
     origin: await origin(),
     ai: aiEnabled(),
+    profile: {
+      bio: profile?.bio ?? null,
+      avatarUrl: profile?.avatar_url ?? null,
+      contactEmail: profile?.contact_email ?? null,
+      website: profile?.website ?? null,
+    },
   };
 
   return <Wizard data={data} />;

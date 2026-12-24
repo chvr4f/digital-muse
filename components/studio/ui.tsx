@@ -46,7 +46,7 @@ export function Badge({
   } as const;
   return (
     <span
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[0.5625rem] uppercase leading-none tracking-[0.22em] ${tones[tone]} ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[0.75rem] uppercase leading-none tracking-[0.16em] ${tones[tone]} ${className}`}
     >
       {children}
     </span>
@@ -54,9 +54,9 @@ export function Badge({
 }
 
 /** A framed panel in the landing page's card style. */
-export function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
+export function Panel({ children, className = "", id }: { children: ReactNode; className?: string; id?: string }) {
   return (
-    <section className={`rounded-sm border border-bone/10 bg-[#141210]/60 p-6 backdrop-blur-md md:p-8 ${className}`}>
+    <section id={id} className={`scroll-mt-24 rounded-sm border border-bone/10 bg-[#141210]/60 p-6 backdrop-blur-md md:p-8 ${className}`}>
       {children}
     </section>
   );
@@ -111,19 +111,19 @@ export function Switch({
         />
       </span>
       <span className="flex flex-col gap-1">
-        <span className="text-[0.6875rem] uppercase tracking-[0.3em] text-bone">{label}</span>
+        <span className="text-[0.75rem] uppercase tracking-[0.3em] text-bone">{label}</span>
         {hint ? <span className="text-xs font-light text-bone/50">{hint}</span> : null}
       </span>
     </button>
   );
 }
 
-/** Small uppercase text buttons (Edit, Remove, Clear…). */
+/** Small uppercase text buttons (Edit, Remove, Clear…). On phones and tablets they reach 44 px tall to tap, without taking more room. */
 export const textButton =
-  "text-[0.625rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone disabled:cursor-not-allowed disabled:opacity-40";
+  "max-lg:-my-3.5 max-lg:py-3.5 text-[0.75rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone disabled:cursor-not-allowed disabled:opacity-40";
 
 /** The underlined input style shared with the login form. */
 export const inputClass =
   "w-full rounded-none border-0 border-b border-bone/20 bg-transparent px-0 py-2.5 text-[0.9375rem] font-light text-bone transition-colors duration-300 placeholder:text-bone/25 hover:border-bone/35 focus:border-gilt focus:outline-none aria-[invalid=true]:border-ember/80";
 
-export const fieldLabel = "text-[0.625rem] uppercase tracking-[0.35em] text-bone/55";
+export const fieldLabel = "text-[0.75rem] uppercase tracking-[0.35em] text-bone/55";

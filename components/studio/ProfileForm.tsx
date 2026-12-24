@@ -178,7 +178,7 @@ export default function ProfileForm({
         />
         <div className="flex justify-between">
           {errors.bio ? <p className="text-xs font-light text-ember">{errors.bio}</p> : <span />}
-          <span className="text-[0.625rem] text-bone/30">{text.length} / 2000</span>
+          <span className="text-[0.75rem] text-bone/30">{text.length} / 2000</span>
         </div>
       </div>
 

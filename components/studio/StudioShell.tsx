@@ -49,7 +49,7 @@ function Sidebar({ data, bell, onNavigate }: { data: ShellData; bell?: ReactNode
       </div>
 
       <div className="flex flex-col gap-2">
-        <p className="text-[0.5625rem] uppercase tracking-[0.35em] text-bone/40">Your museum</p>
+        <p className="text-[0.75rem] uppercase tracking-[0.35em] text-bone/40">Your museum</p>
         <p className="font-display text-xl font-light leading-tight text-bone">{data.museum.name}</p>
         <p className="flex items-center gap-2 text-xs font-light text-bone/50">
           <span
@@ -70,7 +70,7 @@ function Sidebar({ data, bell, onNavigate }: { data: ShellData; bell?: ReactNode
               href={item.href}
               onClick={onNavigate}
               aria-current={active ? "page" : undefined}
-              className={`group relative flex items-center justify-between py-2.5 pl-4 text-[0.6875rem] uppercase tracking-[0.3em] transition-colors ${
+              className={`group relative flex items-center justify-between py-3.5 pl-4 text-[0.75rem] lg:py-2.5 uppercase tracking-[0.3em] transition-colors ${
                 active ? "text-gilt" : "text-bone/65 hover:text-bone"
               }`}
             >
@@ -82,7 +82,7 @@ function Sidebar({ data, bell, onNavigate }: { data: ShellData; bell?: ReactNode
               />
               {item.label}
               {item.href === "/studio/artworks" ? (
-                <span className="text-[0.625rem] tracking-[0.15em] text-bone/35">
+                <span className="text-[0.75rem] tracking-[0.15em] text-bone/35">
                   <span className="sr-only">, </span>
                   {data.artworkCount}
                   <span className="sr-only"> {data.artworkCount === 1 ? "piece" : "pieces"}</span>
@@ -94,12 +94,13 @@ function Sidebar({ data, bell, onNavigate }: { data: ShellData; bell?: ReactNode
       </nav>
 
       <div className="flex flex-col gap-1">
-        <p className="mb-2 text-[0.5625rem] uppercase tracking-[0.35em] text-bone/35">Grow your museum</p>
-        {STUDIO_FEATURES.map((feature) => {
+        <p className="mb-2 text-[0.75rem] uppercase tracking-[0.35em] text-bone/35">Grow your museum</p>
+        {/* only what's built; what's still coming is listed once, with the plans in Settings */}
+        {STUDIO_FEATURES.filter((feature) => feature.href).map((feature) => {
           const included = planIncludes(data.plan, feature.plan);
           const row =
-            "flex items-center justify-between gap-2 whitespace-nowrap py-2 pl-3 text-left text-[0.6875rem] uppercase tracking-[0.16em] text-bone/45 transition-colors hover:text-bone/80";
-          // in the plan and built: straight to where it lives
+            "flex items-center justify-between gap-2 whitespace-nowrap py-3 pl-3 text-left text-[0.75rem] uppercase tracking-[0.16em] text-bone/45 transition-colors hover:text-bone/80";
+          // in the plan: straight to where it lives
           if (included && feature.href) {
             return (
               <Link
@@ -119,34 +120,39 @@ function Sidebar({ data, bell, onNavigate }: { data: ShellData; bell?: ReactNode
               key={feature.id}
               type="button"
               aria-haspopup="dialog"
-              aria-label={`${feature.name}: ${included ? "coming soon" : `on the ${findPlan(feature.plan)?.tier} plan`}`}
+              aria-label={`${feature.name}: on the ${findPlan(feature.plan)?.tier} plan`}
               onClick={() => {
                 onNavigate?.();
-                upgrade({ title: feature.name, blurb: feature.blurb, plan: feature.plan, included });
+                upgrade({ title: feature.name, blurb: feature.blurb, plan: feature.plan });
               }}
               className={row}
             >
               <span className="flex items-center gap-2">
-                {included ? null : (
-                  <svg aria-hidden viewBox="0 0 12 12" className="h-2.5 w-2.5 text-bone/35">
-                    <path d="M3 5V3.6a3 3 0 0 1 6 0V5" fill="none" stroke="currentColor" strokeWidth="1.2" />
-                    <rect x="2" y="5" width="8" height="6" rx="1" fill="currentColor" />
-                  </svg>
-                )}
+                <svg aria-hidden viewBox="0 0 12 12" className="h-2.5 w-2.5 text-bone/35">
+                  <path d="M3 5V3.6a3 3 0 0 1 6 0V5" fill="none" stroke="currentColor" strokeWidth="1.2" />
+                  <rect x="2" y="5" width="8" height="6" rx="1" fill="currentColor" />
+                </svg>
                 {feature.name}
               </span>
-              <Badge tone={included ? "muted" : "gilt"}>{included ? "Soon" : findPlan(feature.plan)?.tier}</Badge>
+              <Badge tone="gilt">{findPlan(feature.plan)?.tier}</Badge>
             </button>
           );
         })}
+        <Link
+          href="/studio/settings#plan"
+          onClick={onNavigate}
+          className="py-3 pl-3 text-[0.75rem] font-light text-bone/45 underline decoration-bone/20 underline-offset-4 transition-colors hover:text-bone"
+        >
+          What&apos;s coming next
+        </Link>
       </div>
 
       <div className="mt-auto flex flex-col gap-5 border-t border-bone/10 pt-6">
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
-            <span className="text-[0.625rem] uppercase tracking-[0.3em] text-bone/70">{tier?.tier} plan</span>
+            <span className="text-[0.75rem] uppercase tracking-[0.3em] text-bone/70">{tier?.tier} plan</span>
             {data.plan !== "patron" ? (
-              <Link href="/pricing" onClick={onNavigate} className="nav-link text-[0.625rem] uppercase tracking-[0.3em] text-gilt">
+              <Link href="/pricing" onClick={onNavigate} className="nav-link text-[0.75rem] uppercase tracking-[0.3em] text-gilt">
                 Upgrade
               </Link>
             ) : null}
@@ -154,16 +160,16 @@ function Sidebar({ data, bell, onNavigate }: { data: ShellData; bell?: ReactNode
           {data.artworkLimit !== null ? (
             <>
               <ProgressLine value={Math.min(1, data.artworkCount / data.artworkLimit)} />
-              <p className="text-[0.6875rem] font-light text-bone/45">
+              <p className="text-[0.75rem] font-light text-bone/45">
                 {data.artworkCount} of {data.artworkLimit} pieces
               </p>
             </>
           ) : (
-            <p className="text-[0.6875rem] font-light text-bone/45">{data.artworkCount} pieces · no limit</p>
+            <p className="text-[0.75rem] font-light text-bone/45">{data.artworkCount} pieces · no limit</p>
           )}
         </div>
         <div className="flex items-center justify-between gap-4">
-          <span className="min-w-0 truncate text-[0.6875rem] font-light text-bone/40">{data.email}</span>
+          <span className="min-w-0 truncate text-[0.75rem] font-light text-bone/40">{data.email}</span>
           <SignOutButton />
         </div>
       </div>
@@ -187,7 +193,17 @@ export default function StudioShell({ data, children }: { data: ShellData; child
 
   return (
     <UpgradeProvider requested={data.requestedPlan}>
-      <div className="relative isolate min-h-screen">
+      <div className="studio relative isolate min-h-screen">
+        <a
+          href="#studio-main"
+          onClick={(e) => {
+            e.preventDefault();
+            document.getElementById("studio-main")?.focus();
+          }}
+          className="btn-primary btn-compact sr-only z-50 focus:not-sr-only focus:!fixed focus:left-4 focus:top-4"
+        >
+          Skip to content
+        </a>
         <div aria-hidden className="skylight fixed inset-0 -z-10" />
 
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto border-r border-bone/10 bg-ink/55 backdrop-blur-md lg:block">
@@ -198,15 +214,16 @@ export default function StudioShell({ data, children }: { data: ShellData; child
           <Link href="/" className="font-display text-xl tracking-[0.32em] text-bone">
             MUSE
           </Link>
-          <span className="text-[0.625rem] uppercase tracking-[0.3em] text-bone/50">{current}</span>
-          <div className="flex items-center gap-4">
+          <span className="text-[0.75rem] uppercase tracking-[0.3em] text-bone/50">{current}</span>
+          <div className="flex items-center gap-2">
             <NotificationBell unread={unread} onSeen={seen} />
+            {/* 44 px tall to tap, however small the word */}
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
               aria-haspopup="dialog"
               aria-expanded={menuOpen}
-              className="flex items-center gap-2 text-[0.625rem] uppercase tracking-[0.3em] text-bone/80"
+              className="-mr-3 flex min-h-11 items-center gap-2 px-3 text-[0.75rem] uppercase tracking-[0.3em] text-bone/80"
             >
               <span aria-hidden className="flex w-4 flex-col gap-1">
                 <span className="h-px bg-current" />
@@ -226,7 +243,7 @@ export default function StudioShell({ data, children }: { data: ShellData; child
           </div>
         </Dialog>
 
-        <main className="lg:pl-72">
+        <main id="studio-main" tabIndex={-1} className="outline-none lg:pl-72">
           <div className="mx-auto w-full max-w-6xl px-5 pb-24 pt-8 md:px-10 md:pt-12">{children}</div>
         </main>
       </div>

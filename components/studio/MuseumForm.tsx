@@ -7,20 +7,22 @@ import { ROOM_STYLES, type RoomStyle } from "@/lib/room";
 import { museumDomain } from "@/lib/slug";
 import { FormNotice } from "@/components/auth/fields";
 import { cleanSlugInput, useSlugCheck } from "@/components/onboarding/useSlugCheck";
-import { Switch, Thumb, fieldLabel, inputClass } from "./ui";
-import { useMuseumOpen } from "./useMuseumOpen";
+import { OpenSwitch } from "./OpenDoors";
+import { Thumb, fieldLabel, inputClass } from "./ui";
 
 /** The museum's name, address, default room style, and whether it's open. */
 export default function MuseumForm({
   museum,
+  gaps,
 }: {
   museum: { name: string; slug: string; room_style: RoomStyle; is_published: boolean };
+  /** What visitors would find missing; opening warns about these. */
+  gaps: string[];
 }) {
   const [saved, setSaved] = useState(museum);
   const [name, setName] = useState(museum.name);
   const [slug, setSlug] = useState(museum.slug);
   const [style, setStyle] = useState<RoomStyle>(museum.room_style);
-  const { isOpen: open, pending: switching, error: switchError, toggle: toggleOpen } = useMuseumOpen(museum.is_published);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -68,14 +70,7 @@ export default function MuseumForm({
 
   return (
     <div className="flex flex-col gap-10">
-      <Switch
-        checked={open}
-        onClick={toggleOpen}
-        disabled={switching}
-        label={switching ? "Saving…" : open ? "Open to visitors" : "Closed: private preview"}
-        hint={open ? "Anyone with the link can walk in." : "Only you can see it until you open it."}
-      />
-      {switchError ? <FormNotice>{switchError}</FormNotice> : null}
+      <OpenSwitch published={museum.is_published} gaps={gaps} />
 
       <form onSubmit={submit} noValidate className="flex flex-col gap-8">
         <div className="flex flex-col gap-2">
@@ -153,7 +148,7 @@ export default function MuseumForm({
                   <Thumb src={s.preview} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
                 </span>
                 <span className="flex items-center justify-between gap-2 px-3 py-2.5">
-                  <span className={`text-[0.625rem] uppercase tracking-[0.22em] ${style === s.id ? "text-gilt" : "text-bone/65"}`}>
+                  <span className={`text-[0.75rem] uppercase tracking-[0.22em] ${style === s.id ? "text-gilt" : "text-bone/65"}`}>
                     {s.name}
                   </span>
                   {style === s.id ? <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gilt" /> : null}

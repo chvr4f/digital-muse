@@ -34,7 +34,7 @@ const RoomCanvas = dynamic(() => import("@/components/room/RoomCanvas"), {
   ssr: false,
   loading: () => (
     <div className="flex h-full w-full items-center justify-center bg-ink">
-      <p className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/55 motion-safe:animate-pulse">Opening the room…</p>
+      <p className="text-[0.75rem] uppercase tracking-[0.35em] text-bone/55 motion-safe:animate-pulse">Opening the room…</p>
     </div>
   ),
 });
@@ -402,7 +402,7 @@ export default function RoomEditor({
                     type="button"
                     onClick={() => remove(s.index)}
                     aria-label={`Take ${art.title || "Untitled"} down`}
-                    className="absolute -right-2 -top-2 hidden h-5 w-5 items-center justify-center rounded-full border border-bone/30 bg-ink text-[0.625rem] text-bone/80 hover:border-ember hover:text-ember md:flex"
+                    className="absolute -right-2 -top-2 hidden h-5 w-5 items-center justify-center rounded-full border border-bone/30 bg-ink text-[0.75rem] text-bone/80 hover:border-ember hover:text-ember md:flex"
                   >
                     ×
                   </button>
@@ -411,7 +411,7 @@ export default function RoomEditor({
             );
           })}
         </div>
-        <figcaption className="text-[0.5625rem] uppercase tracking-[0.3em] text-bone/45">
+        <figcaption className="text-[0.75rem] uppercase tracking-[0.3em] text-bone/45">
           {WALL_LABELS[wall]} · {count} of {slots.length}
         </figcaption>
       </figure>
@@ -423,7 +423,7 @@ export default function RoomEditor({
       {/* header */}
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <Link href="/studio/rooms" className="nav-link text-[0.625rem] uppercase tracking-[0.3em] text-bone/55 hover:text-bone">
+          <Link href="/studio/rooms" className="nav-link text-[0.75rem] uppercase tracking-[0.3em] text-bone/55 hover:text-bone">
             ← Rooms
           </Link>
           {rooms.length > 1 ? (
@@ -433,7 +433,7 @@ export default function RoomEditor({
                   key={r.id}
                   href={`/studio/rooms/${r.id}`}
                   aria-current={r.id === room.id ? "page" : undefined}
-                  className={`rounded-full border px-3 py-1 text-[0.625rem] uppercase tracking-[0.22em] transition-colors ${
+                  className={`rounded-full border px-3 py-1 text-[0.75rem] uppercase tracking-[0.22em] transition-colors ${
                     r.id === room.id ? "border-gilt/60 text-gilt" : "border-bone/15 text-bone/50 hover:text-bone"
                   }`}
                 >
@@ -531,7 +531,7 @@ export default function RoomEditor({
         >
           <div className="flex items-baseline justify-between">
             <h2 className="font-display text-xl font-light text-bone">Library</h2>
-            <span className="text-[0.625rem] uppercase tracking-[0.25em] text-bone/40">{artworks.length}</span>
+            <span className="text-[0.75rem] uppercase tracking-[0.25em] text-bone/40">{artworks.length}</span>
           </div>
           {artworks.length ? (
             <>
@@ -566,7 +566,7 @@ export default function RoomEditor({
                         </span>
                         <span className="min-w-0">
                           <span className="block truncate text-sm font-light text-bone/85">{a.title || "Untitled"}</span>
-                          <span className={`block truncate text-[0.6875rem] font-light ${here !== undefined ? "text-gilt/80" : "text-bone/40"}`}>
+                          <span className={`block truncate text-[0.75rem] font-light ${here !== undefined ? "text-gilt/80" : "text-bone/40"}`}>
                             {here !== undefined
                               ? slotName(here)
                               : there?.length

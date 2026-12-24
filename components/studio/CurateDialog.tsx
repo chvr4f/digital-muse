@@ -16,7 +16,7 @@ const two = (n: number) => String(n).padStart(2, "0");
 function Strip({ label, ids, byId }: { label: string; ids: string[]; byId: Map<string, StudioArtwork> }) {
   return (
     <div className="flex items-start gap-4">
-      <span className="w-12 shrink-0 pt-2 text-[0.5625rem] uppercase tracking-[0.3em] text-bone/45">{label}</span>
+      <span className="w-20 shrink-0 pt-2 text-[0.75rem] uppercase tracking-[0.3em] text-bone/45">{label}</span>
       <ol className="flex min-w-0 flex-wrap gap-1.5" aria-label={`${label}: ${ids.map((id) => byId.get(id)?.title || "Untitled").join(", ")}`}>
         {ids.map((id) => {
           const a = byId.get(id);
@@ -145,7 +145,7 @@ export default function CurateDialog({
             </p>
 
             <fieldset className="flex flex-col gap-3" disabled={phase === "asking"}>
-              <legend className="mb-3 text-[0.625rem] uppercase tracking-[0.35em] text-bone/55">Hang the room</legend>
+              <legend className="mb-3 text-[0.75rem] uppercase tracking-[0.35em] text-bone/55">Hang the room</legend>
               {CURATE_MODES.map((m) => {
                 const off = m.id === "theme" && !ai;
                 return (
@@ -187,8 +187,8 @@ export default function CurateDialog({
               >
                 {phase === "asking" ? "The curator is walking the room…" : "Propose a hang"}
               </button>
-              <p className="text-[0.6875rem] font-light leading-relaxed text-bone/40">
-                Up to 5 curated hangs a day. Groq&apos;s AI reads titles, years, tags and colours (not the images) and keeps
+              <p className="text-[0.75rem] font-light leading-relaxed text-bone/40">
+                Up to 5 curated hangs a day. An outside AI service reads titles, years, tags and colours (not the images) and keeps
                 nothing. {mode === "theme" ? "It also does the grouping." : "The order itself is worked out here."}
               </p>
             </div>
@@ -238,12 +238,12 @@ export default function CurateDialog({
                         <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                           <span className="truncate text-sm font-light text-bone">{a?.title || "Untitled"}</span>
                           {a?.year ? <span className="text-xs font-light text-bone/40">{a.year}</span> : null}
-                          <span className="text-[0.5625rem] uppercase tracking-[0.25em] text-bone/35">
+                          <span className="text-[0.75rem] uppercase tracking-[0.25em] text-bone/35">
                             {was === i + 1 ? "Stays" : `Was ${two(was ?? 0)}`}
                           </span>
                         </span>
                         {s.theme ? (
-                          <span className="self-start rounded-full border border-gilt/35 px-2 py-0.5 text-[0.5625rem] uppercase tracking-[0.22em] text-gilt">
+                          <span className="self-start rounded-full border border-gilt/35 px-2 py-0.5 text-[0.75rem] uppercase tracking-[0.22em] text-gilt">
                             {s.theme}
                           </span>
                         ) : null}
@@ -263,7 +263,7 @@ export default function CurateDialog({
             <div className="sticky bottom-0 flex flex-col gap-3 border-t border-bone/10 bg-[#0e0d0c]/95 px-6 py-4 backdrop-blur md:px-8">
               {error ? <FormNotice>{error}</FormNotice> : null}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-[0.6875rem] font-light text-bone/40">
+                <p className="text-[0.75rem] font-light text-bone/40">
                   {proposal.left !== null ? `${proposal.left} curated ${proposal.left === 1 ? "hang" : "hangs"} left today.` : ""}
                 </p>
                 <div className="flex items-center gap-3">

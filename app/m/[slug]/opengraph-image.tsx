@@ -25,7 +25,8 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const works = museum.rooms.reduce((n, r) => n + r.pieces.length, 0);
   const rooms = museum.rooms.length;
   const facts = `${rooms} ${rooms === 1 ? "room" : "rooms"} · ${works} ${works === 1 ? "work" : "works"}`;
-  const byline = `by ${museum.artist.name}`;
+  // a museum shown under its artist's own name (it has no real one yet) doesn't say it twice
+  const byline = museum.name === museum.artist.name ? "Walk through in 3D" : `by ${museum.artist.name}`;
 
   const [fonts, backdrop] = await Promise.all([
     cormorantFonts(`A MUSEUM ON MUSE${museum.name}${domain}${facts}MUSE`, byline),

@@ -1,8 +1,9 @@
 "use client";
 
-import { Suspense, useEffect, useMemo } from "react";
+import { Suspense, use, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
+import { drawLettering, loadFonts } from "@/components/museum/lettering";
 import { Environment, Lightformer } from "@react-three/drei";
 import { ROOM, SLOTS, pictureSize, type RoomStyle } from "@/lib/room";
 import { frameGoldMaterial, frameMaterial, useShadowTexture } from "@/components/scene/Paintings";
@@ -18,7 +19,52 @@ export type RoomPictureData = {
   slot: number;
   widthCm?: number | null;
   heightCm?: number | null;
+  /** What the label beside it says, as in a museum: the title, then the year and medium. Without one the label stays blank. */
+  label?: { title: string; line: string | null };
 };
+
+/** The wall label: a card beside the frame's lower right corner. */
+const PLATE = { width: 0.4, height: 0.18 };
+/** Label print is read from a step away, so it gets far more pixels per metre than wall lettering. */
+const PLATE_PPM = 1400;
+
+/** The label's printing, laid on the card. */
+function PlateText({ title, line }: { title: string; line: string | null }) {
+  const fonts = use(loadFonts());
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+
+  const { texture, height, width } = useMemo(() => {
+    const w = PLATE.width - 0.06;
+    const { canvas, height: h } = drawLettering(
+      [
+        { text: title, font: "display", italic: true, size: 0.034, min: 0.022, color: "#1c1b19" },
+        ...(line
+          ? [{ text: line, font: "sans", size: 0.02, min: 0.014, tracking: 0.1, upper: true, weight: 500, color: "#403c36", gap: 0.012 } as const]
+          : []),
+      ],
+      w,
+      fonts,
+      PLATE_PPM,
+    );
+    const t = new THREE.CanvasTexture(canvas);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = Math.min(4, gl.capabilities.getMaxAnisotropy());
+    return { texture: t, height: h, width: w };
+  }, [title, line, fonts, gl]);
+
+  useEffect(() => {
+    invalidate();
+    return () => texture.dispose();
+  }, [texture, invalidate]);
+
+  return (
+    <mesh position-z={0.002} raycast={noRaycast} renderOrder={3}>
+      <planeGeometry args={[width, height]} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} toneMapped={false} polygonOffset polygonOffsetFactor={-4} />
+    </mesh>
+  );
+}
 
 const HALF_W = ROOM.width / 2;
 export const WALL_T = 0.5;
@@ -123,9 +169,16 @@ function RoomPicture({ picture, look, pool }: { picture: RoomPictureData; look: 
           <PictureSurface url={picture.url} width={width} height={height} glow={look.pictureGlow} />
         </Suspense>
         {/* wall label */}
-        <mesh position={[width / 2 + border / 2 + 0.3, -height / 2 + 0.2, 0]} material={trim.label} raycast={noRaycast}>
-          <planeGeometry args={[0.34, 0.16]} />
-        </mesh>
+        <group position={[width / 2 + border / 2 + 0.33, -height / 2 + 0.2, 0]}>
+          <mesh material={trim.label} raycast={noRaycast}>
+            <planeGeometry args={[PLATE.width, PLATE.height]} />
+          </mesh>
+          {picture.label ? (
+            <Suspense fallback={null}>
+              <PlateText title={picture.label.title} line={picture.label.line} />
+            </Suspense>
+          ) : null}
+        </group>
       </group>
     </group>
   );

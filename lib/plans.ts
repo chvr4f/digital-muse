@@ -61,10 +61,10 @@ export const PLANS: Plan[] = [
       monthly: { amount: "$49", cadence: "per month" },
       yearly: { amount: "$490", cadence: "per year" },
     },
-    copy: "For studios and estates: sell from the wall, with priority support and hands-on onboarding.",
+    copy: "For studios and estates: prices and enquiries on the wall, priority support, hands-on onboarding.",
     features: [
       { name: "Everything in Curator" },
-      { name: "Prices and Buy links" },
+      { name: "Prices and enquiries" },
       { name: "Checkout in the museum", soon: true },
       { name: "5 team seats", soon: true },
     ],
@@ -113,7 +113,10 @@ export function plansAbove(plan: PlanSlug) {
   return PLANS.filter((p) => RANK[p.slug] > RANK[plan]);
 }
 
-/** Studio features that belong to a paid plan. They stay visible to everyone, with the plan that opens them. */
+/**
+ * Studio features that belong to a paid plan. The sidebar shows the built ones (with an `href`) to
+ * everyone, with the plan that opens them; the rest are listed once, as "Soon", with the plans.
+ */
 export type StudioFeature = {
   id: "analytics" | "ai-curator" | "store" | "domain";
   name: string;
@@ -128,7 +131,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
     id: "analytics",
     name: "Analytics",
     plan: "curator",
-    blurb: "See who walks through: visits, time in each room, and the pieces people stop in front of.",
+    blurb: "See who walks through: time in each room, and the pieces people stop in front of. Every plan already counts visitors each week.",
   },
   {
     id: "ai-curator",
@@ -141,7 +144,7 @@ export const STUDIO_FEATURES: StudioFeature[] = [
     id: "store",
     name: "Store",
     plan: "patron",
-    blurb: "Sell from the wall: a Buy button on pieces you mark for sale, with checkout handled for you.",
+    blurb: "Prices on the wall and an Enquire link that writes to you. Checkout in the museum is on its way.",
   },
   {
     id: "domain",

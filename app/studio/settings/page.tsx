@@ -8,7 +8,7 @@ import ProfileForm from "@/components/studio/ProfileForm";
 import PlanFeatureName from "@/components/ui/PlanFeatureName";
 import FocusFromHash from "@/components/studio/FocusFromHash";
 import { Badge, PageHeader, Panel, ProgressLine, SectionTitle } from "@/components/studio/ui";
-import { countArtworks, getRooms, getStudio } from "../data";
+import { countArtworks, getReadiness, getRooms, getStudio } from "../data";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -25,8 +25,9 @@ function Usage({ label, used, limit }: { label: string; used: number; limit: num
 }
 
 export default async function SettingsPage() {
-  const { member, profile, museum } = await getStudio("/studio/settings");
-  const [artworkCount, rooms] = await Promise.all([countArtworks(member.userId), getRooms(museum.id)]);
+  const studio = await getStudio("/studio/settings");
+  const { member, profile, museum } = studio;
+  const [artworkCount, rooms, ready] = await Promise.all([countArtworks(member.userId), getRooms(museum.id), getReadiness(studio)]);
   const plan = findPlan(member.plan)!;
   const upgrades = plansAbove(member.plan);
   const requested = isPlanSlug(profile?.requested_plan) ? findPlan(profile.requested_plan) : undefined;
@@ -57,10 +58,11 @@ export default async function SettingsPage() {
             room_style: isRoomStyle(museum.room_style) ? museum.room_style : "classic_wood",
             is_published: museum.is_published,
           }}
+          gaps={ready.gaps}
         />
       </Panel>
 
-      <Panel>
+      <Panel id="plan">
         <SectionTitle aside={<Badge tone="open">Current plan</Badge>}>Plan</SectionTitle>
         <div className="grid gap-10 md:grid-cols-[1fr_1.1fr]">
           <div className="flex flex-col gap-5">
@@ -71,6 +73,19 @@ export default async function SettingsPage() {
               </span>
             </div>
             <p className="text-sm font-light leading-relaxed text-bone/55">{plan.copy}</p>
+            <ul className="flex flex-col gap-1.5">
+              {plan.features.map((f) => (
+                <li key={f.name} className="flex items-center gap-3 text-[0.8125rem] font-light text-bone/70">
+                  <span aria-hidden className="h-px w-3 bg-gilt/70" />
+                  <PlanFeatureName feature={f} />
+                </li>
+              ))}
+            </ul>
+            {[plan, ...upgrades].some((p) => p.features.some((f) => f.soon)) ? (
+              <p className="text-xs font-light leading-relaxed text-bone/50">
+                Features marked Soon are on their way. They open in your Studio as soon as they&apos;re ready.
+              </p>
+            ) : null}
             <Usage label="Pieces" used={artworkCount} limit={member.artworkLimit} />
             <Usage label="Rooms" used={rooms.length} limit={member.roomLimit} />
           </div>
@@ -117,7 +132,7 @@ export default async function SettingsPage() {
         <SectionTitle>Account</SectionTitle>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <span className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/45">Signed in as</span>
+            <span className="text-[0.75rem] uppercase tracking-[0.35em] text-bone/45">Signed in as</span>
             <span className="text-sm font-light text-bone/80">{member.email}</span>
           </div>
           <SignOutButton />

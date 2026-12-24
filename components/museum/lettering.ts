@@ -74,10 +74,10 @@ function draw(ctx: CanvasRenderingContext2D, text: string, centreX: number, y: n
 /**
  * Lays the lines out centred, one under the other, shrinking (then shortening)
  * any that would run wider than `width` metres. Returns the canvas and its
- * height in metres.
+ * height in metres. `ppm`: texture pixels per metre (small print read up close needs more).
  */
-export function drawLettering(lines: LetterLine[], width: number, fonts: Fonts) {
-  const scale = Math.min(PPM, MAX_PX / width);
+export function drawLettering(lines: LetterLine[], width: number, fonts: Fonts, ppm = PPM) {
+  const scale = Math.min(ppm, MAX_PX / width);
   const probe = document.createElement("canvas").getContext("2d")!;
 
   // fit each line first, to know the block's height

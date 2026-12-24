@@ -5,6 +5,7 @@ import { renderSVG } from "uqr";
 import { museumDomain, museumUrl } from "@/lib/slug";
 import { FormNotice } from "@/components/auth/fields";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
+import { useOpenDoors } from "./OpenDoors";
 import { Switch, textButton } from "./ui";
 import { useMuseumOpen } from "./useMuseumOpen";
 
@@ -12,6 +13,7 @@ import { useMuseumOpen } from "./useMuseumOpen";
 export default function ShareButton({
   slug,
   published,
+  gaps,
   origin,
   className,
   children,
@@ -20,6 +22,8 @@ export default function ShareButton({
 }: {
   slug: string;
   published: boolean;
+  /** What visitors would find missing; opening warns about these. */
+  gaps: string[];
   origin: string;
   className?: string;
   children: ReactNode;
@@ -27,7 +31,8 @@ export default function ShareButton({
   "aria-describedby"?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const { isOpen, pending, error: switchError, toggle } = useMuseumOpen(published);
+  const { isOpen, pending, error: switchError, set } = useMuseumOpen(published);
+  const doors = useOpenDoors({ gaps, onChange: set });
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
   const error = switchError ?? copyError;
@@ -73,7 +78,7 @@ export default function ShareButton({
 
           <Switch
             checked={isOpen}
-            onClick={toggle}
+            onClick={() => doors.request(!isOpen)}
             disabled={pending}
             label={pending ? "Saving…" : isOpen ? "Open to visitors" : "Closed: private preview"}
             hint={isOpen ? "Anyone with the link can walk in." : "Only you can see it until you open it."}
@@ -98,12 +103,13 @@ export default function ShareButton({
                 className={`w-32 overflow-hidden rounded-sm transition-opacity [&>svg]:h-auto [&>svg]:w-full ${isOpen ? "" : "opacity-60"}`}
                 dangerouslySetInnerHTML={{ __html: qr }}
               />
-              <figcaption className="text-[0.5625rem] uppercase tracking-[0.3em] text-bone/45">Scan to visit</figcaption>
+              <figcaption className="text-[0.75rem] uppercase tracking-[0.3em] text-bone/45">Scan to visit</figcaption>
             </figure>
           </div>
           {error ? <FormNotice>{error}</FormNotice> : null}
         </div>
       </Dialog>
+      {doors.dialog}
     </>
   );
 }

@@ -196,6 +196,15 @@ body {
   transform: scaleX(1);
 }
 
+/* ——— the Studio: its small print a step up (12 px at least), for work done close up ——— */
+.studio .museum-label {
+  font-size: 0.75rem;
+  letter-spacing: 0.36em;
+}
+.studio .btn-compact {
+  font-size: 0.75rem;
+}
+
 /* ——— the landing page: larger type than the app's own screens, read at a distance over the museum ——— */
 .landing {
   --header-h: 4rem;

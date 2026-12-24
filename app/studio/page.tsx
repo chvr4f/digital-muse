@@ -1,19 +1,17 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { looksGenerated } from "@/lib/museumName";
 import { isDismissed, NUDGE_COOKIE } from "@/lib/nudges";
-import { findPlan, planIncludes, type PlanSlug } from "@/lib/plans";
+import { findPlan } from "@/lib/plans";
 import { CONTACT_EMAIL } from "@/lib/site";
-import { isRoomStyle, ROOM_STYLES, SLOTS_PER_ROOM } from "@/lib/room";
+import { isRoomStyle, ROOM_STYLES, SLOTS, type Slot } from "@/lib/room";
 import { museumDomain, museumUrl } from "@/lib/slug";
 import AdmireMark from "@/components/museum/AdmireMark";
-import FeatureButton from "@/components/studio/FeatureButton";
-import Nudge from "@/components/studio/Nudge";
+import Checklist from "@/components/studio/Checklist";
 import ShareButton from "@/components/studio/ShareButton";
 import Sparkline from "@/components/studio/Sparkline";
 import { Badge, EmptyState, PageHeader, SectionTitle, Thumb } from "@/components/studio/ui";
-import { getArtworks, getPlacements, getRooms, getStudio, getWeekStats, requestOrigin } from "./data";
-import type { WeekStats } from "./types";
+import { getArtworks, getPlacements, getReadiness, getRooms, getStudio, getWeekStats, requestOrigin } from "./data";
+import type { StudioPlacement, StudioRoom, WeekStats } from "./types";
 
 const tile =
   "group flex h-full flex-col gap-3 rounded-sm border border-bone/10 bg-[#141210]/60 p-6 text-left backdrop-blur-md transition-colors duration-300 hover:border-gilt/40";
@@ -24,7 +22,7 @@ const tileName = (label: string, title: string) => `${label}: ${title}`;
 function TileBody({ id, label, title, text }: { id: string; label: string; title: string; text: string }) {
   return (
     <>
-      <span className="text-[0.5625rem] uppercase tracking-[0.35em] text-gilt">{label}</span>
+      <span className="text-[0.75rem] uppercase tracking-[0.35em] text-gilt">{label}</span>
       <span className="font-display text-2xl font-light text-bone">{title}</span>
       <span id={id} className="text-xs font-light leading-relaxed text-bone/50">
         {text}
@@ -36,12 +34,41 @@ function TileBody({ id, label, title, text }: { id: string; label: string; title
   );
 }
 
+/** How many places each wall has, and the order a room fills in: the back wall first, then the sides, then by the door. */
+const WALL_PLACES = SLOTS.reduce<Record<Slot["wall"], number>>(
+  (n, s) => ({ ...n, [s.wall]: n[s.wall] + 1 }),
+  { back: 0, left: 0, right: 0, entrance: 0 },
+);
+
+/**
+ * The next thing to hang, as one step: "Hang 3 more to fill the back wall", in
+ * the first room that has space, linking to it. Null when every room is full.
+ */
+function nextHang(rooms: StudioRoom[], placements: StudioPlacement[]) {
+  for (const room of rooms) {
+    const used = { back: 0, left: 0, right: 0, entrance: 0 };
+    for (const p of placements) {
+      const slot = SLOTS[p.wall_slot];
+      if (p.room_id === room.id && slot) used[slot.wall]++;
+    }
+    const where = rooms.length > 1 ? ` in ${room.name}` : "";
+    const href = `/studio/rooms/${room.id}`;
+    const back = WALL_PLACES.back - used.back;
+    if (back > 0) return { href, text: `Hang ${back} more to fill the back wall${where}` };
+    const sides = WALL_PLACES.left + WALL_PLACES.right - used.left - used.right;
+    if (sides > 0) return { href, text: `Hang ${sides} more to fill the side walls${where}` };
+    const door = WALL_PLACES.entrance - used.entrance;
+    if (door > 0) return { href, text: `${door} ${door === 1 ? "place" : "places"} left by the door${where}` };
+  }
+  return null;
+}
+
 function Stat({ label, value, note }: { label: string; value: string; note: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 rounded-sm border border-bone/10 bg-[#141210]/40 p-5">
-      <span className="text-[0.5625rem] uppercase tracking-[0.35em] text-bone/45">{label}</span>
+    <div className="row-span-3 grid grid-rows-subgrid gap-2 rounded-sm border border-bone/10 bg-[#141210]/40 p-4 sm:p-5">
+      <span className="text-[0.75rem] uppercase tracking-[0.2em] text-bone/45 sm:tracking-[0.35em]">{label}</span>
       <span className="font-display text-4xl font-light leading-none text-bone lining-nums">{value}</span>
-      <span className="text-[0.6875rem] font-light text-bone/45">{note}</span>
+      <span className="text-[0.75rem] font-light text-bone/45">{note}</span>
     </div>
   );
 }
@@ -54,17 +81,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  * the admires and new followers that came with them. Every plan sees these;
  * deeper analytics stay a Curator feature.
  */
-function VisitorsCard({
-  week,
-  published,
-  plan,
-  analytics,
-}: {
-  week: WeekStats | null;
-  published: boolean;
-  plan: PlanSlug;
-  analytics: boolean;
-}) {
+function VisitorsCard({ week, published }: { week: WeekStats | null; published: boolean }) {
   const quiet = week !== null && week.visitors + week.admires + week.followers === 0;
   const note = !week
     ? "Couldn't count this week just now."
@@ -80,10 +97,10 @@ function VisitorsCard({
     : "";
 
   return (
-    <div className="flex flex-col gap-2 rounded-sm border border-bone/10 bg-[#141210]/40 p-5">
-      <span className="flex items-baseline justify-between gap-2 text-[0.5625rem] uppercase tracking-[0.35em] text-bone/45">
+    <div className="row-span-3 grid grid-rows-subgrid gap-2 rounded-sm border border-bone/10 bg-[#141210]/40 p-4 sm:p-5">
+      <span className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 text-[0.75rem] uppercase tracking-[0.2em] text-bone/45 sm:tracking-[0.35em]">
         Visitors
-        <span className="tracking-[0.25em] text-bone/30">7 days</span>
+        <span className="whitespace-nowrap tracking-[0.15em] text-bone/30 sm:tracking-[0.25em]">7 days</span>
       </span>
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
         <span className={`font-display text-4xl font-light leading-none lining-nums ${week ? "text-bone" : "text-bone/35"}`}>
@@ -91,28 +108,21 @@ function VisitorsCard({
         </span>
         {week ? <Sparkline values={week.days.map((d) => d.visitors)} label={spoken} /> : null}
       </div>
-      <span className="text-[0.6875rem] font-light text-bone/45 lining-nums">{note}</span>
-      {analytics ? null : (
-        <FeatureButton
-          feature="analytics"
-          plan={plan}
-          className="self-start text-left text-[0.625rem] font-light text-bone/40 underline decoration-bone/20 underline-offset-4 hover:text-bone"
-        >
-          More with Analytics
-        </FeatureButton>
-      )}
+      <span className="text-[0.75rem] font-light text-bone/45 lining-nums">{note}</span>
     </div>
   );
 }
 
 export default async function StudioHome() {
-  const { member, profile, museum } = await getStudio();
-  const [artworks, rooms, origin, cookieStore, week] = await Promise.all([
+  const studio = await getStudio();
+  const { member, museum } = studio;
+  const [artworks, rooms, origin, cookieStore, week, ready] = await Promise.all([
     getArtworks(member.userId),
     getRooms(museum.id),
     requestOrigin(),
     cookies(),
     getWeekStats(),
+    getReadiness(studio),
   ]);
   const placements = await getPlacements(rooms.map((r) => r.id));
 
@@ -123,10 +133,11 @@ export default async function StudioHome() {
   const firstRoom = rooms[0];
   const url = museumUrl(museum.slug, origin);
   const tier = findPlan(member.plan)?.tier;
-  const analytics = planIncludes(member.plan, "curator");
-  const dismissed = cookieStore.get(NUDGE_COOKIE)?.value;
-  const renameNudge = looksGenerated(museum.name) && !isDismissed(dismissed, "name", member.userId);
-  const bioNudge = !profile?.bio?.trim() && !isDismissed(dismissed, "bio", member.userId);
+  const next = nextHang(rooms, placements);
+  // until the doors open the checklist stays; once open, until it's done or put away
+  const allReady = ready.done === ready.total;
+  const showChecklist =
+    !museum.is_published || (!allReady && !isDismissed(cookieStore.get(NUDGE_COOKIE)?.value, "checklist", member.userId));
   const hiddenPieces = artworks.filter((a) => a.is_hidden).length;
 
   return (
@@ -150,7 +161,7 @@ export default async function StudioHome() {
           aria-label="Hidden by the moderators"
           className="-mt-4 flex flex-col gap-1.5 rounded-sm border border-ember/30 bg-[#141210]/60 p-5 backdrop-blur-md md:px-7"
         >
-          <p className="text-[0.5625rem] uppercase tracking-[0.35em] text-ember">Hidden after a report</p>
+          <p className="text-[0.75rem] uppercase tracking-[0.35em] text-ember">Hidden after a report</p>
           <p className="text-sm font-light leading-relaxed text-bone/70">
             {museum.is_hidden
               ? "Muse's moderators have hidden your museum after a visitor reported it. Visitors can't open it, and it's left out of follows and announcements."
@@ -166,20 +177,7 @@ export default async function StudioHome() {
         </section>
       ) : null}
 
-      {renameNudge || bioNudge ? (
-        <div className="-mt-4 flex flex-col gap-3">
-          {renameNudge ? (
-            <Nudge id="name" label="Name your museum" href="/studio/settings#museum-name" cta="Rename">
-              &ldquo;{museum.name}&rdquo; reads like a placeholder. Give it the name you want over the door.
-            </Nudge>
-          ) : null}
-          {bioNudge ? (
-            <Nudge id="bio" label="About the artist" href="/studio/settings#profile-bio" cta="Add a bio">
-              Add a bio so visitors know who made this.
-            </Nudge>
-          ) : null}
-        </div>
-      ) : null}
+      {showChecklist ? <Checklist readiness={ready} published={museum.is_published} /> : null}
 
       {/* the museum itself */}
       <section
@@ -210,10 +208,12 @@ export default async function StudioHome() {
               ? "Hidden by the moderators: only you can walk in."
               : museum.is_published
                 ? "Open to visitors. Anyone with the link can walk in."
-                : "A private preview. Open it from Share when you're ready for visitors."}
+                : allReady
+                  ? "A private preview, ready to open. Open it from Share when you're ready for visitors."
+                  : "A private preview: only you can walk in. The list above takes you to opening day."}
           </p>
           <div className="mt-auto flex flex-wrap items-center gap-3 pt-2">
-            <ShareButton slug={museum.slug} published={museum.is_published} origin={origin} className="btn-primary">
+            <ShareButton slug={museum.slug} published={museum.is_published} gaps={ready.gaps} origin={origin} className="btn-primary">
               Share
             </ShareButton>
             <a href={url} target="_blank" rel="noreferrer" className="btn-ghost">
@@ -224,7 +224,7 @@ export default async function StudioHome() {
       </section>
 
       {/* quick actions */}
-      <section aria-label="Quick actions" className="grid gap-4 md:grid-cols-3">
+      <section aria-label="Quick actions" className="grid gap-4 md:grid-cols-2">
         <Link
           href="/studio/artworks?upload=1"
           aria-label={tileName("Upload", "Add new pieces")}
@@ -246,19 +246,10 @@ export default async function StudioHome() {
             text="Move pieces between the wall slots, then walk through it in 3D."
           />
         </Link>
-        <ShareButton
-          slug={museum.slug}
-          published={museum.is_published}
-          origin={origin}
-          aria-label={tileName("Share", "Send the link")}
-          aria-describedby="tile-share"
-          className={tile}
-        >
-          <TileBody id="tile-share" label="Share" title="Send the link" text="The address, a QR code, and the switch that opens the doors." />
-        </ShareButton>
       </section>
 
       {/* numbers */}
+      {/* each card spans three shared rows (label, number, note), so the numbers line up however the labels wrap */}
       <section aria-label="At a glance" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat
           label="Pieces"
@@ -270,8 +261,20 @@ export default async function StudioHome() {
           value={String(rooms.length)}
           note={member.roomLimit === null ? "Open as many as you like" : `of ${member.roomLimit} on ${tier}`}
         />
-        <Stat label="On the walls" value={String(hung)} note={`${rooms.length * SLOTS_PER_ROOM - placements.length} empty slots`} />
-        <VisitorsCard week={week} published={museum.is_published} plan={member.plan} analytics={analytics} />
+        <Stat
+          label="On the walls"
+          value={String(hung)}
+          note={
+            next ? (
+              <Link href={next.href} className="text-gilt underline decoration-gilt/40 underline-offset-4 transition-colors hover:text-bone">
+                {next.text}
+              </Link>
+            ) : (
+              "Every place is taken"
+            )
+          }
+        />
+        <VisitorsCard week={week} published={museum.is_published} />
       </section>
 
       {/* latest work */}
@@ -279,8 +282,12 @@ export default async function StudioHome() {
         <SectionTitle
           aside={
             artworks.length ? (
-              <Link href="/studio/artworks" className="nav-link text-[0.625rem] uppercase tracking-[0.3em] text-gilt">
-                All artworks
+              // the link reaches 44 px tall for a thumb; the underline stays under the words
+              <Link
+                href="/studio/artworks"
+                className="group -my-3 inline-block py-3 text-[0.75rem] uppercase tracking-[0.3em] text-gilt focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gilt"
+              >
+                <span className="nav-link">All artworks</span>
               </Link>
             ) : null
           }
@@ -304,7 +311,7 @@ export default async function StudioHome() {
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
                   />
                   {art.admire_count ? (
-                    <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-full bg-ink/75 px-2 py-0.5 text-[0.625rem] text-gilt lining-nums backdrop-blur-sm">
+                    <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 rounded-full bg-ink/75 px-2 py-0.5 text-[0.75rem] text-gilt lining-nums backdrop-blur-sm">
                       <AdmireMark filled className="h-2 w-2" />
                       {art.admire_count}
                     </span>

@@ -1,10 +1,10 @@
 import { z } from "zod";
 
-/** Suggestions on Studio home that a member can put away. */
-export const nudgeSchema = z.enum(["bio", "name"], { error: "Unknown suggestion." });
+/** What a member can put away on Studio home: the checklist, once the museum is open. */
+export const nudgeSchema = z.enum(["checklist"], { error: "Unknown suggestion." });
 export type Nudge = z.infer<typeof nudgeSchema>;
 
-/** Holds "bio:<user id>,name:<user id>": dismissals per member, so a shared browser doesn't hide them for others. */
+/** Holds "checklist:<user id>,…": dismissals per member, so a shared browser doesn't hide them for others. */
 export const NUDGE_COOKIE = "muse_nudges";
 
 export function readDismissed(value: string | undefined) {

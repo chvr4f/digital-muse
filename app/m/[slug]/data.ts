@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser, getProfile } from "@/lib/dal";
+import { isPlaceholderName } from "@/lib/museumName";
 import { isRoomStyle, type RoomStyle } from "@/lib/room";
 import { SLUG_PATTERN } from "@/lib/slug";
 import { countVisibleEntries, visibleEntries } from "@/lib/guestbook";
@@ -98,20 +99,24 @@ export const getPublicMuseum = cache(async (slug: string): Promise<PublicMuseum 
   const hung = visiting.filter((r) => r.pieces.length > 0);
   const shown = hung.length ? hung : visiting.slice(0, 1);
 
+  const artistName = profile?.display_name?.trim() || museum.name;
+  // a stand-in name ("test", "unk's") never goes over the door: visitors see the artist's name until there's a real one
+  const name = isPlaceholderName(museum.name) ? artistName : museum.name;
+
   return {
     id: museum.id,
     artistId: museum.owner_id,
-    name: museum.name,
+    name,
     slug: museum.slug,
     style: museumStyle,
     artist: {
-      name: profile?.display_name?.trim() || museum.name,
+      name: artistName,
       bio: profile?.bio?.trim() || null,
       avatarUrl: profile?.avatar_url ?? null,
       email: profile?.contact_email ?? null,
       website: profile?.website ?? null,
     },
-    rooms: shown.length ? shown : [{ id: "empty", name: museum.name, style: museumStyle, pieces: [] }],
+    rooms: shown.length ? shown : [{ id: "empty", name, style: museumStyle, pieces: [] }],
     followerCount: museum.follower_count,
     preview,
     hidden: museum.is_hidden,

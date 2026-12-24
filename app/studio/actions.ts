@@ -11,6 +11,7 @@ import { uuidSchema } from "@/lib/validation/onboarding";
 import { allEntries } from "@/lib/guestbook";
 import { hideEntrySchema } from "@/lib/validation/social";
 import {
+  artworkLabelSchema,
   artworkUpdateSchema,
   avatarSchema,
   idsSchema,
@@ -64,6 +65,29 @@ export async function updateArtwork(input: unknown): Promise<Result<{ artwork: S
     .maybeSingle();
   if (error) {
     console.error("[studio] update artwork", error);
+    return UNEXPECTED;
+  }
+  if (!data) return { ok: false, code: "not_found", error: "That piece is no longer in your museum." };
+  refreshStudio();
+  return { ok: true, artwork: data };
+}
+
+/** The label step: title, year, medium, size and tags; the rest of the piece stays as it is. */
+export async function labelArtwork(input: unknown): Promise<Result<{ artwork: StudioArtwork }> | FieldFailure> {
+  const parsed = artworkLabelSchema.safeParse(input);
+  if (!parsed.success) return fieldIssues(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+
+  const { id, ...fields } = parsed.data;
+  const { data, error } = await ctx.supabase
+    .from("artworks")
+    .update(fields)
+    .eq("id", id)
+    .select(STUDIO_ARTWORK_COLUMNS)
+    .maybeSingle();
+  if (error) {
+    console.error("[studio] label artwork", error);
     return UNEXPECTED;
   }
   if (!data) return { ok: false, code: "not_found", error: "That piece is no longer in your museum." };

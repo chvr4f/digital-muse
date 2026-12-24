@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { allEntries } from "@/lib/guestbook";
 import { countUnread } from "@/lib/notifications";
 import { PLAN_LIMITS, isPlanSlug } from "@/lib/plans";
+import { readiness } from "@/lib/readiness";
 import { SITE_URL } from "@/lib/site";
 import {
   ROOM_COLUMNS,
@@ -79,6 +80,24 @@ export const getPlacements = cache(async (roomIds: string[]): Promise<StudioPlac
   const { data } = await supabase.from("placements").select("id, room_id, artwork_id, wall_slot, note").in("room_id", roomIds);
   return data ?? [];
 });
+
+/** The "Before the doors open" checklist for the signed-in member's museum. */
+export async function getReadiness({ member, profile, museum }: Awaited<ReturnType<typeof getStudio>>) {
+  const [artworks, rooms] = await Promise.all([getArtworks(member.userId), getRooms(museum.id)]);
+  const placements = await getPlacements(rooms.map((r) => r.id));
+  const onWalls = new Set(placements.map((p) => p.artwork_id));
+  return readiness({
+    museumName: museum.name,
+    bio: profile?.bio ?? null,
+    avatarUrl: profile?.avatar_url ?? null,
+    contactEmail: profile?.contact_email ?? null,
+    website: profile?.website ?? null,
+    artworkCount: artworks.length,
+    // hidden pieces don't hang for visitors
+    hung: artworks.filter((a) => onWalls.has(a.id) && !a.is_hidden),
+    firstRoomId: rooms[0]?.id ?? null,
+  });
+}
 
 /** How many pieces the member has, without loading them (the sidebar's counter). */
 export const countArtworks = cache(async (userId: string) => {

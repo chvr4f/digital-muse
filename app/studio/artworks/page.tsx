@@ -39,6 +39,7 @@ export default async function ArtworksPage({ searchParams }: PageProps<"/studio/
         sort: isSort(sort) ? sort : "newest",
         edit: one(params.edit) || null,
         upload: one(params.upload) === "1",
+        label: one(params.label) === "1",
       }}
     />
   );
