@@ -7,6 +7,7 @@ import type { PlanSlug } from "@/lib/plans";
 import { FormNotice } from "@/components/auth/fields";
 import LabelSuggest, { SUGGEST_PRIVACY, type SuggestField } from "@/components/ai/LabelSuggest";
 import { CloseButton } from "@/components/ui/Dialog";
+import { useRefreshNudge } from "./RefreshNudge";
 import { Switch, Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
 const asText = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v));
@@ -59,6 +60,7 @@ export default function ArtworkForm({
   const [forSale, setForSale] = useState(artwork.for_sale);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const afterSave = useRefreshNudge();
   const [saving, setSaving] = useState(false);
 
   const set = (key: keyof typeof draft) => (value: string) => setDraft((d) => ({ ...d, [key]: value }));
@@ -100,6 +102,7 @@ export default function ArtworkForm({
       for_sale: forSale,
     }).finally(() => setSaving(false));
     if (result.ok) {
+      afterSave();
       onSaved(result.artwork);
       return;
     }

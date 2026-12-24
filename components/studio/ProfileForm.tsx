@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { removeAvatar, setAvatar, updateProfile } from "@/app/studio/actions";
 import { MAX_FILE_BYTES, prepareImage, uploadObject } from "@/lib/upload";
 import { FormNotice } from "@/components/auth/fields";
+import { useRefreshNudge } from "./RefreshNudge";
 import { ProgressLine, Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
 /** Name, bio and portrait, shown on the museum's welcome wall. */
@@ -30,6 +31,7 @@ export default function ProfileForm({
   const [avatar, setAvatarUrl] = useState(avatarUrl);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<{ text: string; tone: "info" | "error" } | null>(null);
+  const afterSave = useRefreshNudge();
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<number | null>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -63,6 +65,7 @@ export default function ProfileForm({
       setSite(p.website ?? "");
       setSaved({ name: p.display_name ?? "", bio: p.bio ?? "", email: p.contact_email ?? "", site: p.website ?? "" });
       setNotice({ text: "Profile saved.", tone: "info" });
+      afterSave();
     } else {
       if ("fields" in result && result.fields) setErrors(result.fields);
       setNotice({ text: result.error, tone: "error" });
@@ -88,6 +91,7 @@ export default function ProfileForm({
       if (result.ok) {
         setAvatarUrl(result.avatarUrl);
         setNotice({ text: "Portrait updated.", tone: "info" });
+        afterSave();
       } else setNotice({ text: result.error, tone: "error" });
     } catch {
       setNotice({ text: "The portrait didn't upload. Try again, or try a JPEG.", tone: "error" });
@@ -99,8 +103,10 @@ export default function ProfileForm({
   const clearAvatar = async () => {
     setNotice(null);
     const result = await removeAvatar();
-    if (result.ok) setAvatarUrl(null);
-    else setNotice({ text: result.error, tone: "error" });
+    if (result.ok) {
+      setAvatarUrl(null);
+      afterSave();
+    } else setNotice({ text: result.error, tone: "error" });
   };
 
   return (

@@ -8,6 +8,7 @@ import { museumDomain } from "@/lib/slug";
 import { FormNotice } from "@/components/auth/fields";
 import { cleanSlugInput, useSlugCheck } from "@/components/onboarding/useSlugCheck";
 import { OpenSwitch } from "./OpenDoors";
+import { useRefreshNudge } from "./RefreshNudge";
 import { Thumb, fieldLabel, inputClass } from "./ui";
 
 /** The museum's name, address, default room style, and whether it's open. */
@@ -19,6 +20,7 @@ export default function MuseumForm({
   /** What visitors would find missing; opening warns about these. */
   gaps: string[];
 }) {
+  const afterSave = useRefreshNudge();
   const [saved, setSaved] = useState(museum);
   const [name, setName] = useState(museum.name);
   const [slug, setSlug] = useState(museum.slug);
@@ -62,6 +64,7 @@ export default function MuseumForm({
       setName(next.name);
       setSlug(next.slug);
       setNotice({ text: "Museum saved.", tone: "info" });
+      afterSave();
     } else {
       if ("fields" in result && result.fields) setErrors(result.fields);
       setNotice({ text: result.error, tone: "error" });

@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { createRoom, reorderRooms } from "@/app/studio/actions";
 import { ROOM_STYLES, SLOTS_PER_ROOM, type RoomStyle } from "@/lib/room";
 import { FormNotice } from "@/components/auth/fields";
+import { useRefreshNudge } from "./RefreshNudge";
 import { useUpgrade } from "./Upgrade";
 import { Badge, EmptyState, Thumb, fieldLabel, inputClass } from "./ui";
 
@@ -27,6 +28,7 @@ export default function RoomList({
 }) {
   const router = useRouter();
   const upgrade = useUpgrade();
+  const afterSave = useRefreshNudge();
   const [rooms, setRooms] = useState(initialRooms);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -40,8 +42,10 @@ export default function RoomList({
     setError(null);
     setStatus("Saving the order…");
     const result = await reorderRooms(next.map((r) => r.id));
-    if (result.ok) setStatus("Order saved.");
-    else {
+    if (result.ok) {
+      setStatus("Order saved.");
+      afterSave();
+    } else {
       setRooms(previous);
       setStatus("");
       setError(result.error);

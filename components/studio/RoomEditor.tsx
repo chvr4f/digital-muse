@@ -28,6 +28,7 @@ import Confirm from "./Confirm";
 import CurateDialog from "./CurateDialog";
 import FeatureButton from "./FeatureButton";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
+import { useRefreshNudge } from "./RefreshNudge";
 import { EmptyState, Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
 const RoomCanvas = dynamic(() => import("@/components/room/RoomCanvas"), {
@@ -85,6 +86,7 @@ export default function RoomEditor({
   ai: boolean;
 }) {
   const router = useRouter();
+  const afterSave = useRefreshNudge();
   const [layout, setLayout] = useState<Layout>(() => toLayout(placements));
   const saved = useRef<Layout>(toLayout(placements));
   const saveSeq = useRef(0);
@@ -135,6 +137,7 @@ export default function RoomEditor({
       saved.current = next;
       setNotes(toNotes(result.placements));
       setStatus({ text: message ?? "Saved.", tone: "info" });
+      afterSave();
       return null;
     }
     setLayout(saved.current);
@@ -263,6 +266,7 @@ export default function RoomEditor({
       setSavedName(result.room.name);
       setName(result.room.name);
       setStatus({ text: "Room renamed.", tone: "info" });
+      afterSave();
     } else {
       setName(savedName);
       setStatus({ text: result.error, tone: "error" });
@@ -274,10 +278,12 @@ export default function RoomEditor({
     const before = style;
     setStyle(next);
     const result = await updateRoom({ id: room.id, style: next });
-    if (!result.ok) {
-      setStyle(before);
-      setStatus({ text: result.error, tone: "error" });
+    if (result.ok) {
+      afterSave();
+      return;
     }
+    setStyle(before);
+    setStatus({ text: result.error, tone: "error" });
   };
 
   const takeDown = async () => {

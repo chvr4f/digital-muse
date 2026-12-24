@@ -8,6 +8,7 @@ import { museumDomain } from "@/lib/slug";
 import SignOutButton from "@/components/member/SignOutButton";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
 import NotificationBell from "./NotificationBell";
+import { RefreshNudge } from "./RefreshNudge";
 import { UpgradeProvider, useUpgrade } from "./Upgrade";
 import { Badge, ProgressLine } from "./ui";
 
@@ -244,7 +245,9 @@ export default function StudioShell({ data, children }: { data: ShellData; child
         </Dialog>
 
         <main id="studio-main" tabIndex={-1} className="outline-none lg:pl-72">
-          <div className="mx-auto w-full max-w-6xl px-5 pb-24 pt-8 md:px-10 md:pt-12">{children}</div>
+          <div className="mx-auto w-full max-w-6xl px-5 pb-24 pt-8 md:px-10 md:pt-12">
+            <RefreshNudge data={data}>{children}</RefreshNudge>
+          </div>
         </main>
       </div>
     </UpgradeProvider>

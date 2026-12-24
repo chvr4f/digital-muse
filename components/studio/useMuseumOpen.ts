@@ -2,6 +2,7 @@
 
 import { useOptimistic, useState, useTransition } from "react";
 import { setMuseumOpen } from "@/app/studio/actions";
+import { useRefreshNudge } from "./RefreshNudge";
 
 /**
  * Opens or closes the museum. The switch flips at once and holds until the refreshed page
@@ -11,13 +12,15 @@ export function useMuseumOpen(published: boolean) {
   const [isOpen, setOptimistic] = useOptimistic(published);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const afterSave = useRefreshNudge();
 
   const set = (next: boolean) => {
     setError(null);
     startTransition(async () => {
       setOptimistic(next);
       const result = await setMuseumOpen(next);
-      if (!result.ok) setError(result.error);
+      if (result.ok) afterSave();
+      else setError(result.error);
     });
   };
 

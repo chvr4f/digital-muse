@@ -8,6 +8,7 @@ import { titleFromFileName } from "@/lib/upload";
 import LabelSuggest, { SUGGEST_PRIVACY, type SuggestField } from "@/components/ai/LabelSuggest";
 import { FormNotice } from "@/components/auth/fields";
 import { CloseButton } from "@/components/ui/Dialog";
+import { useRefreshNudge } from "./RefreshNudge";
 import { Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
 const asText = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v));
@@ -47,6 +48,7 @@ function LabelForm({
   const [tags, setTags] = useState(piece.tags);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const afterSave = useRefreshNudge();
   const [saving, setSaving] = useState(false);
   const set = (key: keyof typeof draft) => (value: string) => setDraft((d) => ({ ...d, [key]: value }));
   const name = draft.title.trim() || "this piece";
@@ -71,7 +73,10 @@ function LabelForm({
       height_cm: toNumber(draft.height_cm),
       tags,
     }).finally(() => setSaving(false));
-    if (result.ok) return onDone(result.artwork);
+    if (result.ok) {
+      afterSave();
+      return onDone(result.artwork);
+    }
     if ("fields" in result && result.fields) setErrors(result.fields);
     setFormError(result.error);
   };

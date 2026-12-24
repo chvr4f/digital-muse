@@ -14,6 +14,7 @@ import Confirm from "./Confirm";
 import LabelPieces from "./LabelPieces";
 import Dialog from "@/components/ui/Dialog";
 import AdmireMark from "@/components/museum/AdmireMark";
+import { useRefreshNudge } from "./RefreshNudge";
 import { useUpgrade } from "./Upgrade";
 import { Badge, EmptyState, PageHeader, ProgressLine, Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
@@ -115,6 +116,7 @@ export default function ArtworkLibrary({
   const [selectMode, setSelectMode] = useState(false);
   const [confirm, setConfirm] = useState<string[] | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const afterSave = useRefreshNudge();
   const [notice, setNotice] = useState<{ text: string; tone: "info" | "error"; upgrade?: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [showDrop, setShowDrop] = useState(initial.upload);
@@ -269,6 +271,7 @@ export default function ArtworkLibrary({
     const result = await deleteArtworks(confirm).finally(() => setDeleting(false));
     setConfirm(null);
     if (!result.ok) return setNotice({ text: result.error, tone: "error" });
+    afterSave();
     const gone = new Set(result.ids);
     setList((prev) => prev.filter((a) => !gone.has(a.id)));
     setSelected((prev) => new Set([...prev].filter((id) => !gone.has(id))));
