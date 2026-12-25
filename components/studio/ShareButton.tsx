@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { renderSVG } from "uqr";
+import Link from "next/link";
+import { screenQr } from "@/lib/qr";
 import { museumDomain, museumUrl } from "@/lib/slug";
 import { FormNotice } from "@/components/auth/fields";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
@@ -38,10 +39,7 @@ export default function ShareButton({
   const error = switchError ?? copyError;
 
   const url = museumUrl(slug, origin);
-  const qr = useMemo(
-    () => renderSVG(url, { border: 2, ecc: "M", pixelSize: 8, whiteColor: "#ece7dd", blackColor: "#09090b" }),
-    [url],
-  );
+  const qr = useMemo(() => screenQr(url), [url]);
 
   const copy = async () => {
     setCopyError(null);
@@ -107,6 +105,17 @@ export default function ShareButton({
             </figure>
           </div>
           {error ? <FormNotice>{error}</FormNotice> : null}
+          <p className="border-t border-bone/10 pt-6 text-sm font-light leading-relaxed text-bone/55">
+            Printing something?{" "}
+            <Link
+              href="/studio/share"
+              onClick={() => setOpen(false)}
+              className="text-gilt underline decoration-gilt/40 underline-offset-4 hover:text-bone"
+            >
+              The share kit
+            </Link>{" "}
+            has the QR code as a file, a poster, wall labels, and the code to show your museum on your own site.
+          </p>
         </div>
       </Dialog>
       {doors.dialog}

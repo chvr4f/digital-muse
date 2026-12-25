@@ -8,10 +8,12 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { world, tickerTime } from "@/lib/world";
 import { nearestSection, registerScroller, sectionIndex } from "@/lib/sections";
 import { noteSectionVisited, resetVisitedSections } from "@/lib/sectionAssets";
+import { useWebgl } from "@/lib/useWebgl";
 import Nav from "./ui/Nav";
 import Overlay from "./ui/Overlay";
 import Loader from "./ui/Loader";
 import ArtworkModal from "./ui/ArtworkModal";
+import CrashGuard from "./ui/CrashGuard";
 import Fallback from "./ui/Fallback";
 import SectionDots from "./ui/SectionDots";
 
@@ -32,27 +34,19 @@ const DIP_DARK = 0.38;
 
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-function webglAvailable() {
-  try {
-    const canvas = document.createElement("canvas");
-    return !!(
-      window.WebGLRenderingContext &&
-      (canvas.getContext("webgl2") || canvas.getContext("webgl"))
-    );
-  } catch {
-    return false;
-  }
-}
-
 export default function Experience() {
-  const [webgl, setWebgl] = useState<boolean | null>(null);
+  // decides 3D or the plain page; null until the browser has been asked
+  const canDraw = useWebgl();
+  /** The scene broke: the plain page takes over, words and all. */
+  const [broke, setBroke] = useState(false);
+  const webgl = broke ? false : canDraw;
   const [artworkId, setArtworkId] = useState<number | null>(null);
   const lenisRef = useRef<Lenis | null>(null);
   const dipRef = useRef<HTMLDivElement>(null);
 
-  // capability probe — decides 3D vs. editorial fallback before anything mounts
+  // a fresh scene each time
   useEffect(() => {
-    // a fresh scene each time; where the walk starts comes from the page's scroll (restored on Back)
+    // where the walk starts comes from the page's scroll (restored on Back)
     world.progress = 0;
     world.revealedAt = 0;
     world.sceneStarted = false;
@@ -73,7 +67,6 @@ export default function Experience() {
     syncMotion();
     motion.addEventListener("change", syncMotion);
 
-    setWebgl(webglAvailable());
     return () => motion.removeEventListener("change", syncMotion);
   }, []);
 
@@ -224,7 +217,11 @@ export default function Experience() {
       </main>
       {webgl === false ? null : (
         <>
-          {webgl ? <CanvasScene /> : null}
+          {webgl ? (
+            <CrashGuard onCrash={() => setBroke(true)}>
+              <CanvasScene />
+            </CrashGuard>
+          ) : null}
           <div ref={dipRef} aria-hidden className="pointer-events-none fixed inset-0 z-10 bg-ink opacity-0" />
           <SectionDots />
           <ArtworkModal artworkId={artworkId} onClose={closeArtwork} />

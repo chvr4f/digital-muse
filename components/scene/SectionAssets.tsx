@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import * as THREE from "three";
 import { useLoader, useThree } from "@react-three/fiber";
+import Failsafe from "./Failsafe";
 import { sectionIndex, type SectionId } from "@/lib/sections";
 import {
   finishLoading,
@@ -40,10 +41,12 @@ export function SectionAssets({
 
   if (!show) return fallback;
   return (
-    <Suspense fallback={fallback}>
-      {children}
-      <Loaded token={token} />
-    </Suspense>
+    <Failsafe fallback={fallback} onFail={() => finishLoading(token)}>
+      <Suspense fallback={fallback}>
+        {children}
+        <Loaded token={token} />
+      </Suspense>
+    </Failsafe>
   );
 }
 
@@ -160,4 +163,26 @@ export function useImageTexture(url: string) {
   const gl = useThree((s) => s.gl);
   useEffect(() => gl.initTexture(texture), [gl, texture]);
   return texture;
+}
+
+/** A picture with a stand-in while it loads, and if it can't be loaded. */
+export function PictureSlot({
+  url,
+  width,
+  height,
+  z = 0,
+  children,
+}: {
+  url: string;
+  width: number;
+  height: number;
+  z?: number;
+  children: ReactNode;
+}) {
+  const standIn = <PicturePlaceholder width={width} height={height} z={z} />;
+  return (
+    <Failsafe key={url} fallback={standIn} onRetry={() => useLoader.clear(PictureLoader, url)}>
+      <Suspense fallback={standIn}>{children}</Suspense>
+    </Failsafe>
+  );
 }

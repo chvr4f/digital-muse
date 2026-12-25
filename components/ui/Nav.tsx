@@ -112,6 +112,11 @@ export default function Nav() {
                   Walk the demo
                 </Link>
               </li>
+              <li>
+                <Link href="/museums" className="block py-4 font-display text-2xl text-bone hover:text-gilt">
+                  Now showing
+                </Link>
+              </li>
               {LINKS.map((item) => (
                 <li key={item.section}>
                   <SectionLink

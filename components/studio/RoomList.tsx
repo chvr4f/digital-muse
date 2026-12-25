@@ -5,13 +5,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { createRoom, reorderRooms } from "@/app/studio/actions";
-import { ROOM_STYLES, SLOTS_PER_ROOM, type RoomStyle } from "@/lib/room";
+import { ROOM_STYLES, roomShape, type RoomSize, type RoomStyle } from "@/lib/room";
 import { FormNotice } from "@/components/auth/fields";
-import { useRefreshNudge } from "./RefreshNudge";
+import SizePicker from "./SizePicker";
 import { useUpgrade } from "./Upgrade";
 import { Badge, EmptyState, Thumb, fieldLabel, inputClass } from "./ui";
 
-export type RoomSummary = { id: string; name: string; style: RoomStyle | null; hung: number; thumbs: string[] };
+export type RoomSummary = {
+  id: string;
+  name: string;
+  style: RoomStyle | null;
+  size: RoomSize;
+  /** Its dates in a few words ("Opens 3 January"), when it has any to tell. */
+  show: string | null;
+  hung: number;
+  thumbs: string[];
+};
 
 const styleName = (style: RoomStyle) => ROOM_STYLES.find((s) => s.id === style)?.name ?? style;
 
@@ -28,7 +37,6 @@ export default function RoomList({
 }) {
   const router = useRouter();
   const upgrade = useUpgrade();
-  const afterSave = useRefreshNudge();
   const [rooms, setRooms] = useState(initialRooms);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -36,16 +44,15 @@ export default function RoomList({
   const [status, setStatus] = useState("");
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
+  const [size, setSize] = useState<RoomSize>("gallery");
   const [creating, setCreating] = useState(false);
 
   const persist = async (next: RoomSummary[], previous: RoomSummary[]) => {
     setError(null);
     setStatus("Saving the order…");
     const result = await reorderRooms(next.map((r) => r.id));
-    if (result.ok) {
-      setStatus("Order saved.");
-      afterSave();
-    } else {
+    if (result.ok) setStatus("Order saved.");
+    else {
       setRooms(previous);
       setStatus("");
       setError(result.error);
@@ -92,7 +99,7 @@ export default function RoomList({
     e.preventDefault();
     setError(null);
     setCreating(true);
-    const result = await createRoom({ name });
+    const result = await createRoom({ name, size });
     if (!result.ok) {
       setCreating(false);
       if (result.code === "plan_limit") {
@@ -136,6 +143,7 @@ export default function RoomList({
               className={inputClass}
             />
           </label>
+          <SizePicker value={size} onChange={setSize} name="new-room-size" />
           <div className="flex items-center gap-3">
             <button type="button" onClick={() => setAdding(false)} className="btn-ghost btn-compact">
               Cancel
@@ -189,10 +197,14 @@ export default function RoomList({
                 </span>
                 <span className="w-7 font-display text-3xl font-light text-bone/35 lining-nums">{i + 1}</span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-display text-2xl font-light text-bone">{room.name}</p>
+                  <p className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 max-md:mb-1.5">
+                    <span className="max-w-full truncate font-display text-2xl font-light text-bone">{room.name}</span>
+                    {room.show ? <Badge tone="muted">{room.show}</Badge> : null}
+                  </p>
                   <p className="text-xs font-light text-bone/50">
                     {styleName(room.style ?? museumStyle)}
-                    {room.style ? "" : " (museum default)"} · {room.hung} of {SLOTS_PER_ROOM} slots filled
+                    {room.style ? "" : " (museum default)"} · {roomShape(room.size).name}, {room.hung} of{" "}
+                    {roomShape(room.size).slots.length} places filled
                   </p>
                 </div>
                 <div className="hidden items-center -space-x-3 lg:flex" aria-hidden>

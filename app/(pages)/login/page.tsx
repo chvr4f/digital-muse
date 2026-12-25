@@ -13,6 +13,7 @@ const ERRORS: Record<string, string> = {
 };
 const NOTICES: Record<string, string> = {
   confirmed: "Your email is confirmed. Sign in to open your museum.",
+  closed: "Your account is closed, and everything in it has been removed. Thank you for your time here.",
 };
 
 export default async function LoginPage({

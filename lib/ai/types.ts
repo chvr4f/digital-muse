@@ -2,7 +2,7 @@
 export type AiTask = "vision" | "text";
 
 /** What a request is for, so the fake provider can answer it in tests. */
-export type AiKind = "label" | "notes" | "theme";
+export type AiKind = "label" | "notes" | "theme" | "intro";
 
 export type AiRequest = {
   kind: AiKind;

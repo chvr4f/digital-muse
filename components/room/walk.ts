@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { ROOM, type Viewpoint } from "@/lib/room";
+import { EYE_Y, ROOM_SHAPES, type RoomShape, type Viewpoint } from "@/lib/room";
 import { damp } from "@/lib/world";
 
 /**
@@ -9,7 +9,13 @@ import { damp } from "@/lib/world";
  * outside, in front of the door.
  */
 export type WalkPath = { start: number; end: number };
-const ROOM_PATH: WalkPath = { start: -1.4, end: -17.5 };
+/** Scrolling stops this far short of the back wall, where a visitor can take it in. */
+const SHORT_OF_BACK = 4.5;
+/** From just inside a room's door to a few steps from its back wall. */
+export const insidePath = (room: RoomShape): WalkPath => ({ start: -1.4, end: Math.min(-2.6, SHORT_OF_BACK - room.depth) });
+/** The same, from in front of its door. */
+export const visitPath = (room: RoomShape): WalkPath => ({ ...insidePath(room), start: 8 });
+const ROOM_PATH = insidePath(ROOM_SHAPES.hall);
 /** The onboarding tour's pace: the room's length (16.1 m) in 38 s. */
 const TOUR_SPEED = 16.1 / 38;
 /** Eyes a touch above level, towards the pictures. */
@@ -30,7 +36,7 @@ const nearest = (angle: number, from: number) => from + Math.atan2(Math.sin(angl
 export class Walk {
   /** Target position: across the room (x), eye height (y) and along it (z). */
   x = 0;
-  y = ROOM.eyeY;
+  y = EYE_Y;
   z = 0;
   /** Target heading in radians; 0 looks down the room. */
   yaw = 0;
@@ -46,7 +52,7 @@ export class Walk {
   /** Looking where a viewpoint looks (at a picture, say) rather than where the visitor turned. */
   private framed = false;
   /** Where the camera is now (the rig reports it every frame). */
-  readonly seen: Viewpoint = { x: 0, y: ROOM.eyeY, z: 0, yaw: 0, pitch: PITCH };
+  readonly seen: Viewpoint = { x: 0, y: EYE_Y, z: 0, yaw: 0, pitch: PITCH };
   /** Points still to pass on the way to the viewpoint (the doorway, say). */
   private route: Viewpoint[] = [];
   private direction: 1 | -1 = 1;
@@ -216,7 +222,7 @@ export class Walk {
     this.gliding = false;
     this.route = [];
     this.x = 0;
-    this.y = ROOM.eyeY;
+    this.y = EYE_Y;
     this.pitch = PITCH;
     // leaving a picture the tour turned to, face down the room again; a view the visitor chose stays
     if (this.framed) this.yaw = nearest(0, this.seen.yaw);

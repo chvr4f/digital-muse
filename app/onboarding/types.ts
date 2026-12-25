@@ -27,7 +27,7 @@ export type MuseumItem = Pick<
   "id" | "name" | "slug" | "room_style" | "is_published" | "onboarding_step"
 >;
 
-export type RoomItem = Pick<Tables["rooms"]["Row"], "id" | "name" | "order_index">;
+export type RoomItem = Pick<Tables["rooms"]["Row"], "id" | "name" | "order_index" | "size">;
 
 export type PlacementItem = Pick<Tables["placements"]["Row"], "id" | "room_id" | "artwork_id" | "wall_slot">;
 

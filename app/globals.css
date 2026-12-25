@@ -464,3 +464,51 @@ html:has(dialog[open]) {
   outline: 1px solid var(--color-gilt);
   outline-offset: 3px;
 }
+
+/* Sheets printed from the Studio: paper stays white, whatever the page around them looks like. */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #fff;
+  }
+  .studio {
+    min-height: 0;
+  }
+}
+
+/* The audio guide's line: a hairline to scrub along, tall enough to grab */
+.audio-line {
+  --played: 0;
+  /* under the middle of the handle, which stops half its width from either end */
+  --reach: calc(0.375rem + (100% - 0.75rem) * var(--played));
+  height: 1.25rem;
+  cursor: pointer;
+  appearance: none;
+  background: linear-gradient(
+      to right,
+      var(--color-gilt) var(--reach),
+      color-mix(in srgb, var(--color-bone) 20%, transparent) var(--reach)
+    )
+    center / 100% 2px no-repeat;
+}
+.audio-line::-webkit-slider-thumb {
+  appearance: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 999px;
+  background: var(--color-gilt);
+}
+.audio-line::-moz-range-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-gilt);
+}
+.audio-line:focus-visible {
+  outline: 2px solid var(--color-gilt);
+  outline-offset: 2px;
+}

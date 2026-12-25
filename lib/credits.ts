@@ -89,24 +89,24 @@ export const MODEL_CREDITS: Record<string, Credit> = {
   },
 };
 
+/** An object's page at The Met, whose photographs of public-domain works are CC0. */
+const met = (id: number): Credit => ({ source: `https://www.metmuseum.org/art/collection/search/${id}`, license: CC0 });
+
 /**
  * Painting images, by path under `public/`. Titles, artists and dates come from
- * `PAINTING_IMAGES` in `lib/customModels.ts`.
- * TODO: fill in `source` and `license` for every image. The DP… filenames look like
- * image ids from The Metropolitan Museum of Art's Open Access collection, and
- * rembrandt_aristotle.jpg carries The Met's accession number 61.198 in its metadata.
- * Find each on metmuseum.org/art/collection and confirm it is marked Open Access
- * (public domain, CC0) before adding the license here.
+ * `PAINTING_IMAGES` in `lib/customModels.ts`. Each was matched, by its artist, subject and
+ * proportions, to a record marked public domain in The Met's Open Access catalogue
+ * (MetObjects.csv, December 2026), or comes from Cleveland's open collection.
  */
 export const IMAGE_CREDITS: Record<string, Credit> = {
-  "models/paintings/DP145898.jpg": {}, // TODO: source and license
-  "models/paintings/DP123844.jpg": {}, // TODO: source and license
-  "models/paintings/DP-17624-001.jpg": {}, // TODO: source and license
-  "models/paintings/DP-25464-001.jpg": {}, // TODO: source and license
-  "models/paintings/DP-31527-001.jpg": {}, // TODO: source and license
-  "models/paintings/rembrandt_aristotle.jpg": {}, // TODO: source and license
-  "models/paintings/woman_painter_still_life.jpg": {}, // TODO: source and license
-  "models/paintings/monet_water_lilies.jpg": {}, // TODO: source and license
-  "models/paintings/vermeer_water_pitcher.jpg": {}, // TODO: source and license
-  "models/paintings/turner_venice.jpg": {}, // TODO: source and license
+  "models/paintings/DP145898.jpg": met(436830),
+  "models/paintings/DP123844.jpg": met(435905),
+  "models/paintings/DP-17624-001.jpg": met(437093),
+  "models/paintings/DP-25464-001.jpg": met(438144),
+  "models/paintings/DP-31527-001.jpg": met(436430),
+  "models/paintings/rembrandt_aristotle.jpg": met(437394),
+  "models/paintings/woman_painter_still_life.jpg": met(875634),
+  "models/paintings/monet_red_kerchief.jpg": { source: "https://clevelandart.org/art/1958.39", license: CC0 },
+  "models/paintings/vermeer_water_pitcher.jpg": met(437881),
+  "models/paintings/turner_venice.jpg": met(437853),
 };

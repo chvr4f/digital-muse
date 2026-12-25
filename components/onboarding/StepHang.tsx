@@ -5,32 +5,36 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { hangShow } from "@/app/onboarding/actions";
 import type { ArtworkItem, PlacementItem } from "@/app/onboarding/types";
-import { ROOM, SLOTS, WALL_LABELS, WALL_LENGTH, isRoomStyle, pictureSize, type RoomStyle, type Wall } from "@/lib/room";
+import { HANG_Y, WALL_LABELS, isRoomStyle, pictureSize, roomShape, type RoomShape, type RoomStyle, type Wall } from "@/lib/room";
 import { FormNotice } from "@/components/auth/fields";
 import { WALL_ORDER, WALL_TONE } from "@/components/room/tones";
 import { StepActions, StepHeader, Thumb } from "./ui";
 import type { StepProps } from "./Wizard";
 
 const ORDER = WALL_ORDER;
+/** Walls are drawn to one scale: this many metres fill the column, so a small room looks small. */
+const PLAN_METRES = 13;
 
 /** One wall drawn to scale, with its pictures arriving one after another. */
 function WallDrawing({
+  shape,
   wall,
   hung,
   tone,
   startIndex,
 }: {
+  shape: RoomShape;
   wall: Wall;
   hung: { placement: PlacementItem; artwork: ArtworkItem }[];
   tone: (typeof WALL_TONE)[RoomStyle];
   startIndex: number;
 }) {
-  const length = WALL_LENGTH[wall];
+  const length = shape.walls[wall];
   return (
-    <figure className="flex flex-col gap-3" style={{ width: `${(length / ROOM.depth) * 100}%` }}>
+    <figure className="flex flex-col gap-3" style={{ width: `${Math.min(100, (length / Math.max(shape.depth, PLAN_METRES)) * 100)}%` }}>
       <div
         className="relative w-full overflow-hidden rounded-[2px] border border-bone/10"
-        style={{ aspectRatio: `${length} / ${ROOM.height}`, background: tone.wall }}
+        style={{ aspectRatio: `${length} / ${shape.height}`, background: tone.wall }}
       >
         {/* floor line */}
         <div className="absolute inset-x-0 bottom-0 h-[3%]" style={{ background: tone.floor }} />
@@ -38,29 +42,29 @@ function WallDrawing({
           <div
             className="absolute bottom-0 bg-ink"
             style={{
-              left: `${50 - (ROOM.doorWidth / length) * 50}%`,
-              width: `${(ROOM.doorWidth / length) * 100}%`,
-              height: `${(ROOM.doorHeight / ROOM.height) * 100}%`,
+              left: `${50 - (shape.doorWidth / length) * 50}%`,
+              width: `${(shape.doorWidth / length) * 100}%`,
+              height: `${(shape.doorHeight / shape.height) * 100}%`,
             }}
           />
         ) : null}
         {/* empty slots, faintly */}
-        {SLOTS.filter((s) => s.wall === wall && !hung.some((h) => h.placement.wall_slot === s.index)).map((s) => (
+        {shape.slots.filter((s) => s.wall === wall && !hung.some((h) => h.placement.wall_slot === s.index)).map((s) => (
           <div
             key={s.index}
             className="absolute border border-dashed border-current opacity-15"
             style={{
               color: tone.mark,
               left: `${s.along * 100}%`,
-              top: `${(1 - ROOM.hangY / ROOM.height) * 100}%`,
+              top: `${(1 - HANG_Y / shape.height) * 100}%`,
               width: `${(1.2 / length) * 100}%`,
-              height: `${(1.4 / ROOM.height) * 100}%`,
+              height: `${(1.4 / shape.height) * 100}%`,
               transform: "translate(-50%, -50%)",
             }}
           />
         ))}
         {hung.map(({ placement, artwork }, i) => {
-          const slot = SLOTS[placement.wall_slot];
+          const slot = shape.slots[placement.wall_slot];
           const aspect = (artwork.image_width ?? 1) / (artwork.image_height ?? 1);
           const size = pictureSize(slot, aspect, { width: artwork.width_cm, height: artwork.height_cm });
           return (
@@ -72,9 +76,9 @@ function WallDrawing({
               className="absolute"
               style={{
                 left: `${slot.along * 100}%`,
-                top: `${(1 - ROOM.hangY / ROOM.height) * 100}%`,
+                top: `${(1 - HANG_Y / shape.height) * 100}%`,
                 width: `${(size.width / length) * 100}%`,
-                height: `${(size.height / ROOM.height) * 100}%`,
+                height: `${(size.height / shape.height) * 100}%`,
                 translate: "-50% -50%",
               }}
             >
@@ -121,6 +125,7 @@ export default function StepHang({ museum, artworks, rooms, placements, setHangi
   const savedStyle = museum?.room_style;
   const style: RoomStyle = isRoomStyle(savedStyle) ? savedStyle : "classic_wood";
   const room = rooms[0];
+  const shape = roomShape(room?.size);
   const byId = new Map(artworks.map((a) => [a.id, a]));
   const roomPlacements = room
     ? placements
@@ -132,7 +137,7 @@ export default function StepHang({ museum, artworks, rooms, placements, setHangi
   const grouped = ORDER.map((wall) => ({
     wall,
     hung: roomPlacements
-      .filter((p) => SLOTS[p.wall_slot]?.wall === wall)
+      .filter((p) => shape.slots[p.wall_slot]?.wall === wall)
       .map((placement) => ({ placement, artwork: byId.get(placement.artwork_id)! })),
   }));
   // pieces arrive one after another, wall by wall
@@ -174,7 +179,7 @@ export default function StepHang({ museum, artworks, rooms, placements, setHangi
       {ready ? (
         <div className="mt-12 flex w-full max-w-4xl flex-col items-center gap-8">
           {walls.map(({ wall, hung, startIndex }) => (
-            <WallDrawing key={wall} wall={wall} hung={hung} tone={WALL_TONE[style]} startIndex={startIndex} />
+            <WallDrawing key={wall} shape={shape} wall={wall} hung={hung} tone={WALL_TONE[style]} startIndex={startIndex} />
           ))}
           {result?.unhung ? (
             <FormNotice tone="info">

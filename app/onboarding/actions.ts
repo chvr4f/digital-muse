@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { firstIssue, member, SIGNED_OUT, UNEXPECTED, type Failure, type Result } from "@/lib/actions";
 import { ONBOARDING_DONE } from "@/lib/dal";
-import { pickSlots, SLOTS_PER_ROOM } from "@/lib/room";
+import { pickSlots, refit, roomShape, sizeFor } from "@/lib/room";
 import { screenUpload } from "@/lib/uploadSafety";
 import {
   artworkDetailsSchema,
@@ -152,12 +152,13 @@ export async function removeArtwork(raw: unknown): Promise<Result<{ id: string }
     .from("artworks")
     .delete()
     .eq("id", parsed.data)
-    .select("image_path, thumb_path")
+    .select("image_path, thumb_path, audio_path")
     .maybeSingle();
   if (error) return UNEXPECTED;
   if (data) {
     const paths = [data.image_path, data.thumb_path].filter((p): p is string => Boolean(p));
     await ctx.supabase.storage.from("artworks").remove(paths);
+    if (data.audio_path) await ctx.supabase.storage.from("audio").remove([data.audio_path]);
   }
   return { ok: true, id: parsed.data };
 }
@@ -224,7 +225,7 @@ export async function hangShow(): Promise<
   // two quick calls can race for the same slots; the second simply tries again
   for (let attempt = 0; attempt < 3; attempt++) {
     const [{ data: rooms }, { data: artworks }] = await Promise.all([
-      supabase.from("rooms").select("id, name, order_index").eq("museum_id", museum.id).order("order_index"),
+      supabase.from("rooms").select("id, name, order_index, size").eq("museum_id", museum.id).order("order_index"),
       supabase.from("artworks").select("id").eq("owner_id", userId).order("created_at"),
     ]);
     if (!rooms || !artworks) return UNEXPECTED;
@@ -239,7 +240,9 @@ export async function hangShow(): Promise<
             roomList.map((r) => r.id),
           )
       : { data: [] as PlacementItem[] };
-    const placements: PlacementItem[] = existing ?? [];
+    // not knowing what hangs already, a second hang would double it
+    if (!existing) return UNEXPECTED;
+    let placements: PlacementItem[] = existing;
 
     const hung = new Set(placements.map((p) => p.artwork_id));
     let waiting = artworks.filter((a) => !hung.has(a.id)).map((a) => a.id);
@@ -250,8 +253,14 @@ export async function hangShow(): Promise<
       if (r === roomList.length) {
         const { data: room, error } = await supabase
           .from("rooms")
-          .insert({ museum_id: museum.id, name: r === 0 ? "The First Room" : `Room ${r + 1}`, order_index: r })
-          .select("id, name, order_index")
+          // the smallest room the pieces fill: four works in a hall for twenty-three look lost
+          .insert({
+            museum_id: museum.id,
+            name: r === 0 ? "The First Room" : `Room ${r + 1}`,
+            order_index: r,
+            size: sizeFor(waiting.length),
+          })
+          .select("id, name, order_index, size")
           .single();
         if (error) {
           if (error.message === "plan_limit:rooms") roomLimit = true;
@@ -260,10 +269,32 @@ export async function hangShow(): Promise<
         }
         roomList = [...roomList, room];
       }
-      const room = roomList[r];
+      let room = roomList[r];
+      const here = placements.filter((p) => p.room_id === room.id);
+      // more pieces since the first hang than a small room takes: a larger one, everything keeping its turn
+      const needed = roomShape(sizeFor(here.length + waiting.length));
+      if (needed.slots.length > roomShape(room.size).slots.length) {
+        const moved = refit(here.map((p) => ({ artwork_id: p.artwork_id, slot: p.wall_slot })), needed) ?? [];
+        const { data: larger, error } = await supabase.rpc("save_room_layout", {
+          p_room: room.id,
+          p_layout: moved.map((m) => ({ artwork_id: m.artwork_id, wall_slot: m.slot })),
+          p_size: needed.id,
+        });
+        if (error) {
+          console.error("[onboarding] larger room", error);
+          return UNEXPECTED;
+        }
+        room = { ...room, size: needed.id };
+        roomList = roomList.map((known) => (known.id === room.id ? room : known));
+        placements = [
+          ...placements.filter((p) => p.room_id !== room.id),
+          ...larger.map(({ id, room_id, artwork_id, wall_slot }) => ({ id, room_id, artwork_id, wall_slot })),
+        ];
+      }
       const taken = placements.filter((p) => p.room_id === room.id).map((p) => p.wall_slot);
-      if (taken.length >= SLOTS_PER_ROOM) continue;
-      const slots = pickSlots(waiting.length, taken);
+      const shape = roomShape(room.size);
+      if (taken.length >= shape.slots.length) continue;
+      const slots = pickSlots(waiting.length, taken, shape);
       slots.forEach((slot, i) => rows.push({ room_id: room.id, artwork_id: waiting[i], wall_slot: slot, order_index: slot }));
       waiting = waiting.slice(slots.length);
     }

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Inter } from "next/font/google";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
@@ -35,6 +35,9 @@ export const metadata: Metadata = {
     card: "summary_large_image",
   },
 };
+
+// dark form controls and scrollbars, and the phone browser's own bar in the museum's ink
+export const viewport: Viewport = { themeColor: "#09090b", colorScheme: "dark" };
 
 export default function RootLayout({
   children,

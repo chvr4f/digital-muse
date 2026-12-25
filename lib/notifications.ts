@@ -1,4 +1,5 @@
 import "server-only";
+import { read } from "@/lib/supabase/read";
 import type { createClient } from "@/lib/supabase/server";
 import { NOTICE_PAGE, type Notice } from "@/lib/notices";
 
@@ -17,14 +18,17 @@ function excerpt(body: string) {
  * first words. Anything the reader can no longer see is left nameless, not invented.
  */
 export async function listNotifications(supabase: Supabase, userId: string, limit = NOTICE_PAGE): Promise<Notice[]> {
-  const { data: rows } = await supabase
-    .from("notifications")
-    .select("id, type, actor_id, target_id, count, bucket, read_at, created_at")
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(limit);
-  if (!rows?.length) return [];
+  const rows = read(
+    await supabase
+      .from("notifications")
+      .select("id, type, actor_id, target_id, count, bucket, read_at, created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(limit),
+    "the notifications",
+  );
+  if (!rows.length) return [];
 
   const targets = (type: string) => [
     ...new Set(rows.filter((r) => r.type === type && r.target_id).map((r) => r.target_id as string)),
@@ -33,14 +37,18 @@ export async function listNotifications(supabase: Supabase, userId: string, limi
   const pieceIds = targets("new_admire");
   const entryIds = targets("new_guestbook");
   const roomIds = targets("new_room");
+  const enquiryIds = targets("new_enquiry");
 
-  const [cards, pieces, entries, rooms] = await Promise.all([
+  const [cards, pieces, entries, rooms, enquiries] = await Promise.all([
     actorIds.length ? supabase.rpc("member_cards", { ids: actorIds }) : Promise.resolve({ data: [] }),
     pieceIds.length ? supabase.from("artworks").select("id, title").in("id", pieceIds) : Promise.resolve({ data: [] }),
     entryIds.length
-      ? supabase.from("guestbook_entries").select("id, body").in("id", entryIds)
+      ? supabase.from("guestbook_entries").select("id, body, guest_name, is_pending").in("id", entryIds)
       : Promise.resolve({ data: [] }),
     roomIds.length ? supabase.from("rooms").select("id, name, museum_id").in("id", roomIds) : Promise.resolve({ data: [] }),
+    enquiryIds.length
+      ? supabase.from("enquiries").select("id, name, message, artwork_title").in("id", enquiryIds)
+      : Promise.resolve({ data: [] }),
   ]);
   const roomRows = (rooms.data ?? []) as { id: string; name: string; museum_id: string }[];
   const museumIds = [...new Set(roomRows.map((r) => r.museum_id))];
@@ -50,7 +58,10 @@ export async function listNotifications(supabase: Supabase, userId: string, limi
 
   const cardById = new Map(((cards.data ?? []) as { id: string; display_name: string | null; avatar_url: string | null }[]).map((c) => [c.id, c]));
   const titleById = new Map(((pieces.data ?? []) as { id: string; title: string | null }[]).map((p) => [p.id, p.title]));
-  const bodyById = new Map(((entries.data ?? []) as { id: string; body: string }[]).map((e) => [e.id, e.body]));
+  type EntryRow = { id: string; body: string; guest_name: string | null; is_pending: boolean };
+  const entryById = new Map(((entries.data ?? []) as EntryRow[]).map((e) => [e.id, e]));
+  type EnquiryRow = { id: string; name: string; message: string; artwork_title: string | null };
+  const enquiryById = new Map(((enquiries.data ?? []) as EnquiryRow[]).map((e) => [e.id, e]));
   const roomById = new Map(roomRows.map((r) => [r.id, r]));
   const museumById = new Map((museums ?? []).map((m) => [m.id, m]));
   const today = new Date().toISOString().slice(0, 10);
@@ -69,6 +80,7 @@ export async function listNotifications(supabase: Supabase, userId: string, limi
       subject: null,
       museum: null,
       excerpt: null,
+      waiting: false,
       href: null,
     };
     switch (r.type) {
@@ -81,8 +93,24 @@ export async function listNotifications(supabase: Supabase, userId: string, limi
         };
       }
       case "new_guestbook": {
-        const body = r.target_id ? bodyById.get(r.target_id) : undefined;
-        return { ...base, excerpt: body ? excerpt(body) : null, href: "/studio/guestbook" };
+        const entry = r.target_id ? entryById.get(r.target_id) : undefined;
+        return {
+          ...base,
+          actor: base.actor ?? (entry?.guest_name ? { name: entry.guest_name, avatarUrl: null } : null),
+          excerpt: entry ? excerpt(entry.body) : null,
+          waiting: entry?.is_pending ?? false,
+          href: "/studio/guestbook",
+        };
+      }
+      case "new_enquiry": {
+        const enquiry = r.target_id ? enquiryById.get(r.target_id) : undefined;
+        return {
+          ...base,
+          actor: enquiry ? { name: enquiry.name, avatarUrl: null } : base.actor,
+          subject: enquiry?.artwork_title ?? null,
+          excerpt: enquiry ? excerpt(enquiry.message) : null,
+          href: "/studio/enquiries",
+        };
       }
       case "new_room": {
         const room = r.target_id ? roomById.get(r.target_id) : undefined;

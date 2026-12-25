@@ -26,14 +26,22 @@ export default function LoginForm({ next, footer }: { next?: string; footer?: Re
           defaultValue={state.values?.email}
           error={state.fields?.email}
         />
-        <Field
-          label="Password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-          error={state.fields?.password}
-        />
+        <div className="flex flex-col gap-3">
+          <Field
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            error={state.fields?.password}
+          />
+          <Link
+            href="/forgot"
+            className="self-end py-1 text-xs font-light text-bone/55 underline decoration-bone/20 underline-offset-4 transition-colors hover:text-gilt"
+          >
+            Forgotten your password?
+          </Link>
+        </div>
         <FormNotice>{state.message}</FormNotice>
         <button type="submit" disabled={pending} className="btn-primary justify-center disabled:opacity-70">
           {pending ? "Opening the doors…" : "Enter"}

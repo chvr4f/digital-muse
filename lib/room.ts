@@ -1,7 +1,7 @@
 /**
- * One exhibition room, shared by the 2D hanging plan, the 3D walk-through and
- * (later) the public museum. Units are metres; the entrance wall is at z = 0
- * and the room runs back to z = -DEPTH.
+ * An exhibition room, shared by the 2D hanging plan, the 3D walk-through and
+ * the public museum. Units are metres; the entrance wall is at z = 0 and the
+ * room runs back to z = -depth. This is the hall, the largest of three sizes:
  *
  *            back wall (5 slots)
  *        ┌──────────────────────┐ z = -22
@@ -47,17 +47,7 @@ export function isRoomStyle(value: unknown): value is RoomStyle {
   return ROOM_STYLES.some((s) => s.id === value);
 }
 
-export const ROOM = {
-  width: 14,
-  depth: 22,
-  height: 6,
-  doorWidth: 3,
-  doorHeight: 3.6,
-  /** Height of a picture's centre. */
-  hangY: 2.05,
-  /** Where visitors' eyes are. */
-  eyeY: 1.7,
-};
+export type RoomSize = "cabinet" | "gallery" | "hall";
 
 export type Wall = "left" | "back" | "right" | "entrance";
 
@@ -74,63 +64,162 @@ export type Slot = {
   along: number;
 };
 
-const HALF = ROOM.width / 2;
-const SIDE_Z = Array.from({ length: 7 }, (_, k) => -3 - k * 2.6); // -3 … -18.6
-const BACK_X = [-5, -2.5, 0, 2.5, 5];
-const ENTRANCE_X = [5.35, 2.85, -2.85, -5.35]; // as you face the entrance from inside: left to right
+/** One size of room: its measurements and the places on its walls. */
+export type RoomShape = {
+  id: RoomSize;
+  name: string;
+  blurb: string;
+  width: number;
+  depth: number;
+  height: number;
+  doorWidth: number;
+  doorHeight: number;
+  slots: Slot[];
+  /** Real length of each wall, for drawing them to scale. */
+  walls: Record<Wall, number>;
+  /** Each place's mirror image across the room's centre line (the middle of the back wall is its own). */
+  mirror: number[];
+  /** Where pictures go when the planned places are taken: see pickSlots. */
+  preference: number[];
+};
+
+/** Height of a picture's centre, and of visitors' eyes, in every room. */
+export const HANG_Y = 2.05;
+export const EYE_Y = 1.7;
+
+const range = (n: number) => Array.from({ length: n }, (_, k) => k);
+/** 0..n-1 from the middle out: 7 → 3, 2, 4, 1, 5, 0, 6. */
+const fromMiddle = (n: number) => range(n).sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2) || a - b);
 
 /**
- * The 23 wall slots in tour order: down the left wall, across the back,
- * up the right wall, then the entrance wall on the way out.
+ * Builds a room's wall places in tour order: down the left wall, across the
+ * back, up the right wall, then the entrance wall on the way out.
  */
-export const SLOTS: Slot[] = [
-  ...SIDE_Z.map((z) => ({
-    wall: "left" as const,
-    position: [-HALF, ROOM.hangY, z] as [number, number, number],
-    rotationY: Math.PI / 2,
-    maxWidth: 2.1,
-    maxHeight: 2.4,
-    along: (-z) / ROOM.depth, // facing the left wall, the entrance is on your left
-  })),
-  ...BACK_X.map((x) => ({
-    wall: "back" as const,
-    position: [x, ROOM.hangY, -ROOM.depth] as [number, number, number],
-    rotationY: 0,
-    maxWidth: 2.1,
-    maxHeight: 2.6,
-    along: (x + HALF) / ROOM.width,
-  })),
-  ...[...SIDE_Z].reverse().map((z) => ({
-    wall: "right" as const,
-    position: [HALF, ROOM.hangY, z] as [number, number, number],
-    rotationY: -Math.PI / 2,
-    maxWidth: 2.1,
-    maxHeight: 2.4,
-    along: 1 - (-z) / ROOM.depth,
-  })),
-  ...ENTRANCE_X.map((x) => ({
-    wall: "entrance" as const,
-    position: [x, ROOM.hangY, 0] as [number, number, number],
-    rotationY: Math.PI,
-    maxWidth: 1.9,
-    maxHeight: 2.2,
-    along: (HALF - x) / ROOM.width,
-  })),
-].map((slot, index) => ({ ...slot, index }));
+function shape(
+  room: Omit<RoomShape, "slots" | "walls" | "mirror" | "preference">,
+  /** z of the side walls' places from the door; x of the back wall's; x of the entrance wall's as you face it from inside. */
+  places: { side: number[]; back: number[]; entrance: number[] },
+): RoomShape {
+  const half = room.width / 2;
+  const side = { rotationY: Math.PI / 2, maxWidth: 2.1, maxHeight: 2.4 };
+  const slots: Slot[] = [
+    ...places.side.map((z) => ({
+      ...side,
+      wall: "left" as const,
+      position: [-half, HANG_Y, z] as [number, number, number],
+      along: -z / room.depth, // facing the left wall, the entrance is on your left
+    })),
+    ...places.back.map((x) => ({
+      wall: "back" as const,
+      position: [x, HANG_Y, -room.depth] as [number, number, number],
+      rotationY: 0,
+      maxWidth: 2.1,
+      maxHeight: 2.6,
+      along: (x + half) / room.width,
+    })),
+    ...[...places.side].reverse().map((z) => ({
+      ...side,
+      wall: "right" as const,
+      position: [half, HANG_Y, z] as [number, number, number],
+      rotationY: -Math.PI / 2,
+      along: 1 - -z / room.depth,
+    })),
+    ...places.entrance.map((x) => ({
+      wall: "entrance" as const,
+      position: [x, HANG_Y, 0] as [number, number, number],
+      rotationY: Math.PI,
+      maxWidth: 1.9,
+      maxHeight: 2.2,
+      along: (half - x) / room.width,
+    })),
+  ].map((slot, index) => ({ ...slot, index }));
 
-export const SLOTS_PER_ROOM = SLOTS.length;
+  const on = (wall: Wall) => slots.filter((s) => s.wall === wall).map((s) => s.index);
+  const mirror = slots.map((s) => {
+    const wall = s.wall === "left" ? "right" : s.wall === "right" ? "left" : s.wall;
+    const [x, , z] = s.position;
+    return slots.find((t) => t.wall === wall && Math.abs(t.position[0] + x) < 1e-6 && Math.abs(t.position[2] - z) < 1e-6)!.index;
+  });
+  const [left, back] = [on("left"), on("back")];
+  // the entrance wall, either side of the door: the inner pair, then the outer
+  const entrance = on("entrance").sort((a, b) => Math.abs(slots[a].position[0]) - Math.abs(slots[b].position[0]) || a - b);
+  return {
+    ...room,
+    slots,
+    walls: { left: room.depth, back: room.width, right: room.depth, entrance: room.width },
+    mirror,
+    preference: [
+      ...fromMiddle(back.length).map((k) => back[k]),
+      ...fromMiddle(left.length).flatMap((k) => [left[k], mirror[left[k]]]),
+      ...entrance,
+    ],
+  };
+}
 
-const LEFT = SLOTS.filter((s) => s.wall === "left").map((s) => s.index); // from the door to the back
-const BACK = SLOTS.filter((s) => s.wall === "back").map((s) => s.index); // left to right
-/** Each place's mirror image across the room's centre line (the middle of the back wall is its own). */
-const MIRROR = SLOTS.map((s) => {
-  const wall = s.wall === "left" ? "right" : s.wall === "right" ? "left" : s.wall;
-  const [x, , z] = s.position;
-  return SLOTS.find((t) => t.wall === wall && Math.abs(t.position[0] + x) < 1e-6 && Math.abs(t.position[2] - z) < 1e-6)!.index;
-});
-const facing = (left: number) => MIRROR[left];
-/** The entrance wall, either side of the door: the inner pair, then the outer. */
-const ENTRANCE = [20, 21, 19, 22];
+/**
+ * The three sizes. Keep the number of places in step with room_places() in the SQL migration.
+ * The hall is the first room Muse ever had: its places keep their numbers, which rooms in the
+ * database refer to.
+ */
+export const ROOM_SHAPES: Record<RoomSize, RoomShape> = {
+  cabinet: shape(
+    {
+      id: "cabinet",
+      name: "Cabinet",
+      blurb: "Small and close. A handful of works fills it.",
+      width: 8,
+      depth: 8,
+      height: 5,
+      doorWidth: 2.4,
+      doorHeight: 3,
+    },
+    { side: [-2.55, -5.45], back: [-2.5, 0, 2.5], entrance: [] },
+  ),
+  gallery: shape(
+    {
+      id: "gallery",
+      name: "Gallery",
+      blurb: "Room for a series, with space to step back.",
+      width: 10,
+      depth: 13,
+      height: 5.4,
+      doorWidth: 2.8,
+      doorHeight: 3.3,
+    },
+    { side: [-2.6, -5.2, -7.8, -10.4], back: [-3, 0, 3], entrance: [3.25, -3.25] },
+  ),
+  hall: shape(
+    {
+      id: "hall",
+      name: "Hall",
+      blurb: "The full architecture, for a large show.",
+      width: 14,
+      depth: 22,
+      height: 6,
+      doorWidth: 3,
+      doorHeight: 3.6,
+    },
+    { side: range(7).map((k) => -3 - k * 2.6), back: [-5, -2.5, 0, 2.5, 5], entrance: [5.35, 2.85, -2.85, -5.35] },
+  ),
+};
+
+export const ROOM_SIZES = Object.values(ROOM_SHAPES);
+/** The most places any room has. */
+export const MOST_PLACES = Math.max(...ROOM_SIZES.map((r) => r.slots.length));
+
+export function isRoomSize(value: unknown): value is RoomSize {
+  return typeof value === "string" && Object.hasOwn(ROOM_SHAPES, value);
+}
+
+/** The shape of a room; anything unknown is a hall, as every room was before sizes. */
+export function roomShape(size: string | null | undefined): RoomShape {
+  return isRoomSize(size) ? ROOM_SHAPES[size] : ROOM_SHAPES.hall;
+}
+
+/** The smallest room that takes `count` pictures. */
+export function sizeFor(count: number): RoomSize {
+  return ROOM_SIZES.find((r) => r.slots.length >= count)?.id ?? "hall";
+}
 
 /** `n` of a wall's `length` places, spread evenly and symmetrically about its middle. */
 function spread(n: number, length: number): number[] {
@@ -142,25 +231,18 @@ function spread(n: number, length: number): number[] {
  * the middle, two either side of it…), then the side walls in facing pairs,
  * spread along them, and the entrance wall last.
  */
-function plan(count: number): number[] {
-  const back = Math.min(count, BACK.length);
-  const sides = Math.min(count - back, LEFT.length * 2);
-  const left = spread(Math.ceil(sides / 2), LEFT.length).map((k) => LEFT[k]);
-  const right = spread(Math.floor(sides / 2), LEFT.length).map((k) => facing(LEFT[k]));
+function plan({ slots, mirror, preference }: RoomShape, count: number): number[] {
+  const back = slots.filter((s) => s.wall === "back").map((s) => s.index);
+  const left = slots.filter((s) => s.wall === "left").map((s) => s.index);
+  const onBack = Math.min(count, back.length);
+  const onSides = Math.min(count - onBack, left.length * 2);
   return [
-    ...spread(back, BACK.length).map((k) => BACK[k]),
-    ...left,
-    ...right,
-    ...ENTRANCE.slice(0, Math.max(0, count - back - sides)),
+    ...spread(onBack, back.length).map((k) => back[k]),
+    ...spread(Math.ceil(onSides / 2), left.length).map((k) => left[k]),
+    ...spread(Math.floor(onSides / 2), left.length).map((k) => mirror[left[k]]),
+    ...preference.filter((i) => slots[i].wall === "entrance").slice(0, Math.max(0, count - onBack - onSides)),
   ];
 }
-
-/** Where pictures go when the planned places are taken: the back wall from the middle out, then the sides in pairs from their middle out, then the entrance. */
-const PREFERENCE = [
-  ...[2, 1, 3, 0, 4].map((k) => BACK[k]),
-  ...[3, 2, 4, 1, 5, 0, 6].flatMap((k) => [LEFT[k], facing(LEFT[k])]),
-  ...ENTRANCE,
-];
 
 /**
  * Which free slots `count` new pictures should go to, in tour order. First the
@@ -169,23 +251,34 @@ const PREFERENCE = [
  * is centred on the back wall and balanced left and right. Places already
  * taken push the rest to the best free ones. Returns at most as many as are free.
  */
-export function pickSlots(count: number, taken: Iterable<number> = []): number[] {
+export function pickSlots(count: number, taken: Iterable<number> = [], room: RoomShape = ROOM_SHAPES.hall): number[] {
   if (count <= 0) return [];
+  const { slots, mirror, preference } = room;
   const used = new Set(taken);
   const picked: number[] = [];
-  for (const i of PREFERENCE) {
+  for (const i of preference) {
     if (picked.length >= count) break;
-    if (!used.has(i) && MIRROR[i] !== i && used.has(MIRROR[i])) picked.push(i);
+    if (!used.has(i) && mirror[i] !== i && used.has(mirror[i])) picked.push(i);
   }
-  for (const i of plan(Math.min(SLOTS.length, used.size + count))) {
+  for (const i of plan(room, Math.min(slots.length, used.size + count))) {
     if (picked.length >= count) break;
     if (!used.has(i) && !picked.includes(i)) picked.push(i);
   }
-  for (const i of PREFERENCE) {
+  for (const i of preference) {
     if (picked.length >= count) break;
     if (!used.has(i) && !picked.includes(i)) picked.push(i);
   }
   return picked.sort((a, b) => a - b);
+}
+
+/**
+ * The same hang in a room of another size: every piece keeps its turn in the tour, on the
+ * places a room of that size would use. Null when they don't all fit.
+ */
+export function refit<T extends { slot: number }>(hung: T[], to: RoomShape): T[] | null {
+  if (hung.length > to.slots.length) return null;
+  const places = pickSlots(hung.length, [], to);
+  return [...hung].sort((a, b) => a.slot - b.slot).map((h, i) => ({ ...h, slot: places[i] }));
 }
 
 /**
@@ -213,14 +306,6 @@ export const WALL_LABELS: Record<Wall, string> = {
   entrance: "Entrance wall",
 };
 
-/** Real length of each wall, for drawing them to scale. */
-export const WALL_LENGTH: Record<Wall, number> = {
-  left: ROOM.depth,
-  back: ROOM.width,
-  right: ROOM.depth,
-  entrance: ROOM.width,
-};
-
 /** Where a visitor stands and how they look: x across the room, y eye height, z along it; yaw 0 looks towards the back wall. */
 export type Viewpoint = { x: number; y: number; z: number; yaw: number; pitch: number };
 
@@ -232,26 +317,32 @@ const clampTo = (value: number, min: number, max: number) => Math.min(max, Math.
  * a screen `aspect` wide, and never further than the room allows. The frame (8 cm
  * a side at most) and the label to its right are as RoomScene draws them.
  */
-export function viewpointFor(slot: Slot, size: { width: number; height: number }, aspect: number, fov: number): Viewpoint {
+export function viewpointFor(
+  slot: Slot,
+  size: { width: number; height: number },
+  aspect: number,
+  fov: number,
+  room: RoomShape = ROOM_SHAPES.hall,
+): Viewpoint {
   const tan = Math.tan((fov * Math.PI) / 360);
   const left = size.width / 2 + 0.08;
   const right = size.width / 2 + 0.55;
   const fill = 0.7;
   const fit = Math.max((size.height + 0.16) / 2 / tan, (left + right) / 2 / (tan * Math.max(0.3, aspect))) / fill;
   const across = slot.wall === "left" || slot.wall === "right";
-  const distance = clampTo(fit, 1.8, across ? ROOM.width - 3 : ROOM.depth - 8);
+  const distance = clampTo(fit, 1.8, across ? room.width - 3 : Math.max(room.depth - 8, room.depth * 0.6));
   // the wall's outward normal and its rightward direction, as a visitor facing it sees them
   const r = slot.rotationY;
   const shift = (right - left) / 2; // centre the picture and its label together
   const [px, , pz] = slot.position;
   // eyes nearly level with the picture, so its frame stays square rather than leaning in at the top;
   // a touch below its centre, which sets it a little high, clear of the controls along the bottom
-  const y = ROOM.hangY - 0.12;
+  const y = HANG_Y - 0.12;
   return {
-    x: clampTo(px + Math.sin(r) * distance + Math.cos(r) * shift, -HALF + 0.6, HALF - 0.6),
+    x: clampTo(px + Math.sin(r) * distance + Math.cos(r) * shift, -room.width / 2 + 0.6, room.width / 2 - 0.6),
     y,
-    z: clampTo(pz + Math.cos(r) * distance - Math.sin(r) * shift, -ROOM.depth + 0.6, -0.6),
+    z: clampTo(pz + Math.cos(r) * distance - Math.sin(r) * shift, -room.depth + 0.6, -0.6),
     yaw: r,
-    pitch: Math.max(0, Math.atan2(ROOM.hangY - y, distance) - 0.05),
+    pitch: Math.max(0, Math.atan2(HANG_Y - y, distance) - 0.05),
   };
 }

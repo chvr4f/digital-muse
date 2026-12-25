@@ -1,13 +1,18 @@
 "use client";
 
-import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
-import { updateArtwork } from "@/app/studio/actions";
+import { useEffect, useId, useState, type FormEvent, type KeyboardEvent } from "react";
+import { removeArtworkAudio, setArtworkAudio, updateArtwork } from "@/app/studio/actions";
 import type { StudioArtwork } from "@/app/studio/types";
+import { CURRENCIES, type Currency } from "@/lib/money";
+import { TRANSCRIPT_MAX } from "@/lib/limits";
 import type { PlanSlug } from "@/lib/plans";
+import { readSize, sizeText, type Units } from "@/lib/units";
+import { uploadObject } from "@/lib/upload";
+import { useUnsaved } from "@/lib/useUnsaved";
 import { FormNotice } from "@/components/auth/fields";
 import LabelSuggest, { SUGGEST_PRIVACY, type SuggestField } from "@/components/ai/LabelSuggest";
 import { CloseButton } from "@/components/ui/Dialog";
-import { useRefreshNudge } from "./RefreshNudge";
+import AudioPanel, { type AudioChange } from "./AudioPanel";
 import { Switch, Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
 const asText = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v));
@@ -29,39 +34,85 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 /** Every field of one artwork, in the edit drawer. */
 export default function ArtworkForm({
   artwork,
+  userId,
   plan,
   allTags,
   ai,
+  currency,
+  units,
+  onDirty,
   onClose,
   onSaved,
   onDelete,
 }: {
   artwork: StudioArtwork;
+  userId: string;
   plan: PlanSlug;
   allTags: string[];
   ai: boolean;
+  /** How the museum writes prices and sizes. */
+  currency: Currency;
+  units: Units;
+  /** Says whether the form holds changes nobody has saved. */
+  onDirty: (dirty: boolean) => void;
   onClose: () => void;
-  onSaved: (artwork: StudioArtwork) => void;
+  /** Saved; `whole` is false when the recording didn't make it and the form stays open. */
+  onSaved: (artwork: StudioArtwork, whole: boolean) => void;
   onDelete: () => void;
 }) {
   const uid = useId();
-  const [draft, setDraft] = useState({
+  const start = {
     title: asText(artwork.title),
     year: asText(artwork.year),
     medium: asText(artwork.medium),
-    width_cm: asText(artwork.width_cm),
-    height_cm: asText(artwork.height_cm),
+    width_cm: sizeText(artwork.width_cm, units),
+    height_cm: sizeText(artwork.height_cm, units),
     story: asText(artwork.story),
+    transcript: asText(artwork.transcript),
     price: asText(artwork.price),
-  });
+  };
+  const [draft, setDraft] = useState(start);
   const [tags, setTags] = useState<string[]>(artwork.tags);
   const [tagInput, setTagInput] = useState("");
   const [palette, setPalette] = useState<string[]>(artwork.palette);
   const [forSale, setForSale] = useState(artwork.for_sale);
+  const [sold, setSold] = useState(artwork.sold_at !== null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const afterSave = useRefreshNudge();
   const [saving, setSaving] = useState(false);
+  /** What Save does with the audio guide, and how much of it has gone up. */
+  const [audio, setAudio] = useState<AudioChange | null>(null);
+  const [sent, setSent] = useState<number | null>(null);
+
+  const changed =
+    (Object.keys(start) as (keyof typeof start)[]).some((key) => draft[key] !== start[key]) ||
+    tagInput.trim() !== "" ||
+    tags.join() !== artwork.tags.join() ||
+    palette.join() !== artwork.palette.join() ||
+    forSale !== artwork.for_sale ||
+    sold !== (artwork.sold_at !== null) ||
+    audio !== null;
+  useUnsaved(changed && !saving);
+  useEffect(() => {
+    onDirty(changed);
+    return () => onDirty(false);
+  });
+
+  // a recording that wasn't kept is let go of
+  const localUrl = audio?.kind === "new" ? audio.url : null;
+  useEffect(() => {
+    if (localUrl) return () => URL.revokeObjectURL(localUrl);
+  }, [localUrl]);
+
+  /** Sends the audio guide's change up; the piece as it then is, or what went wrong. */
+  const saveAudio = async (change: AudioChange) => {
+    if (change.kind === "remove") return removeArtworkAudio(artwork.id);
+    const file = crypto.randomUUID();
+    const total = change.blob.size;
+    setSent(0);
+    await uploadObject(`${userId}/${file}.${change.ext}`, change.blob, (n) => setSent(Math.min(1, n / total)), undefined, "audio");
+    return setArtworkAudio({ id: artwork.id, file, ext: change.ext, seconds: change.seconds });
+  };
 
   const set = (key: keyof typeof draft) => (value: string) => setDraft((d) => ({ ...d, [key]: value }));
 
@@ -93,21 +144,39 @@ export default function ArtworkForm({
       title: draft.title,
       year,
       medium: draft.medium,
-      width_cm: toNumber(draft.width_cm),
-      height_cm: toNumber(draft.height_cm),
+      width_cm: readSize(draft.width_cm, artwork.width_cm, units),
+      height_cm: readSize(draft.height_cm, artwork.height_cm, units),
       story: draft.story,
+      transcript: draft.transcript,
       tags: finalTags,
       palette,
       price: toNumber(draft.price),
       for_sale: forSale,
-    }).finally(() => setSaving(false));
-    if (result.ok) {
-      afterSave();
-      onSaved(result.artwork);
+      sold,
+    })
+      .catch(() => ({ ok: false as const, error: "Couldn't reach the studio. Check your connection and try again." }));
+    if (!result.ok) {
+      setSaving(false);
+      if ("fields" in result && result.fields) setErrors(result.fields);
+      setFormError(result.error);
       return;
     }
-    if ("fields" in result && result.fields) setErrors(result.fields);
-    setFormError(result.error);
+    if (!audio) {
+      setSaving(false);
+      onSaved(result.artwork, true);
+      return;
+    }
+    // the words are in; now the voice
+    const voice = await saveAudio(audio).catch(() => ({ ok: false as const, error: "The upload didn't finish." }));
+    setSaving(false);
+    setSent(null);
+    if (voice.ok) {
+      setAudio(null);
+      onSaved(voice.artwork, true);
+      return;
+    }
+    onSaved(result.artwork, false);
+    setFormError(`Everything is saved except the recording. ${voice.error} Save again to retry.`);
   };
 
   const input = (key: keyof typeof draft, label: string, extra: Record<string, unknown> = {}) => {
@@ -177,10 +246,10 @@ export default function ArtworkForm({
         </div>
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-6">
-            {input("width_cm", "Width (cm)", { placeholder: "80", inputMode: "decimal" })}
-            {input("height_cm", "Height (cm)", { placeholder: "60", inputMode: "decimal" })}
+            {input("width_cm", `Width (${units})`, { placeholder: units === "in" ? "31.5" : "80", inputMode: "decimal" })}
+            {input("height_cm", `Height (${units})`, { placeholder: units === "in" ? "23.6" : "60", inputMode: "decimal" })}
           </div>
-          <p className="text-xs font-light text-bone/55">Add the size and the piece hangs at its real scale.</p>
+          <p className="text-xs font-light text-bone/55">Add the size and the piece hangs at its real scale, and visitors can see it on their own wall.</p>
         </div>
 
         <div className="flex flex-col gap-2">
@@ -202,6 +271,42 @@ export default function ArtworkForm({
             <span className="ml-auto text-[0.75rem] text-bone/30">{draft.story.length} / 5000</span>
           </div>
         </div>
+
+        <AudioPanel
+          title={draft.title || "Untitled"}
+          saved={artwork.audio_url && artwork.audio_seconds ? { url: artwork.audio_url, seconds: artwork.audio_seconds } : null}
+          change={audio}
+          onChange={setAudio}
+        />
+        {audio?.kind === "new" || (artwork.audio_url && audio?.kind !== "remove") || draft.transcript ? (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-baseline justify-between gap-4">
+              <label htmlFor={`${uid}-transcript`} className={fieldLabel}>
+                Transcript
+              </label>
+              {!draft.transcript.trim() && draft.story.trim() ? (
+                <button type="button" onClick={() => set("transcript")(draft.story)} className={textButton}>
+                  Start from the story
+                </button>
+              ) : null}
+            </div>
+            <textarea
+              id={`${uid}-transcript`}
+              value={draft.transcript}
+              onChange={(e) => set("transcript")(e.target.value)}
+              rows={4}
+              maxLength={TRANSCRIPT_MAX}
+              placeholder="What you say in the recording."
+              aria-invalid={errors.transcript ? true : undefined}
+              aria-describedby={`${uid}-transcript-hint`}
+              className={`${inputClass} resize-y leading-relaxed`}
+            />
+            <p id={`${uid}-transcript-hint`} className="text-xs font-light text-bone/55">
+              For visitors who can&apos;t hear it, or would rather read.
+            </p>
+            <FieldError id={`${uid}-transcript-error`} message={errors.transcript} />
+          </div>
+        ) : null}
 
         <div className="flex flex-col gap-3">
           <label htmlFor={`${uid}-tags`} className={fieldLabel}>
@@ -287,11 +392,17 @@ export default function ArtworkForm({
             label="For sale"
             hint={
               plan === "patron"
-                ? "Visitors see its price and an Enquire link that writes to you."
-                : "Marked for sale now. Visitors see its price and an Enquire link once you're on Patron."
+                ? "Visitors see its price and can write to you about it."
+                : "Marked for sale now. Visitors see its price and can write to you about it once you're on Patron."
             }
           />
-          {input("price", "Price (US dollars)", { placeholder: "1200", inputMode: "decimal" })}
+          {input("price", `Price (${CURRENCIES.find((c) => c.code === currency)?.name ?? currency})`, { placeholder: "1200", inputMode: "decimal" })}
+          <Switch
+            checked={sold}
+            onClick={() => setSold((v) => !v)}
+            label="Sold"
+            hint="A red dot hangs beside it. The price is taken down and it can't be enquired about."
+          />
         </div>
       </div>
 
@@ -306,7 +417,7 @@ export default function ArtworkForm({
               Cancel
             </button>
             <button type="submit" disabled={saving} className="btn-primary btn-compact disabled:opacity-60">
-              {saving ? "Saving…" : "Save"}
+              {sent !== null ? `Sending ${Math.round(sent * 100)}%` : saving ? "Saving…" : "Save"}
             </button>
           </div>
         </div>

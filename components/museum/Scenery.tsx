@@ -3,11 +3,11 @@
 import { Suspense, use, useEffect, useMemo } from "react";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
-import { ROOM, type RoomStyle } from "@/lib/room";
+import { ROOM_SHAPES, type RoomShape, type RoomStyle } from "@/lib/room";
 import { RoomLighting, WALL_T, noRaycast, usePoolTexture } from "@/components/room/RoomScene";
 import { LOOKS, getSurfaces, trim } from "@/components/room/looks";
 import { frameGoldMaterial, useShadowTexture } from "@/components/scene/Paintings";
-import { PicturePlaceholder, useImageTexture } from "@/components/scene/SectionAssets";
+import { PictureSlot, useImageTexture } from "@/components/scene/SectionAssets";
 import { drawLettering, loadFonts, type LetterLine } from "./lettering";
 
 /** Lettering colours that read on each style's walls. */
@@ -70,24 +70,28 @@ function Wash({ style, width, height, position }: { style: RoomStyle; width: num
   );
 }
 
+/** How far the halls in front of doors run back, whatever the room behind the door measures. */
+const HALL_DEPTH = ROOM_SHAPES.hall.depth;
+
 /**
  * The hall in front of a wall whose face is at z = `face`: floor, side walls and
- * ceiling, the size of a room so every surface keeps its pattern's scale.
+ * ceiling, as wide and high as the room the wall belongs to.
  */
-function Hall({ style, face }: { style: RoomStyle; face: number }) {
-  const surfaces = getSurfaces(style);
-  const z = face + ROOM.depth / 2;
+function Hall({ style, room, face }: { style: RoomStyle; room: RoomShape; face: number }) {
+  const { width, height } = room;
+  const surfaces = getSurfaces(style, { width, height, depth: HALL_DEPTH });
+  const z = face + HALL_DEPTH / 2;
   return (
     <group>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, z]} material={surfaces.floor}>
-        <planeGeometry args={[ROOM.width, ROOM.depth]} />
+        <planeGeometry args={[width, HALL_DEPTH]} />
       </mesh>
-      <mesh rotation-x={Math.PI / 2} position={[0, ROOM.height, z]} material={surfaces.ceiling}>
-        <planeGeometry args={[ROOM.width, ROOM.depth]} />
+      <mesh rotation-x={Math.PI / 2} position={[0, height, z]} material={surfaces.ceiling}>
+        <planeGeometry args={[width, HALL_DEPTH]} />
       </mesh>
       {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * (ROOM.width / 2 + WALL_T / 2), ROOM.height / 2, z]} material={surfaces.sideWall}>
-          <boxGeometry args={[WALL_T, ROOM.height, ROOM.depth]} />
+        <mesh key={s} position={[s * (width / 2 + WALL_T / 2), height / 2, z]} material={surfaces.sideWall}>
+          <boxGeometry args={[WALL_T, height, HALL_DEPTH]} />
         </mesh>
       ))}
     </group>
@@ -98,12 +102,22 @@ function Hall({ style, face }: { style: RoomStyle; face: number }) {
  * Outside a room's door: the hall you stand in and the lettering above the
  * door (the room's entrance wall itself is part of RoomScene).
  */
-export function Forecourt({ style, lines, width }: { style: RoomStyle; lines: LetterLine[]; width: number }) {
+export function Forecourt({
+  style,
+  room,
+  lines,
+  width,
+}: {
+  style: RoomStyle;
+  room: RoomShape;
+  lines: LetterLine[];
+  width: number;
+}) {
   const face = WALL_T; // the entrance wall's outer face
-  const y = ROOM.doorHeight + (ROOM.height - ROOM.doorHeight) / 2;
+  const y = room.doorHeight + (room.height - room.doorHeight) / 2;
   return (
     <group>
-      <Hall style={style} face={face} />
+      <Hall style={style} room={room} face={face} />
       <Wash style={style} width={width + 3} height={3.4} position={[0, y + 0.1, face + 0.01]} />
       <Suspense fallback={null}>
         <Lettering lines={lines} width={width} position={[0, y, face + 0.02]} />
@@ -138,9 +152,9 @@ function Portrait({ url, size, position }: { url: string; size: number; position
         <mesh material={frameGoldMaterial} position-z={0.005}>
           <boxGeometry args={[size + 0.04, size + 0.04, 0.08]} />
         </mesh>
-        <Suspense fallback={<PicturePlaceholder width={size} height={size} z={0.052} />}>
+        <PictureSlot url={url} width={size} height={size} z={0.052}>
           <PortraitSurface url={url} size={size} />
-        </Suspense>
+        </PictureSlot>
       </group>
     </group>
   );
@@ -161,18 +175,19 @@ export function EndHall({
   width: number;
   portrait: string | null;
 }) {
-  const surfaces = getSurfaces(style);
+  const room = ROOM_SHAPES.hall;
+  const surfaces = getSurfaces(style, room);
   const letteringY = portrait ? 4.35 : 3.1;
   return (
     <>
       {/* the room's fills, moved in front of this wall */}
-      <RoomLighting style={style} fills={[4, 12]} />
-      <Hall style={style} face={0} />
-      <mesh position={[0, ROOM.height / 2, -WALL_T / 2]} material={surfaces.endWall}>
-        <boxGeometry args={[ROOM.width, ROOM.height, WALL_T]} />
+      <RoomLighting style={style} room={room} fills={[4, 12]} />
+      <Hall style={style} room={room} face={0} />
+      <mesh position={[0, room.height / 2, -WALL_T / 2]} material={surfaces.endWall}>
+        <boxGeometry args={[room.width, room.height, WALL_T]} />
       </mesh>
       <mesh position={[0, 0.07, 0.02]} material={trim.shadowGap}>
-        <boxGeometry args={[ROOM.width, 0.14, 0.04]} />
+        <boxGeometry args={[room.width, 0.14, 0.04]} />
       </mesh>
       <Wash style={style} width={width + 3} height={portrait ? 6 : 3.6} position={[0, portrait ? 3.2 : letteringY, 0.01]} />
       <Suspense fallback={null}>

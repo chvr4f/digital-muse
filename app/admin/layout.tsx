@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import AdminNav from "@/components/admin/AdminNav";
 import SignOutButton from "@/components/member/SignOutButton";
 import SiteFooter from "@/components/ui/SiteFooter";
 import { requireAdmin } from "./data";
 
-export const metadata: Metadata = { title: { default: "Moderation", template: "%s · Muse" }, robots: { index: false } };
+export const metadata: Metadata = { title: { default: "Back room", template: "%s · Muse" }, robots: { index: false } };
 
 /**
  * Muse's own back room: the skylight, the wordmark, a way back to the member's page.
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: { default: "Moderation", template: "%
  * a real 404 (once a loading screen has streamed, the status can't change).
  */
 export default async function AdminLayout({ children }: { children: ReactNode }) {
-  await requireAdmin("/admin/reports");
+  await requireAdmin("/admin");
   return (
     <div className="relative isolate flex min-h-screen flex-col">
       <div aria-hidden className="skylight fixed inset-0 -z-10" />
@@ -21,7 +22,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         <Link href="/" className="font-display text-2xl tracking-[0.32em] text-bone">
           MUSE
         </Link>
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-2">
+          <AdminNav />
           <Link href="/me" className="nav-link text-[0.625rem] uppercase tracking-[0.3em] text-bone/70">
             Your account
           </Link>

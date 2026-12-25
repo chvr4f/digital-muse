@@ -48,6 +48,36 @@ export const joinSchema = z.object({
 
 export const resendSchema = z.object({ email, next: z.string().optional() });
 
+/** Asks for a link to choose a new password. */
+export const forgotSchema = z.object({ email });
+
+const newPassword = z
+  .string()
+  .min(8, "Use at least 8 characters.")
+  .max(72, "Keep your password under 72 characters.");
+
+const matching = <T extends { password: string; confirm: string }>(value: T, ctx: z.RefinementCtx) => {
+  if (value.password !== value.confirm) {
+    ctx.addIssue({ code: "custom", path: ["confirm"], message: "The two passwords don't match." });
+  }
+};
+
+/** A new password, typed twice: on the page the emailed link opens. */
+export const newPasswordSchema = z.object({ password: newPassword, confirm: z.string().max(200) }).superRefine(matching);
+
+/** A new password from inside the account: the current one first. */
+export const changePasswordSchema = z
+  .object({ current: z.string().min(1, "Enter your current password.").max(72), password: newPassword, confirm: z.string().max(200) })
+  .superRefine(matching);
+
+export const changeEmailSchema = z.object({ email, current: z.string().max(72).optional().default("") });
+
+/** Closing the account: the member's own email typed out, and their password if they have one. */
+export const deleteAccountSchema = z.object({
+  typed: z.string().trim().toLowerCase().min(1, "Type your email address to confirm."),
+  current: z.string().max(72).optional().default(""),
+});
+
 export const oauthSchema = z.object({
   next: z.string().optional(),
   plan: z.enum(["resident", "curator", "patron"]).optional().catch(undefined),

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import AudioGuide, { type Recording } from "./AudioGuide";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -17,6 +18,9 @@ export type ViewerPiece = {
   /** The curator's note for the piece in this room, above the artist's story. */
   note?: string | null;
   story?: string | null;
+  /** The artist's recording about it; `listening` starts it at once. */
+  audio?: Recording | null;
+  listening?: boolean;
   /** Links under the story (acquire, buy…). */
   actions?: ReactNode;
 };
@@ -146,6 +150,7 @@ export default function ArtworkViewer({ piece, onClose }: { piece: ViewerPiece |
                   <p className="mt-3 text-xs uppercase tracking-[0.2em] text-bone/70">{piece.medium}</p>
                 ) : null}
                 <div className="gilt-rule my-7 w-20" />
+                {piece.audio ? <AudioGuide recording={piece.audio} title={piece.title} startNow={piece.listening} className="mb-7" /> : null}
                 {piece.note ? (
                   <div className="mb-7">
                     <p className="mb-2 text-xs uppercase tracking-[0.2em] text-bone/70">Curator&apos;s note</p>

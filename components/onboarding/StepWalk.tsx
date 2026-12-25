@@ -1,19 +1,10 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { isRoomStyle } from "@/lib/room";
+import { isRoomStyle, roomShape } from "@/lib/room";
+import Room3D from "@/components/room/Room3D";
 import type { RoomPictureData } from "@/components/room/RoomScene";
 import { STEP_COUNT, STEPS } from "./ui";
 import type { StepProps } from "./Wizard";
-
-const RoomCanvas = dynamic(() => import("@/components/room/RoomCanvas"), {
-  ssr: false,
-  loading: () => (
-    <div className="flex h-full w-full items-center justify-center bg-ink">
-      <p className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/55 motion-safe:animate-pulse">Opening the room…</p>
-    </div>
-  ),
-});
 
 export default function StepWalk({ museum, artworks, rooms, placements, go, busy }: StepProps) {
   const savedStyle = museum?.room_style;
@@ -40,7 +31,7 @@ export default function StepWalk({ museum, artworks, rooms, placements, go, busy
 
   return (
     <div className="relative h-full w-full">
-      <RoomCanvas style={style} pictures={pictures} label={`${museum?.name ?? "Your museum"}, ${room?.name ?? "first room"}`} />
+      <Room3D style={style} size={roomShape(room?.size).id} pictures={pictures} label={`${museum?.name ?? "Your museum"}, ${room?.name ?? "first room"}`} />
 
       {/* title, under the header */}
       <div className="pointer-events-none absolute left-6 top-(--header-h) max-w-sm md:left-12">

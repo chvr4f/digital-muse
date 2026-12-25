@@ -94,3 +94,40 @@ export function GuestbookSkeleton() {
     </Frame>
   );
 }
+
+export function ListSkeleton() {
+  return (
+    <Frame label="Loading">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className={`h-32 ${block}`} />
+      ))}
+    </Frame>
+  );
+}
+
+export function VisitorsSkeleton() {
+  return (
+    <Frame label="Loading your visitors">
+      <div className="h-10 w-64 rounded-sm bg-bone/5" />
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((i) => (
+          <div key={i} className={`h-32 ${block}`} />
+        ))}
+      </div>
+      <div className={`h-80 ${block}`} />
+      <div className={`h-64 ${block}`} />
+    </Frame>
+  );
+}
+
+export function ShareSkeleton() {
+  return (
+    <Frame label="Loading your share kit">
+      <div className={`h-44 ${block}`} />
+      <div className="grid gap-4 md:grid-cols-2">
+        <div className={`h-56 ${block}`} />
+        <div className={`h-56 ${block}`} />
+      </div>
+    </Frame>
+  );
+}

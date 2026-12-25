@@ -5,10 +5,10 @@ import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import { drawLettering, loadFonts } from "@/components/museum/lettering";
 import { Environment, Lightformer } from "@react-three/drei";
-import { ROOM, SLOTS, pictureSize, type RoomStyle } from "@/lib/room";
+import { ROOM_SHAPES, pictureSize, type RoomShape, type RoomStyle } from "@/lib/room";
 import { frameGoldMaterial, frameMaterial, useShadowTexture } from "@/components/scene/Paintings";
-import { PicturePlaceholder, useImageTexture } from "@/components/scene/SectionAssets";
-import { LOOKS, getSurfaces, trim, type Look } from "./looks";
+import { PictureSlot, useImageTexture } from "@/components/scene/SectionAssets";
+import { LOOKS, fillsFor, getSurfaces, labelMaterial, trim, type Look } from "./looks";
 
 /** One picture to hang: an image and the slot it goes in. */
 export type RoomPictureData = {
@@ -21,10 +21,14 @@ export type RoomPictureData = {
   heightCm?: number | null;
   /** What the label beside it says, as in a museum: the title, then the year and medium. Without one the label stays blank. */
   label?: { title: string; line: string | null };
+  /** A red dot on the label. */
+  sold?: boolean;
 };
 
 /** The wall label: a card beside the frame's lower right corner. */
 const PLATE = { width: 0.4, height: 0.18 };
+/** The dot a gallery sticks beside a label when the piece has sold. */
+const SOLD_RED = "#b3261e";
 /** Label print is read from a step away, so it gets far more pixels per metre than wall lettering. */
 const PLATE_PPM = 1400;
 
@@ -66,7 +70,6 @@ function PlateText({ title, line }: { title: string; line: string | null }) {
   );
 }
 
-const HALF_W = ROOM.width / 2;
 export const WALL_T = 0.5;
 
 /** For meshes a click should pass through (light pools, shadows, labels): only walls and pictures stop it. */
@@ -126,8 +129,8 @@ function PictureSurface({ url, width, height, glow }: { url: string; width: numb
   );
 }
 
-function RoomPicture({ picture, look, pool }: { picture: RoomPictureData; look: Look; pool: THREE.Texture }) {
-  const slot = SLOTS[picture.slot];
+function RoomPicture({ picture, look, pool, room }: { picture: RoomPictureData; look: Look; pool: THREE.Texture; room: RoomShape }) {
+  const slot = room.slots[picture.slot];
   const shadow = useShadowTexture();
   if (!slot) return null;
   const { width, height } = pictureSize(slot, picture.aspect, { width: picture.widthCm ?? null, height: picture.heightCm ?? null });
@@ -165,18 +168,24 @@ function RoomPicture({ picture, look, pool }: { picture: RoomPictureData; look: 
             <boxGeometry args={[width + 0.05, height + 0.05, 0.08]} />
           </mesh>
         )}
-        <Suspense fallback={<PicturePlaceholder width={width} height={height} z={0.052} />}>
+        <PictureSlot url={picture.url} width={width} height={height} z={0.052}>
           <PictureSurface url={picture.url} width={width} height={height} glow={look.pictureGlow} />
-        </Suspense>
+        </PictureSlot>
         {/* wall label */}
         <group position={[width / 2 + border / 2 + 0.33, -height / 2 + 0.2, 0]}>
-          <mesh material={trim.label} raycast={noRaycast}>
+          <mesh material={labelMaterial(look)} raycast={noRaycast}>
             <planeGeometry args={[PLATE.width, PLATE.height]} />
           </mesh>
           {picture.label ? (
             <Suspense fallback={null}>
               <PlateText title={picture.label.title} line={picture.label.line} />
             </Suspense>
+          ) : null}
+          {picture.sold ? (
+            <mesh position={[PLATE.width / 2 + 0.06, PLATE.height / 2 - 0.03, 0.002]} raycast={noRaycast}>
+              <circleGeometry args={[0.028, 24]} />
+              <meshBasicMaterial color={SOLD_RED} toneMapped={false} polygonOffset polygonOffsetFactor={-4} />
+            </mesh>
           ) : null}
         </group>
       </group>
@@ -185,7 +194,18 @@ function RoomPicture({ picture, look, pool }: { picture: RoomPictureData; look: 
 }
 
 /** Walnut panelling to dado height, with a bronze rail, along one wall. */
-function Wainscot({ length, position, rotationY }: { length: number; position: [number, number, number]; rotationY: number }) {
+function Wainscot({
+  length,
+  height,
+  position,
+  rotationY,
+}: {
+  length: number;
+  /** The wall's height (the picture rail hangs from its top). */
+  height: number;
+  position: [number, number, number];
+  rotationY: number;
+}) {
   return (
     <group position={position} rotation-y={rotationY}>
       <mesh position={[0, 0.52, 0.03]} material={trim.walnut}>
@@ -195,33 +215,37 @@ function Wainscot({ length, position, rotationY }: { length: number; position: [
         <boxGeometry args={[length, 0.05, 0.05]} />
       </mesh>
       {/* picture rail near the ceiling */}
-      <mesh position={[0, ROOM.height - 0.55, 0.03]} material={trim.bronze}>
+      <mesh position={[0, height - 0.55, 0.03]} material={trim.bronze}>
         <boxGeometry args={[length, 0.035, 0.04]} />
       </mesh>
     </group>
   );
 }
 
-function Fixtures({ look }: { look: Look }) {
-  const y = ROOM.height - 0.02;
-  const zMid = -ROOM.depth / 2;
+function Fixtures({ look, room }: { look: Look; room: RoomShape }) {
+  const y = room.height - 0.02;
+  const zMid = -room.depth / 2;
+  // the hall's fixtures, in proportion
+  const across = room.width / ROOM_SHAPES.hall.width;
+  const along = room.depth / ROOM_SHAPES.hall.depth;
   if (look.fixture === "laylight") {
+    const [w, d] = [6 * across, 15 * along];
     return (
       <group>
         {/* frosted glass laylight in a bronze surround */}
         <mesh rotation-x={Math.PI / 2} position={[0, y, zMid]}>
-          <planeGeometry args={[6, 15]} />
+          <planeGeometry args={[w, d]} />
           <meshBasicMaterial color="#f3e3c2" toneMapped={false} />
         </mesh>
         {/* bronze surround: four bars round the glass */}
         {[-1, 1].map((s) => (
-          <mesh key={`x${s}`} position={[s * 3.08, y - 0.05, zMid]} material={trim.bronze}>
-            <boxGeometry args={[0.16, 0.1, 15.32]} />
+          <mesh key={`x${s}`} position={[s * (w / 2 + 0.08), y - 0.05, zMid]} material={trim.bronze}>
+            <boxGeometry args={[0.16, 0.1, d + 0.32]} />
           </mesh>
         ))}
         {[-1, 1].map((s) => (
-          <mesh key={`z${s}`} position={[0, y - 0.05, zMid + s * 7.58]} material={trim.bronze}>
-            <boxGeometry args={[6.32, 0.1, 0.16]} />
+          <mesh key={`z${s}`} position={[0, y - 0.05, zMid + s * (d / 2 + 0.08)]} material={trim.bronze}>
+            <boxGeometry args={[w + 0.32, 0.1, 0.16]} />
           </mesh>
         ))}
       </group>
@@ -230,9 +254,9 @@ function Fixtures({ look }: { look: Look }) {
   if (look.fixture === "strips") {
     return (
       <group>
-        {[-3.2, 0, 3.2].map((x) => (
+        {[-3.2 * across, 0, 3.2 * across].map((x) => (
           <mesh key={x} rotation-x={Math.PI / 2} position={[x, y, zMid]}>
-            <planeGeometry args={[0.18, ROOM.depth - 3]} />
+            <planeGeometry args={[0.18, room.depth - 3 * along]} />
             <meshBasicMaterial color="#ffffff" toneMapped={false} />
           </mesh>
         ))}
@@ -242,7 +266,7 @@ function Fixtures({ look }: { look: Look }) {
   if (look.fixture === "skylight") {
     return (
       <mesh rotation-x={Math.PI / 2} position={[0, y, zMid]}>
-        <planeGeometry args={[2.6, ROOM.depth - 6]} />
+        <planeGeometry args={[2.6 * across, 16 * along]} />
         <meshBasicMaterial color="#f5e8ce" toneMapped={false} />
       </mesh>
     );
@@ -250,7 +274,7 @@ function Fixtures({ look }: { look: Look }) {
   // spots: a small lamp above every slot
   return (
     <group>
-      {SLOTS.map((slot) => {
+      {room.slots.map((slot) => {
         const [x, , z] = slot.position;
         const inward = 1.6;
         const px = slot.wall === "left" ? x + inward : slot.wall === "right" ? x - inward : x;
@@ -271,7 +295,7 @@ function Fixtures({ look }: { look: Look }) {
  * and the exposure. No shadows, reflections or post effects: it has to stay
  * light enough for a fanless laptop to walk through at full frame rate.
  */
-export function RoomLighting({ style, fills }: { style: RoomStyle; fills?: number[] }) {
+export function RoomLighting({ style, room, fills }: { style: RoomStyle; room: RoomShape; fills?: number[] }) {
   const look = LOOKS[style];
   const get = useThree((s) => s.get);
 
@@ -297,10 +321,10 @@ export function RoomLighting({ style, fills }: { style: RoomStyle; fills?: numbe
 
       <ambientLight intensity={look.ambient.intensity} color={look.ambient.color} />
       <hemisphereLight intensity={look.hemisphere.intensity} color={look.hemisphere.sky} groundColor={look.hemisphere.ground} />
-      {look.fills.map((f, i) => (
+      {fillsFor(look, room).map((f, i) => (
         <pointLight
           key={i}
-          position={[0, ROOM.height - 1, fills?.[i] ?? f.z]}
+          position={[0, room.height - 1, fills?.[i] ?? f.z]}
           intensity={f.intensity}
           color={f.color}
           distance={20}
@@ -311,78 +335,89 @@ export function RoomLighting({ style, fills }: { style: RoomStyle; fills?: numbe
   );
 }
 
-/** A single exhibition room in one of the four styles, with pictures hung in its wall slots. */
-export default function RoomScene({ style, pictures }: { style: RoomStyle; pictures: RoomPictureData[] }) {
+/** A single exhibition room in one of the four styles and three sizes, with pictures hung in its wall slots. */
+export default function RoomScene({
+  style,
+  pictures,
+  room = ROOM_SHAPES.hall,
+}: {
+  style: RoomStyle;
+  pictures: RoomPictureData[];
+  room?: RoomShape;
+}) {
   const look = LOOKS[style];
-  const surfaces = getSurfaces(style);
+  const surfaces = getSurfaces(style, room);
   const pool = usePoolTexture();
 
-  const doorSide = (ROOM.width - ROOM.doorWidth) / 2;
+  const { width, depth, height, doorWidth, doorHeight } = room;
+  const half = width / 2;
+  const doorSide = (width - doorWidth) / 2;
 
   return (
     <>
-      <RoomLighting style={style} />
+      <RoomLighting style={style} room={room} />
 
       {/* floor and ceiling */}
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0, -ROOM.depth / 2]} material={surfaces.floor}>
-        <planeGeometry args={[ROOM.width, ROOM.depth]} />
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0, -depth / 2]} material={surfaces.floor}>
+        <planeGeometry args={[width, depth]} />
       </mesh>
-      <mesh rotation-x={Math.PI / 2} position={[0, ROOM.height, -ROOM.depth / 2]} material={surfaces.ceiling}>
-        <planeGeometry args={[ROOM.width, ROOM.depth]} />
+      <mesh rotation-x={Math.PI / 2} position={[0, height, -depth / 2]} material={surfaces.ceiling}>
+        <planeGeometry args={[width, depth]} />
       </mesh>
-      <Fixtures look={look} />
+      <Fixtures look={look} room={room} />
 
-      {/* side walls: inner faces at x = ±7 */}
+      {/* side walls: inner faces at half the room's width */}
       {[-1, 1].map((s) => (
         <mesh
           key={s}
-          position={[s * (HALF_W + WALL_T / 2), ROOM.height / 2, -ROOM.depth / 2]}
+          position={[s * (half + WALL_T / 2), height / 2, -depth / 2]}
           material={surfaces.sideWall}
         >
-          <boxGeometry args={[WALL_T, ROOM.height, ROOM.depth + WALL_T * 2]} />
+          <boxGeometry args={[WALL_T, height, depth + WALL_T * 2]} />
         </mesh>
       ))}
       {/* back wall */}
-      <mesh position={[0, ROOM.height / 2, -ROOM.depth - WALL_T / 2]} material={surfaces.endWall}>
-        <boxGeometry args={[ROOM.width, ROOM.height, WALL_T]} />
+      <mesh position={[0, height / 2, -depth - WALL_T / 2]} material={surfaces.endWall}>
+        <boxGeometry args={[width, height, WALL_T]} />
       </mesh>
       {/* entrance wall, either side of the door, and the lintel */}
       {[-1, 1].map((s) => (
         <mesh
           key={`e${s}`}
-          position={[s * (ROOM.doorWidth / 2 + doorSide / 2), ROOM.height / 2, WALL_T / 2]}
+          position={[s * (doorWidth / 2 + doorSide / 2), height / 2, WALL_T / 2]}
           material={surfaces.endWall}
         >
-          <boxGeometry args={[doorSide, ROOM.height, WALL_T]} />
+          <boxGeometry args={[doorSide, height, WALL_T]} />
         </mesh>
       ))}
       <mesh
-        position={[0, ROOM.doorHeight + (ROOM.height - ROOM.doorHeight) / 2, WALL_T / 2]}
+        position={[0, doorHeight + (height - doorHeight) / 2, WALL_T / 2]}
         material={surfaces.endWall}
       >
-        <boxGeometry args={[ROOM.doorWidth, ROOM.height - ROOM.doorHeight, WALL_T]} />
+        <boxGeometry args={[doorWidth, height - doorHeight, WALL_T]} />
       </mesh>
 
       {/* skirting with a shadow gap, all round */}
       {[-1, 1].map((s) => (
-        <mesh key={`k${s}`} position={[s * (HALF_W - 0.02), 0.07, -ROOM.depth / 2]} material={trim.shadowGap}>
-          <boxGeometry args={[0.04, 0.14, ROOM.depth]} />
+        <mesh key={`k${s}`} position={[s * (half - 0.02), 0.07, -depth / 2]} material={trim.shadowGap}>
+          <boxGeometry args={[0.04, 0.14, depth]} />
         </mesh>
       ))}
-      <mesh position={[0, 0.07, -ROOM.depth + 0.02]} material={trim.shadowGap}>
-        <boxGeometry args={[ROOM.width, 0.14, 0.04]} />
+      <mesh position={[0, 0.07, -depth + 0.02]} material={trim.shadowGap}>
+        <boxGeometry args={[width, 0.14, 0.04]} />
       </mesh>
 
       {look.wainscot && (
         <group>
-          <Wainscot length={ROOM.depth} position={[-HALF_W, 0, -ROOM.depth / 2]} rotationY={Math.PI / 2} />
-          <Wainscot length={ROOM.depth} position={[HALF_W, 0, -ROOM.depth / 2]} rotationY={-Math.PI / 2} />
-          <Wainscot length={ROOM.width} position={[0, 0, -ROOM.depth]} rotationY={0} />
+          <Wainscot length={depth} height={height} position={[-half, 0, -depth / 2]} rotationY={Math.PI / 2} />
+          <Wainscot length={depth} height={height} position={[half, 0, -depth / 2]} rotationY={-Math.PI / 2} />
+          <Wainscot length={width} height={height} position={[0, 0, -depth]} rotationY={0} />
           {[-1, 1].map((s) => (
             <Wainscot
               key={s}
               length={doorSide}
-              position={[s * (ROOM.doorWidth / 2 + doorSide / 2), 0, 0]}
+              height={height}
+              position={[s * (doorWidth / 2 + doorSide / 2), 0, 0]}
               rotationY={Math.PI}
             />
           ))}
@@ -390,7 +425,7 @@ export default function RoomScene({ style, pictures }: { style: RoomStyle; pictu
       )}
 
       {pictures.map((p) => (
-        <RoomPicture key={p.id} picture={p} look={look} pool={pool} />
+        <RoomPicture key={p.id} picture={p} look={look} pool={pool} room={room} />
       ))}
     </>
   );

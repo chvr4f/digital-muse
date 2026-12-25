@@ -1,13 +1,14 @@
 "use server";
 
 import { AiError, aiMessage, aiStatus } from "@/lib/ai";
-import { themeHang, writeNotes, type CuratePiece } from "@/lib/ai/curator";
+import { themeHang, writeIntro, writeNotes, type CuratePiece } from "@/lib/ai/curator";
 import { suggestLabel, type LabelSuggestion } from "@/lib/ai/label";
 import { firstIssue, member, SIGNED_OUT, UNEXPECTED, type Failure, type Result } from "@/lib/actions";
 import { assignSlots, orderByColour, orderByYear, type CurateMode } from "@/lib/curate";
 import { planIncludes } from "@/lib/plans";
+import { pickSlots, roomShape } from "@/lib/room";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { curateSchema, suggestSchema } from "@/lib/validation/ai";
+import { curateSchema, introSchema, suggestSchema } from "@/lib/validation/ai";
 
 type Action = "ai_suggest" | "ai_curate";
 
@@ -23,7 +24,7 @@ async function take(
     return { ok: false, code: "rate_limit", error: "That's today's 20 suggestions. More tomorrow." };
   }
   if (error.message.includes("rate_limit:ai_curate")) {
-    return { ok: false, code: "rate_limit", error: "That's today's 5 curated hangs. More tomorrow." };
+    return { ok: false, code: "rate_limit", error: "The curator has worked 5 times for you today. More tomorrow." };
   }
   if (error.message.includes("plan_limit:ai_curate")) {
     return { ok: false, code: "plan_limit", error: "Room curating comes with the Curator plan." };
@@ -96,6 +97,74 @@ export async function suggestArtworkLabel(input: unknown): Promise<Result<{ sugg
   }
 }
 
+/** The member's newest pieces that hang in none of their rooms, at most `limit`. */
+async function unhungPieces(
+  supabase: NonNullable<Awaited<ReturnType<typeof member>>>["supabase"],
+  userId: string,
+  museumId: string,
+  limit: number,
+): Promise<string[]> {
+  if (limit <= 0) return [];
+  const [{ data: placed }, { data: artworks }] = await Promise.all([
+    supabase.from("placements").select("artwork_id, rooms!inner(museum_id)").eq("rooms.museum_id", museumId),
+    supabase.from("artworks").select("id").eq("owner_id", userId).eq("is_hidden", false).order("created_at", { ascending: false }),
+  ]);
+  if (!placed) return [];
+  const hung = new Set(placed.map((p) => p.artwork_id));
+  return (artworks ?? []).filter((a) => !hung.has(a.id)).slice(0, limit).map((a) => a.id);
+}
+
+// ———————————————————————————— a room's introduction ————————————————————————————
+
+/** A draft of a room's introduction, from what hangs in it. Nothing is saved: the artist edits it first. */
+export async function draftIntro(input: unknown): Promise<Result<{ intro: string; left: number }>> {
+  const parsed = introSchema.safeParse(input);
+  if (!parsed.success) return firstIssue(parsed.error);
+  const ctx = await member();
+  if (!ctx) return SIGNED_OUT;
+  const { supabase, userId } = ctx;
+
+  const { data: room } = await supabase
+    .from("rooms")
+    .select("id, name, museums!inner(owner_id)")
+    .eq("id", parsed.data.roomId)
+    .eq("museums.owner_id", userId)
+    .maybeSingle();
+  if (!room) return { ok: false, code: "not_found", error: "That room is no longer in your museum." };
+  const { data: placements } = await supabase
+    .from("placements")
+    .select("wall_slot, artworks!inner(title, year, medium, tags, palette)")
+    .eq("room_id", room.id)
+    .order("wall_slot");
+  if (!placements || placements.length < 2) {
+    return { ok: false, error: "Hang at least two pieces in this room, then ask again." };
+  }
+
+  const status = aiStatus("text");
+  if (!status.ok) {
+    return { ok: false, code: status.reason === "resting" ? "rate_limit" : undefined, error: aiMessage(status.reason, status.retryAfterMs) };
+  }
+  const allowance = await take(supabase, "ai_curate", room.id);
+  if ("ok" in allowance) return allowance;
+  try {
+    const intro = await writeIntro(
+      placements.map(({ artworks: a }, i) => ({
+        ref: `p${i + 1}`,
+        title: a.title,
+        year: a.year,
+        medium: a.medium,
+        tags: a.tags ?? [],
+        palette: a.palette ?? [],
+      })),
+      room.name,
+    );
+    return { ok: true, intro, left: allowance.left };
+  } catch (error) {
+    await refund(userId, "ai_curate");
+    return aiFailure(error);
+  }
+}
+
 // ———————————————————————————— a room's hang ————————————————————————————
 
 export type CuratedSlot = {
@@ -117,7 +186,8 @@ export type CurateProposal = {
 
 /**
  * Proposes an order for the pieces already in a room, on the same slots, with a note for
- * each. Colour and date orders are worked out here; the AI writes the notes, and for a
+ * each; with `fill`, pieces from the library that hang nowhere join them until the room is
+ * full. Colour and date orders are worked out here; the AI writes the notes, and for a
  * theme hang it also does the grouping. Nothing is saved until the member accepts.
  */
 export async function curateRoom(input: unknown): Promise<Result<{ proposal: CurateProposal }>> {
@@ -126,7 +196,7 @@ export async function curateRoom(input: unknown): Promise<Result<{ proposal: Cur
   const ctx = await member();
   if (!ctx) return SIGNED_OUT;
   const { supabase, userId } = ctx;
-  const { roomId, mode } = parsed.data;
+  const { roomId, mode, fill } = parsed.data;
 
   const [{ data: profile }, { data: museum }] = await Promise.all([
     supabase.from("profiles").select("plan").eq("id", userId).maybeSingle(),
@@ -138,17 +208,33 @@ export async function curateRoom(input: unknown): Promise<Result<{ proposal: Cur
   }
 
   const { data: room } = museum
-    ? await supabase.from("rooms").select("id").eq("id", roomId).eq("museum_id", museum.id).maybeSingle()
+    ? await supabase.from("rooms").select("id, size").eq("id", roomId).eq("museum_id", museum.id).maybeSingle()
     : { data: null };
-  if (!room) return { ok: false, code: "not_found", error: "That room is no longer in your museum." };
+  if (!room || !museum) return { ok: false, code: "not_found", error: "That room is no longer in your museum." };
 
-  const { data: placements } = await supabase
+  const { data: hanging } = await supabase
     .from("placements")
     .select("artwork_id, wall_slot")
     .eq("room_id", room.id)
     .order("wall_slot");
-  if (!placements || placements.length < 2) {
-    return { ok: false, error: "Hang at least two pieces in this room, then ask again." };
+  // a proposal made without knowing what hangs here could take it all down
+  if (!hanging) return UNEXPECTED;
+  const placements = [...hanging];
+  if (fill) {
+    const shape = roomShape(room.size);
+    const waiting = await unhungPieces(supabase, userId, museum.id, shape.slots.length - placements.length);
+    pickSlots(waiting.length, placements.map((p) => p.wall_slot), shape).forEach((wall_slot, i) =>
+      placements.push({ artwork_id: waiting[i], wall_slot }),
+    );
+    placements.sort((a, b) => a.wall_slot - b.wall_slot);
+  }
+  if (placements.length < 2) {
+    return {
+      ok: false,
+      error: fill
+        ? "There aren't enough pieces to hang yet. Upload a few more, then ask again."
+        : "Hang at least two pieces in this room, then ask again.",
+    };
   }
   const { data: artworks } = await supabase
     .from("artworks")

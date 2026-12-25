@@ -5,15 +5,19 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getMuseum, getProfile, ONBOARDING_DONE, requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
-import { allEntries } from "@/lib/guestbook";
+import { read } from "@/lib/supabase/read";
+import { allEntries, waitingEntries } from "@/lib/guestbook";
 import { countUnread } from "@/lib/notifications";
 import { PLAN_LIMITS, isPlanSlug } from "@/lib/plans";
 import { readiness } from "@/lib/readiness";
 import { SITE_URL } from "@/lib/site";
+import { reportSchema, type VisitorReport } from "@/lib/visitorReport";
 import {
   ROOM_COLUMNS,
   STUDIO_ARTWORK_COLUMNS,
+  ENQUIRY_COLUMNS,
   type StudioArtwork,
+  type StudioEnquiry,
   type StudioMember,
   type StudioMuseum,
   type StudioPlacement,
@@ -37,6 +41,7 @@ export const getStudio = cache(async (path = "/studio") => {
   const member: StudioMember = {
     userId: user.id,
     email: user.email,
+    hasPassword: user.hasPassword,
     displayName: profile?.display_name ?? null,
     plan,
     artworkLimit: PLAN_LIMITS[plan].artworks,
@@ -49,36 +54,41 @@ export const getStudio = cache(async (path = "/studio") => {
     room_style: museum.room_style,
     is_published: museum.is_published,
     is_hidden: museum.is_hidden,
+    currency: museum.currency,
+    units: museum.units,
+    is_listed: museum.is_listed,
+    guest_signatures: museum.guest_signatures,
   };
   return { member, profile, museum: studioMuseum };
 });
 
 export const getArtworks = cache(async (userId: string): Promise<StudioArtwork[]> => {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("artworks")
-    .select(STUDIO_ARTWORK_COLUMNS)
-    .eq("owner_id", userId)
-    .order("created_at", { ascending: false });
-  return data ?? [];
+  return read(
+    await supabase
+      .from("artworks")
+      .select(STUDIO_ARTWORK_COLUMNS)
+      .eq("owner_id", userId)
+      .order("created_at", { ascending: false }),
+    "the library",
+  );
 });
 
 export const getRooms = cache(async (museumId: string): Promise<StudioRoom[]> => {
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("rooms")
-    .select(ROOM_COLUMNS)
-    .eq("museum_id", museumId)
-    .order("order_index")
-    .order("created_at");
-  return data ?? [];
+  return read(
+    await supabase.from("rooms").select(ROOM_COLUMNS).eq("museum_id", museumId).order("order_index").order("created_at"),
+    "the rooms",
+  );
 });
 
 export const getPlacements = cache(async (roomIds: string[]): Promise<StudioPlacement[]> => {
   if (!roomIds.length) return [];
   const supabase = await createClient();
-  const { data } = await supabase.from("placements").select("id, room_id, artwork_id, wall_slot, note").in("room_id", roomIds);
-  return data ?? [];
+  return read(
+    await supabase.from("placements").select("id, room_id, artwork_id, wall_slot, note").in("room_id", roomIds),
+    "what hangs in the rooms",
+  );
 });
 
 /** The "Before the doors open" checklist for the signed-in member's museum. */
@@ -113,16 +123,63 @@ export async function requestOrigin() {
   return host ? `${h.get("x-forwarded-proto") ?? "http"}://${host}` : SITE_URL.origin;
 }
 
-/** The guestbook for its owner: the newest entries (hidden ones too), with how many in all and how many hidden. */
+/** The guestbook for its owner: guests' entries waiting to be let in, then the newest entries (hidden ones too), with how many in all and how many hidden. */
 export async function getStudioGuestbook(museumId: string) {
   const supabase = await createClient();
   const count = (hidden?: boolean) => {
-    let query = supabase.from("guestbook_entries").select("id", { count: "exact", head: true }).eq("museum_id", museumId);
+    let query = supabase.from("guestbook_entries").select("id", { count: "exact", head: true }).eq("museum_id", museumId).eq("is_pending", false);
     if (hidden !== undefined) query = query.eq("is_hidden", hidden);
     return query.then(({ count }) => count ?? 0);
   };
-  const [page, total, hidden] = await Promise.all([allEntries(supabase, museumId), count(), count(true)]);
-  return { ...page, total, hidden };
+  const [waiting, page, total, hidden] = await Promise.all([
+    waitingEntries(supabase, museumId),
+    allEntries(supabase, museumId),
+    count(),
+    count(true),
+  ]);
+  return { waiting, ...page, total, hidden };
+}
+
+/** How many guests' entries wait for the artist (the sidebar's mark). */
+export async function countWaitingEntries(museumId: string) {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("guestbook_entries")
+    .select("id", { count: "exact", head: true })
+    .eq("museum_id", museumId)
+    .eq("is_pending", true);
+  return count ?? 0;
+}
+
+/** Enquiries, newest first: the inbox, or what was put away. */
+export async function getEnquiries(museumId: string, archived = false): Promise<StudioEnquiry[]> {
+  const supabase = await createClient();
+  let query = supabase
+    .from("enquiries")
+    .select(ENQUIRY_COLUMNS)
+    .eq("museum_id", museumId)
+    .order("created_at", { ascending: false })
+    .limit(200);
+  query = archived ? query.eq("status", "archived") : query.neq("status", "archived");
+  return read(await query, "the enquiries");
+}
+
+/** Whether anyone ever wrote (an inbox emptied into the archive isn't "no enquiries yet"). */
+export async function hasEnquiries(museumId: string) {
+  const supabase = await createClient();
+  const { count } = await supabase.from("enquiries").select("id", { count: "exact", head: true }).eq("museum_id", museumId);
+  return Boolean(count);
+}
+
+/** How many enquiries haven't been opened yet. */
+export async function countNewEnquiries(museumId: string) {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("enquiries")
+    .select("id", { count: "exact", head: true })
+    .eq("museum_id", museumId)
+    .eq("status", "new");
+  return count ?? 0;
 }
 
 /** How many of the member's notifications are unread (the bell's count). */
@@ -153,4 +210,20 @@ export async function getWeekStats(): Promise<WeekStats | null> {
   }
   const parsed = weekSchema.safeParse(data);
   return parsed.success ? parsed.data : null;
+}
+
+/** The Visitors page's numbers for the last `days` days; null when they can't be read, or the plan doesn't have them. */
+export async function getVisitorReport(days: number): Promise<VisitorReport | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("visitor_report", { p_days: days });
+  if (error) {
+    console.error("[studio] visitor report", error.message);
+    return null;
+  }
+  const parsed = reportSchema.safeParse(data);
+  if (!parsed.success) {
+    if (data !== null) console.error("[studio] visitor report shape", parsed.error.message);
+    return null;
+  }
+  return parsed.data;
 }

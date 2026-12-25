@@ -14,9 +14,12 @@ export const metadata: Metadata = {
 /** The sample museum: the same viewer members' museums use, over the works in lib/demo.ts. */
 export default function DemoPage() {
   return (
-    <main className="h-dvh overflow-hidden bg-ink">
-      <MuseumText museum={DEMO_MUSEUM} />
-      <MuseumExperience museum={DEMO_MUSEUM} viewer={null} guestbook={DEMO_GUESTBOOK} intent={null} />
-    </main>
+    <MuseumExperience
+      museum={DEMO_MUSEUM}
+      viewer={null}
+      guestbook={DEMO_GUESTBOOK}
+      intent={null}
+      text={<MuseumText museum={DEMO_MUSEUM} />}
+    />
   );
 }

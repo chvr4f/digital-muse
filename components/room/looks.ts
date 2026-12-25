@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { getConcreteMaps, getMarbleMaps, getStoneWallMaps, getWoodFloorMaps } from "@/lib/textures";
-import { ROOM, type RoomStyle } from "@/lib/room";
+import { ROOM_SHAPES, type RoomShape, type RoomStyle } from "@/lib/room";
 
 /** How one room style looks: surfaces, light and how pictures are framed. */
 export type Look = {
@@ -10,7 +10,7 @@ export type Look = {
   environment: number;
   ambient: { intensity: number; color: string };
   hemisphere: { intensity: number; sky: string; ground: string };
-  /** A couple of warm fills down the middle of the room (no shadows). */
+  /** A couple of warm fills down the middle of the room (no shadows), as the hall has them; see fillsFor. */
   fills: { z: number; intensity: number; color: string }[];
   /** Painted pool of light around each picture (a cheap stand-in for a picture light). */
   pool: { color: string; opacity: number };
@@ -101,15 +101,27 @@ export const LOOKS: Record<RoomStyle, Look> = {
   },
 };
 
+/**
+ * The fills for a room of another size: the same places in proportion, and dimmer the nearer
+ * they come to the walls, so pictures are lit alike in all three.
+ */
+export function fillsFor(look: Look, room: RoomShape) {
+  const { depth, width } = ROOM_SHAPES.hall;
+  return look.fills.map((f) => ({ ...f, z: (f.z / depth) * room.depth, intensity: f.intensity * (room.width / width) ** 2 }));
+}
+
+/** What surfaces are cut to: a room, or the hall in front of its door. */
+export type Extent = Pick<RoomShape, "width" | "depth" | "height">;
+
 export type Surfaces = {
-  /** Side walls (ROOM.depth long) and end walls (ROOM.width long) tile differently. */
+  /** Side walls (as long as the room is deep) and end walls (as long as it is wide) tile differently. */
   sideWall: THREE.Material;
   endWall: THREE.Material;
   floor: THREE.Material;
   ceiling: THREE.Material;
 };
 
-const surfaceCache = new Map<RoomStyle, Surfaces>();
+const surfaceCache = new Map<string, Surfaces>();
 
 function repeated<T extends THREE.Texture>(texture: T, x: number, y: number) {
   const t = texture.clone();
@@ -118,9 +130,13 @@ function repeated<T extends THREE.Texture>(texture: T, x: number, y: number) {
   return t;
 }
 
-/** Built once per style, on first use (the textures are painted in the browser). */
-export function getSurfaces(style: RoomStyle): Surfaces {
-  const cached = surfaceCache.get(style);
+/**
+ * Built once per style and size, on first use. The textures are painted in the browser once per
+ * style: a size only repeats them so many times, so boards and slabs keep their scale.
+ */
+export function getSurfaces(style: RoomStyle, { width, depth, height }: Extent): Surfaces {
+  const key = `${style} ${width}x${depth}x${height}`;
+  const cached = surfaceCache.get(key);
   if (cached) return cached;
   const look = LOOKS[style];
   const ceiling = new THREE.MeshStandardMaterial({
@@ -136,9 +152,9 @@ export function getSurfaces(style: RoomStyle): Surfaces {
     const wall = (length: number) =>
       new THREE.MeshStandardMaterial({
         // one texture tile ≈ 10 m wide (2.5 m panels) and 12 m tall
-        map: repeated(stone.map, length / 10, ROOM.height / 12),
-        roughnessMap: repeated(stone.roughnessMap, length / 10, ROOM.height / 12),
-        normalMap: repeated(stone.normalMap, length / 10, ROOM.height / 12),
+        map: repeated(stone.map, length / 10, height / 12),
+        roughnessMap: repeated(stone.roughnessMap, length / 10, height / 12),
+        normalMap: repeated(stone.normalMap, length / 10, height / 12),
         color: "#c8bda8",
         normalScale: new THREE.Vector2(0.9, 0.9),
         roughness: 1,
@@ -146,12 +162,12 @@ export function getSurfaces(style: RoomStyle): Surfaces {
       });
     const marble = getMarbleMaps();
     surfaces = {
-      sideWall: wall(ROOM.depth),
-      endWall: wall(ROOM.width),
+      sideWall: wall(depth),
+      endWall: wall(width),
       floor: new THREE.MeshStandardMaterial({
-        map: repeated(marble.map, 2, 3),
-        roughnessMap: repeated(marble.roughnessMap, 2, 3),
-        normalMap: repeated(marble.normalMap, 2, 3),
+        map: repeated(marble.map, width / 7, (depth * 3) / 22),
+        roughnessMap: repeated(marble.roughnessMap, width / 7, (depth * 3) / 22),
+        normalMap: repeated(marble.normalMap, width / 7, (depth * 3) / 22),
         normalScale: new THREE.Vector2(0.4, 0.4),
         roughness: 0.7,
         metalness: 0.2,
@@ -167,9 +183,9 @@ export function getSurfaces(style: RoomStyle): Surfaces {
       endWall: paint,
       floor: new THREE.MeshStandardMaterial({
         // boards ≈ 16 cm wide: a 1024 px tile of eight boards covers 1.3 m
-        map: repeated(wood.map, ROOM.width / 1.3, ROOM.depth / 2.6),
-        roughnessMap: repeated(wood.roughnessMap, ROOM.width / 1.3, ROOM.depth / 2.6),
-        normalMap: repeated(wood.normalMap, ROOM.width / 1.3, ROOM.depth / 2.6),
+        map: repeated(wood.map, width / 1.3, depth / 2.6),
+        roughnessMap: repeated(wood.roughnessMap, width / 1.3, depth / 2.6),
+        normalMap: repeated(wood.normalMap, width / 1.3, depth / 2.6),
         normalScale: new THREE.Vector2(0.5, 0.5),
         roughness: 0.62,
         envMapIntensity: 0.8,
@@ -185,8 +201,8 @@ export function getSurfaces(style: RoomStyle): Surfaces {
       // pale polished concrete: the concrete's relief without its dark colour
       floor: new THREE.MeshStandardMaterial({
         color: "#c9c6c0",
-        roughnessMap: repeated(concrete.roughnessMap, 3, 5),
-        normalMap: repeated(concrete.normalMap, 3, 5),
+        roughnessMap: repeated(concrete.roughnessMap, (width * 3) / 14, (depth * 5) / 22),
+        normalMap: repeated(concrete.normalMap, (width * 3) / 14, (depth * 5) / 22),
         normalScale: new THREE.Vector2(0.25, 0.25),
         roughness: 0.55,
         envMapIntensity: 0.7,
@@ -200,9 +216,9 @@ export function getSurfaces(style: RoomStyle): Surfaces {
       sideWall: paint,
       endWall: paint,
       floor: new THREE.MeshStandardMaterial({
-        map: repeated(marble.map, 2, 3),
-        roughnessMap: repeated(marble.roughnessMap, 2, 3),
-        normalMap: repeated(marble.normalMap, 2, 3),
+        map: repeated(marble.map, width / 7, (depth * 3) / 22),
+        roughnessMap: repeated(marble.roughnessMap, width / 7, (depth * 3) / 22),
+        normalMap: repeated(marble.normalMap, width / 7, (depth * 3) / 22),
         normalScale: new THREE.Vector2(0.35, 0.35),
         color: "#8c8a94",
         roughness: 0.75,
@@ -213,7 +229,7 @@ export function getSurfaces(style: RoomStyle): Surfaces {
     };
   }
 
-  surfaceCache.set(style, surfaces);
+  surfaceCache.set(key, surfaces);
   return surfaces;
 }
 
@@ -224,5 +240,20 @@ export const trim = {
   shadowGap: new THREE.MeshStandardMaterial({ color: "#1a1816", roughness: 0.9 }),
   blackFrame: new THREE.MeshStandardMaterial({ color: "#121214", roughness: 0.45, metalness: 0.2 }),
   giltFrame: new THREE.MeshStandardMaterial({ color: "#a17f45", roughness: 0.28, metalness: 0.95 }),
-  label: new THREE.MeshStandardMaterial({ color: "#e8e3d8", roughness: 0.9 }),
 };
+
+const labelCache = new Map<number, THREE.MeshStandardMaterial>();
+/** The label's card. It shares its picture's light, so it can be read in the darkest room too. */
+export function labelMaterial({ pictureGlow }: Look) {
+  let material = labelCache.get(pictureGlow);
+  if (!material) {
+    material = new THREE.MeshStandardMaterial({
+      color: "#e8e3d8",
+      emissive: "#e8e3d8",
+      emissiveIntensity: Math.max(0, pictureGlow - 0.35) * 0.6,
+      roughness: 0.9,
+    });
+    labelCache.set(pictureGlow, material);
+  }
+  return material;
+}

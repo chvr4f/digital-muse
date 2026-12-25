@@ -1,3 +1,4 @@
+import { ROOM_SHAPES, pickSlots } from "@/lib/room";
 import type { PublicGuestbook, PublicMuseum, PublicPiece } from "@/components/museum/types";
 
 /**
@@ -146,8 +147,8 @@ const INDOORS: DemoWork[] = [
   },
 ];
 
-/** Two on the left wall, one at the back, two on the right, in tour order. */
-const PLACES = [2, 5, 9, 13, 16];
+/** Each room is a gallery: three on the back wall, one on either side, in tour order. */
+const PLACES = pickSlots(WEATHER.length, [], ROOM_SHAPES.gallery);
 
 const hang = (works: DemoWork[]): PublicPiece[] =>
   works.map((w, i) => ({
@@ -166,6 +167,7 @@ const hang = (works: DemoWork[]): PublicPiece[] =>
     note: null,
     forSale: false,
     price: null,
+    sold: false,
     admireCount: 0,
   }));
 
@@ -183,9 +185,34 @@ export const DEMO_MUSEUM: PublicMuseum = {
     website: null,
   },
   rooms: [
-    { id: "demo-weather", name: "Weather", style: "white_cube", pieces: hang(WEATHER) },
-    { id: "demo-indoors", name: "Indoors", style: "dark_gallery", pieces: hang(INDOORS) },
+    {
+      id: "demo-weather",
+      name: "Weather",
+      style: "white_cube",
+      size: "gallery",
+      intro: "Five skies, five kinds of trouble. Water, wind and haze do the work here, and the people in the pictures have to manage.",
+      opensOn: null,
+      closesOn: null,
+      pieces: hang(WEATHER),
+    },
+    {
+      id: "demo-indoors",
+      name: "Indoors",
+      style: "dark_gallery",
+      size: "gallery",
+      intro: "Out of the weather. One window, one table, one person thinking: five painters let a room do the talking.",
+      opensOn: null,
+      closesOn: null,
+      pieces: hang(INDOORS),
+    },
   ],
+  coming: [],
+  past: [],
+  only: null,
+  currency: "USD",
+  units: "cm",
+  takesEnquiries: false,
+  guestsSign: false,
   followerCount: 0,
   preview: false,
   hidden: false,

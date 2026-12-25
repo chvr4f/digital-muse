@@ -27,6 +27,7 @@ export default async function GuestbookPage() {
       <GuestbookList
         initial={book}
         published={museum.is_published}
+        guestsSign={museum.guest_signatures}
         museumUrl={`/m/${museum.slug}`}
       />
     </div>

@@ -28,6 +28,6 @@ export function Lede({ children }: { children: ReactNode }) {
 }
 
 /** A row of the landing page's pill buttons. */
-export function Actions({ children }: { children: ReactNode }) {
-  return <div className="mt-12 flex flex-col items-center gap-4 sm:flex-row">{children}</div>;
+export function Actions({ children, className = "mt-12" }: { children: ReactNode; className?: string }) {
+  return <div className={`${className} flex flex-col items-center gap-4 sm:flex-row`}>{children}</div>;
 }

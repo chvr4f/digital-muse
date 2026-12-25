@@ -42,9 +42,9 @@ export function parseIntent(value: unknown): MuseumIntent | null {
   return null;
 }
 
-/** Where to come back to after signing in, carrying the intent. */
-export function returnPath(slug: string, intent: MuseumIntent) {
-  return `/m/${slug}?intent=${encodeURIComponent(intentParam(intent))}`;
+/** Where to come back to after signing in, carrying the intent (`show`: the single exhibition being visited, if any). */
+export function returnPath(slug: string, intent: MuseumIntent, show?: string | null) {
+  return `/m/${slug}?${show ? `show=${show}&` : ""}intent=${encodeURIComponent(intentParam(intent))}`;
 }
 
 /** Note in this browser that the visitor asked for this (before they sign in). */

@@ -4,20 +4,14 @@ import { useId, useState, type FormEvent } from "react";
 import { labelArtwork } from "@/app/studio/actions";
 import type { StudioArtwork } from "@/app/studio/types";
 import { looksLikeFileName } from "@/lib/readiness";
+import { readSize, sizeText, type Units } from "@/lib/units";
 import { titleFromFileName } from "@/lib/upload";
 import LabelSuggest, { SUGGEST_PRIVACY, type SuggestField } from "@/components/ai/LabelSuggest";
 import { FormNotice } from "@/components/auth/fields";
 import { CloseButton } from "@/components/ui/Dialog";
-import { useRefreshNudge } from "./RefreshNudge";
 import { Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
 const asText = (v: string | number | null | undefined) => (v === null || v === undefined ? "" : String(v));
-
-/** "12,5" or "12.5" → 12.5; blank → null; anything else → NaN (the server explains). */
-function toNumber(raw: string) {
-  const v = raw.trim().replace(",", ".");
-  return v === "" ? null : Number(v);
-}
 
 /** A title that is still the file's name, made readable: "001-forest-city" → "Forest City". */
 function startingTitle(title: string | null) {
@@ -28,11 +22,13 @@ function startingTitle(title: string | null) {
 function LabelForm({
   piece,
   ai,
+  units,
   last,
   onDone,
 }: {
   piece: StudioArtwork;
   ai: boolean;
+  units: Units;
   last: boolean;
   /** The saved piece, or null when it was skipped. */
   onDone: (saved: StudioArtwork | null) => void;
@@ -42,13 +38,12 @@ function LabelForm({
     title: startingTitle(piece.title),
     year: asText(piece.year),
     medium: asText(piece.medium),
-    width_cm: asText(piece.width_cm),
-    height_cm: asText(piece.height_cm),
+    width_cm: sizeText(piece.width_cm, units),
+    height_cm: sizeText(piece.height_cm, units),
   });
   const [tags, setTags] = useState(piece.tags);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const afterSave = useRefreshNudge();
   const [saving, setSaving] = useState(false);
   const set = (key: keyof typeof draft) => (value: string) => setDraft((d) => ({ ...d, [key]: value }));
   const name = draft.title.trim() || "this piece";
@@ -69,14 +64,11 @@ function LabelForm({
       title: draft.title,
       year: draft.year.trim() === "" ? null : Number(draft.year),
       medium: draft.medium,
-      width_cm: toNumber(draft.width_cm),
-      height_cm: toNumber(draft.height_cm),
+      width_cm: readSize(draft.width_cm, piece.width_cm, units),
+      height_cm: readSize(draft.height_cm, piece.height_cm, units),
       tags,
     }).finally(() => setSaving(false));
-    if (result.ok) {
-      afterSave();
-      return onDone(result.artwork);
-    }
+    if (result.ok) return onDone(result.artwork);
     if ("fields" in result && result.fields) setErrors(result.fields);
     setFormError(result.error);
   };
@@ -132,8 +124,8 @@ function LabelForm({
         </div>
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-6">
-            {field("width_cm", "Width (cm)", { placeholder: "80", inputMode: "decimal" })}
-            {field("height_cm", "Height (cm)", { placeholder: "60", inputMode: "decimal" })}
+            {field("width_cm", `Width (${units})`, { placeholder: units === "in" ? "31.5" : "80", inputMode: "decimal" })}
+            {field("height_cm", `Height (${units})`, { placeholder: units === "in" ? "23.6" : "60", inputMode: "decimal" })}
           </div>
           <p className="text-xs font-light text-bone/55">Add the size and the piece hangs at its real scale.</p>
         </div>
@@ -168,11 +160,13 @@ function LabelForm({
 export default function LabelPieces({
   pieces,
   ai,
+  units,
   onSaved,
   onClose,
 }: {
   pieces: StudioArtwork[];
   ai: boolean;
+  units: Units;
   onSaved: (artwork: StudioArtwork) => void;
   /** How many were saved. */
   onClose: (saved: number) => void;
@@ -209,7 +203,7 @@ export default function LabelPieces({
         </div>
         <CloseButton onClick={() => onClose(saved)} label="Close: label the rest later" />
       </div>
-      <LabelForm key={piece.id} piece={piece} ai={ai} last={at === pieces.length - 1} onDone={done} />
+      <LabelForm key={piece.id} piece={piece} ai={ai} units={units} last={at === pieces.length - 1} onDone={done} />
     </div>
   );
 }

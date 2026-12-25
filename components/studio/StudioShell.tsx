@@ -8,7 +8,6 @@ import { museumDomain } from "@/lib/slug";
 import SignOutButton from "@/components/member/SignOutButton";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
 import NotificationBell from "./NotificationBell";
-import { RefreshNudge } from "./RefreshNudge";
 import { UpgradeProvider, useUpgrade } from "./Upgrade";
 import { Badge, ProgressLine } from "./ui";
 
@@ -16,9 +15,25 @@ const NAV = [
   { href: "/studio", label: "Home" },
   { href: "/studio/artworks", label: "Artworks" },
   { href: "/studio/rooms", label: "Rooms" },
+  { href: "/studio/visitors", label: "Visitors" },
+  { href: "/studio/enquiries", label: "Enquiries" },
   { href: "/studio/guestbook", label: "Guestbook" },
+  { href: "/studio/share", label: "Share" },
+  { href: "/studio/following", label: "Following" },
   { href: "/studio/settings", label: "Settings" },
 ] as const;
+
+/** How many things wait behind a sidebar link, in gilt, with what they are for screen readers. */
+function Waiting({ n, one, many }: { n: number; one: string; many: string }) {
+  if (!n) return null;
+  return (
+    <span className="rounded-full bg-gilt/15 px-2 py-0.5 text-[0.75rem] leading-none tracking-normal text-gilt lining-nums">
+      <span className="sr-only">, </span>
+      {n}
+      <span className="sr-only"> {n === 1 ? one : many}</span>
+    </span>
+  );
+}
 
 export type ShellData = {
   museum: { name: string; slug: string; is_published: boolean };
@@ -29,6 +44,9 @@ export type ShellData = {
   artworkLimit: number | null;
   /** Unread notifications, for the bell. */
   unread: number;
+  /** Guests' guestbook entries to let in, and enquiries nobody has opened. */
+  waitingEntries: number;
+  newEnquiries: number;
 };
 
 function isActive(pathname: string, href: string) {
@@ -63,7 +81,11 @@ function Sidebar({ data, bell, onNavigate }: { data: ShellData; bell?: ReactNode
       </div>
 
       <nav aria-label="Studio" className="flex flex-col gap-1">
-        {NAV.map((item) => {
+        {NAV.filter((item) => {
+          if (item.href === "/studio/visitors") return planIncludes(data.plan, "curator");
+          if (item.href === "/studio/enquiries") return planIncludes(data.plan, "patron") || data.newEnquiries > 0;
+          return true;
+        }).map((item) => {
           const active = isActive(pathname, item.href);
           return (
             <Link
@@ -88,6 +110,10 @@ function Sidebar({ data, bell, onNavigate }: { data: ShellData; bell?: ReactNode
                   {data.artworkCount}
                   <span className="sr-only"> {data.artworkCount === 1 ? "piece" : "pieces"}</span>
                 </span>
+              ) : item.href === "/studio/enquiries" ? (
+                <Waiting n={data.newEnquiries} one="new" many="new" />
+              ) : item.href === "/studio/guestbook" ? (
+                <Waiting n={data.waitingEntries} one="guest waiting" many="guests waiting" />
               ) : null}
             </Link>
           );
@@ -97,7 +123,10 @@ function Sidebar({ data, bell, onNavigate }: { data: ShellData; bell?: ReactNode
       <div className="flex flex-col gap-1">
         <p className="mb-2 text-[0.75rem] uppercase tracking-[0.35em] text-bone/35">Grow your museum</p>
         {/* only what's built; what's still coming is listed once, with the plans in Settings */}
-        {STUDIO_FEATURES.filter((feature) => feature.href).map((feature) => {
+        {STUDIO_FEATURES.filter(
+          // visitors and enquiries stand in the list above, under the same name, once they're in the plan
+          (f) => f.href && !(NAV.some((item) => item.label === f.name) && planIncludes(data.plan, f.plan)),
+        ).map((feature) => {
           const included = planIncludes(data.plan, feature.plan);
           const row =
             "flex items-center justify-between gap-2 whitespace-nowrap py-3 pl-3 text-left text-[0.75rem] uppercase tracking-[0.16em] text-bone/45 transition-colors hover:text-bone/80";
@@ -108,7 +137,7 @@ function Sidebar({ data, bell, onNavigate }: { data: ShellData; bell?: ReactNode
                 key={feature.id}
                 href={feature.href}
                 onClick={onNavigate}
-                aria-label={`${feature.name}: included in your plan. Open your rooms`}
+                aria-label={`${feature.name}: included in your plan. Open it`}
                 className={row}
               >
                 {feature.name}
@@ -205,13 +234,13 @@ export default function StudioShell({ data, children }: { data: ShellData; child
         >
           Skip to content
         </a>
-        <div aria-hidden className="skylight fixed inset-0 -z-10" />
+        <div aria-hidden className="skylight fixed inset-0 -z-10 print:hidden" />
 
-        <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto border-r border-bone/10 bg-ink/55 backdrop-blur-md lg:block">
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 overflow-y-auto border-r border-bone/10 bg-ink/55 backdrop-blur-md lg:block print:hidden">
           <Sidebar data={data} bell={<NotificationBell unread={unread} onSeen={seen} />} />
         </aside>
 
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-bone/10 bg-ink/80 px-5 backdrop-blur-md lg:hidden">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-bone/10 bg-ink/80 px-5 backdrop-blur-md lg:hidden print:hidden">
           <Link href="/" className="font-display text-xl tracking-[0.32em] text-bone">
             MUSE
           </Link>
@@ -244,10 +273,8 @@ export default function StudioShell({ data, children }: { data: ShellData; child
           </div>
         </Dialog>
 
-        <main id="studio-main" tabIndex={-1} className="outline-none lg:pl-72">
-          <div className="mx-auto w-full max-w-6xl px-5 pb-24 pt-8 md:px-10 md:pt-12">
-            <RefreshNudge data={data}>{children}</RefreshNudge>
-          </div>
+        <main id="studio-main" tabIndex={-1} className="outline-none lg:pl-72 print:pl-0">
+          <div className="mx-auto w-full max-w-6xl px-5 pb-24 pt-8 md:px-10 md:pt-12 print:max-w-none print:p-0">{children}</div>
         </main>
       </div>
     </UpgradeProvider>

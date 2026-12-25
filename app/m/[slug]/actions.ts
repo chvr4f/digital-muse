@@ -1,15 +1,19 @@
 "use server";
 
-import { firstIssue, member, SIGNED_OUT, UNEXPECTED, type Result } from "@/lib/actions";
+import { fieldIssues, firstIssue, member, SIGNED_OUT, UNEXPECTED, type Failure, type Result } from "@/lib/actions";
+import { guestMarks } from "@/lib/guests";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { ENTRY_COLUMNS, visibleEntries, withAuthors } from "@/lib/guestbook";
 import { REPORT_REASONS } from "@/lib/reports";
 import { createClient } from "@/lib/supabase/server";
 import { GUESTBOOK_MAX } from "@/lib/limits";
 import {
   admireSchema,
+  enquirySchema,
   followSchema,
   guestbookPageSchema,
   guestbookSchema,
+  guestSignSchema,
   plainText,
   reportSchema,
 } from "@/lib/validation/social";
@@ -130,6 +134,76 @@ export async function signGuestbook(input: unknown): Promise<SignResult> {
 
   const [named] = await withAuthors(ctx.supabase, [data]);
   return { ok: true, entry: named.entry, trimmed: body !== parsed.data.body.trim() };
+}
+
+/**
+ * Signs a guestbook without an account. The entry waits until the artist lets it in; the
+ * database keeps guests to two a day per museum. A filled-in trap field gets the same
+ * thanks, and nothing is kept.
+ */
+export async function signAsGuest(input: unknown): Promise<Result<{ trimmed: boolean }>> {
+  const parsed = guestSignSchema.safeParse(input);
+  if (!parsed.success) return firstIssue(parsed.error);
+  if (parsed.data.website) return { ok: true, trimmed: false };
+
+  const body = plainText(parsed.data.body);
+  const name = plainText(parsed.data.name).replace(/\n/g, " ");
+  if (!name) return { ok: false, field: "name", error: "Add your name, in plain words." };
+  if (!body) return { ok: false, field: "body", error: "Write a few words. Links and code are left out of the guestbook." };
+  if (body.length > GUESTBOOK_MAX) return { ok: false, field: "body", error: "Keep it to 500 characters." };
+
+  const admin = createAdminClient();
+  const marks = await guestMarks(parsed.data.museumId);
+  if (!admin || !marks) return { ok: false, error: "Guests can't sign just now. Members still can." };
+  const { error } = await admin.rpc("sign_as_guest", { p_museum: parsed.data.museumId, p_who: marks, p_name: name, p_body: body });
+  if (error) {
+    if (error.message.includes("rate_limit:guestbook")) {
+      return { ok: false, code: "rate_limit", error: "You've signed this guestbook twice today. Come back tomorrow." };
+    }
+    if (error.message.includes("guestbook:full")) {
+      return { ok: false, error: "A lot of guests are waiting to be let in. Try again in a day or two." };
+    }
+    if (error.message.includes("guestbook:closed")) return { ok: false, error: "This guestbook is for members only right now." };
+    if (error.code === "23514") return { ok: false, field: "body", error: "Write a few words. Links and code are left out of the guestbook." };
+    console.error("[guest signature]", error.code, error.message);
+    return UNEXPECTED;
+  }
+  return { ok: true, trimmed: body !== parsed.data.body.trim() };
+}
+
+// ———————————————— enquiries ————————————————
+
+/** Writes to the artist from their museum (Patron). It lands in their Studio; five a day per visitor. */
+export async function sendEnquiry(input: unknown): Promise<Result | (Failure & { fields?: Record<string, string> })> {
+  const parsed = enquirySchema.safeParse(input);
+  if (!parsed.success) return fieldIssues(parsed.error);
+  const { museumId, artworkId, name, email, message, website } = parsed.data;
+  if (website) return { ok: true };
+
+  const admin = createAdminClient();
+  const marks = await guestMarks("enquiry");
+  if (!admin || !marks) return { ok: false, error: "Messages can't be sent just now. Try again later." };
+  const ctx = await member();
+  const { error } = await admin.rpc("send_enquiry", {
+    p_museum: museumId,
+    // the function takes null for "about the museum"; the generated types don't say so
+    p_artwork: artworkId as string,
+    p_user: (ctx?.userId ?? null) as string,
+    p_who: marks,
+    p_name: name,
+    p_email: email,
+    p_message: message,
+  });
+  if (error) {
+    if (error.message.includes("rate_limit:enquiry")) {
+      return { ok: false, code: "rate_limit", error: "That's enough messages for one day. Try again tomorrow." };
+    }
+    if (error.message.includes("enquiry:closed")) return { ok: false, error: "The artist isn't taking messages here right now." };
+    if (error.code === "23514") return { ok: false, error: "Check your name and email address." };
+    console.error("[enquiry]", error.code, error.message);
+    return UNEXPECTED;
+  }
+  return { ok: true };
 }
 
 /** Older entries of an open guestbook (anyone may read them). */

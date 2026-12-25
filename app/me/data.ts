@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { read } from "@/lib/supabase/read";
 import { listNotifications } from "@/lib/notifications";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -24,19 +25,22 @@ export type AdmiredPiece = {
 export const ADMIRED_SHOWN = 48;
 
 async function getFollowing(supabase: Supabase, userId: string): Promise<FollowedMuseum[]> {
-  const { data: follows } = await supabase
-    .from("follows")
-    .select("artist_id")
-    .eq("follower_id", userId)
-    .order("created_at", { ascending: false })
-    .limit(100);
-  const ids = (follows ?? []).map((f) => f.artist_id);
+  const follows = read(
+    await supabase
+      .from("follows")
+      .select("artist_id")
+      .eq("follower_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(100),
+    "whom a member follows",
+  );
+  const ids = follows.map((f) => f.artist_id);
   if (!ids.length) return [];
-  const [{ data: museums }, { data: cards }] = await Promise.all([
+  const [museums, { data: cards }] = await Promise.all([
     supabase.from("museums").select("owner_id, name, slug, follower_count").in("owner_id", ids),
     supabase.rpc("member_cards", { ids }),
   ]);
-  const museumOf = new Map((museums ?? []).map((m) => [m.owner_id, m]));
+  const museumOf = new Map(read(museums, "followed museums").map((m) => [m.owner_id, m]));
   const cardOf = new Map((cards ?? []).map((c) => [c.id, c]));
   return ids.map((id) => {
     const m = museumOf.get(id);
@@ -52,7 +56,7 @@ async function getFollowing(supabase: Supabase, userId: string): Promise<Followe
 
 /** What the member admires, newest first: only pieces still on an open wall (the others can't be visited). */
 async function getAdmired(supabase: Supabase, userId: string) {
-  const [{ data: admires }, { count }] = await Promise.all([
+  const [admires, { count }] = await Promise.all([
     supabase
       .from("admires")
       .select("artwork_id")
@@ -61,18 +65,18 @@ async function getAdmired(supabase: Supabase, userId: string) {
       .limit(ADMIRED_SHOWN),
     supabase.from("admires").select("artwork_id", { count: "exact", head: true }).eq("user_id", userId),
   ]);
-  const ids = (admires ?? []).map((a) => a.artwork_id);
+  const ids = read(admires, "what a member admires").map((a) => a.artwork_id);
   if (!ids.length) return { pieces: [] as AdmiredPiece[], total: count ?? 0 };
-  const { data: artworks } = await supabase
-    .from("artworks")
-    .select("id, title, thumb_url, image_url, owner_id")
-    .in("id", ids);
-  const owners = [...new Set((artworks ?? []).map((a) => a.owner_id))];
-  const { data: museums } = owners.length
-    ? await supabase.from("museums").select("owner_id, name, slug").in("owner_id", owners)
-    : { data: [] };
-  const artOf = new Map((artworks ?? []).map((a) => [a.id, a]));
-  const museumOf = new Map((museums ?? []).map((m) => [m.owner_id, m]));
+  const artworks = read(
+    await supabase.from("artworks").select("id, title, thumb_url, image_url, owner_id").in("id", ids),
+    "admired works",
+  );
+  const owners = [...new Set(artworks.map((a) => a.owner_id))];
+  const museums = owners.length
+    ? read(await supabase.from("museums").select("owner_id, name, slug").in("owner_id", owners), "admired works' museums")
+    : [];
+  const artOf = new Map(artworks.map((a) => [a.id, a]));
+  const museumOf = new Map(museums.map((m) => [m.owner_id, m]));
   const pieces = ids.flatMap((id): AdmiredPiece[] => {
     const a = artOf.get(id);
     const m = a ? museumOf.get(a.owner_id) : undefined;
@@ -98,4 +102,11 @@ export async function getMyActivity(userId: string) {
     getAdmired(supabase, userId),
   ]);
   return { notices, following, admired };
+}
+
+/** What the member keeps from other museums, for the Studio's Following page. */
+export async function getKept(userId: string) {
+  const supabase = await createClient();
+  const [following, admired] = await Promise.all([getFollowing(supabase, userId), getAdmired(supabase, userId)]);
+  return { following, admired };
 }

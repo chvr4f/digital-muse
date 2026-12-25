@@ -1,7 +1,7 @@
 /** Site-wide constants. */
 
-// TODO: replace with the real inbox before launch.
-export const CONTACT_EMAIL = "hello@example.com";
+/** A public address to write to, if there is one. Without it, the contact form is the way (/contact). */
+export const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null;
 
 /**
  * The site's public address, used to make the share-preview image URL absolute.

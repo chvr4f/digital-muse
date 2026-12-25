@@ -4,7 +4,7 @@ import type { Database } from "./database.types";
 import { supabaseEnv } from "./env";
 
 /** Paths that need a signed-in member. */
-const PROTECTED = ["/studio", "/onboarding", "/me", "/admin"];
+const PROTECTED = ["/studio", "/onboarding", "/me", "/admin", "/account"];
 /** Paths a signed-in member has no reason to see. */
 const GUEST_ONLY = ["/login", "/signup", "/join"];
 

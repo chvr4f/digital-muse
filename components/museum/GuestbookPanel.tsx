@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { FormNotice } from "@/components/auth/fields";
 import { fullDate, relativeDate } from "@/lib/relativeDate";
-import { GUESTBOOK_MAX } from "@/lib/limits";
+import { GUESTBOOK_MAX, GUEST_NAME_MAX } from "@/lib/limits";
 import type { Guestbook } from "./useGuestbook";
 import type { GuestbookEntry, MuseumViewer } from "./types";
 
@@ -51,8 +51,9 @@ export function EntryText({ entry }: { entry: GuestbookEntry }) {
 
 /**
  * The guestbook by the last wall: a way to sign it and the latest entries, ten
- * at a time. Signing needs an account (the museum opens its sign-in card);
- * members can report an entry; the artist hides entries from the Studio.
+ * at a time. Members sign as themselves and see their entry at once; guests, where the
+ * artist lets them, leave a name and wait to be let in. Members can report an entry; the
+ * artist hides entries from the Studio.
  */
 export default function GuestbookPanel({
   book,
@@ -61,6 +62,7 @@ export default function GuestbookPanel({
   composing,
   onCompose,
   onSignIn,
+  guests,
   onReport,
   reported,
   artistFirstName,
@@ -74,6 +76,8 @@ export default function GuestbookPanel({
   composing: boolean;
   onCompose: (open: boolean) => void;
   onSignIn: () => void;
+  /** Visitors without an account may sign too. */
+  guests: boolean;
   onReport: (entry: GuestbookEntry) => void;
   reported: ReadonlySet<string>;
   artistFirstName: string;
@@ -86,7 +90,7 @@ export default function GuestbookPanel({
 
   const startSigning = () => {
     setThanks(null);
-    if (!viewer) return onSignIn();
+    if (!viewer && !guests) return onSignIn();
     onCompose(true);
   };
 
@@ -114,20 +118,22 @@ export default function GuestbookPanel({
           </p>
         ) : closed ? (
           <p className="text-[0.8125rem] font-light leading-relaxed text-bone/55">Visitors can sign once the museum opens.</p>
-        ) : composing && viewer ? (
+        ) : composing && (viewer || guests) ? (
           <SignForm
             book={book}
-            viewerName={viewer.name}
+            viewerName={viewer?.name ?? null}
             artistFirstName={artistFirstName}
             onCancel={() => onCompose(false)}
+            onSignIn={onSignIn}
             onSigned={(trimmed) => {
               onCompose(false);
-              setThanks(trimmed ? "Signed. Links and code were left out." : "Signed. Thank you.");
+              const left = trimmed ? " Links and code were left out." : "";
+              setThanks(viewer ? `Signed.${left || " Thank you."}` : `Thank you. ${artistFirstName} will see it first, then it goes on the wall.${left}`);
             }}
           />
         ) : (
           <div className="flex flex-col gap-3">
-            <button type="button" onClick={startSigning} aria-haspopup={viewer ? undefined : "dialog"} className="btn-primary btn-compact self-start">
+            <button type="button" onClick={startSigning} aria-haspopup={viewer || guests ? undefined : "dialog"} className="btn-primary btn-compact self-start">
               Sign the guestbook
             </button>
             <FormNotice tone="info">{thanks}</FormNotice>
@@ -191,25 +197,31 @@ function SignForm({
   viewerName,
   artistFirstName,
   onCancel,
+  onSignIn,
   onSigned,
 }: {
   book: Guestbook;
-  viewerName: string;
+  /** Null for a guest, who gives a name instead. */
+  viewerName: string | null;
   artistFirstName: string;
   onCancel: () => void;
+  onSignIn: () => void;
   onSigned: (trimmed: boolean) => void;
 }) {
   const [text, setText] = useState("");
+  const [name, setName] = useState("");
+  const [website, setWebsite] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const id = useId();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (viewerName === null && !name.trim()) return setError("Add your name first.");
     if (!text.trim()) return setError("Write a few words first.");
     setSending(true);
     setError(null);
-    const result = await book.sign(text);
+    const result = viewerName === null ? await book.signAsGuest({ name, body: text, website }) : await book.sign(text);
     setSending(false);
     if (!result) return setError("Couldn't reach the museum. Check your connection and try again.");
     if (!result.ok) return setError(result.error);
@@ -218,16 +230,52 @@ function SignForm({
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
-      <label htmlFor={`${id}-text`} className="text-[0.6875rem] font-light text-bone/50">
-        Signing as <span className="text-bone/80">{viewerName}</span>
-      </label>
+      {viewerName === null ? (
+        <>
+          <p className="text-[0.75rem] font-light leading-relaxed text-bone/55">
+            Signing as a guest: {artistFirstName} reads it before it goes on the wall.{" "}
+            <button
+              type="button"
+              onClick={onSignIn}
+              aria-haspopup="dialog"
+              className="text-gilt underline decoration-gilt/40 underline-offset-4 hover:text-bone"
+            >
+              Members sign at once
+            </button>
+          </p>
+          <label htmlFor={`${id}-name`} className="sr-only">
+            Your name
+          </label>
+          <input
+            id={`${id}-name`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={GUEST_NAME_MAX}
+            autoComplete="name"
+            autoFocus
+            placeholder="Your name"
+            className="w-full rounded-sm border border-bone/15 bg-ink/40 px-3 py-2.5 text-[0.9375rem] font-light text-bone placeholder:text-bone/30 focus:border-gilt focus:outline-none"
+          />
+          {/* people don't see or reach this; robots fill it in */}
+          <div aria-hidden className="absolute -left-[200vw] top-0 h-px w-px overflow-hidden">
+            <input name="website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
+          </div>
+          <label htmlFor={`${id}-text`} className="sr-only">
+            Your words
+          </label>
+        </>
+      ) : (
+        <label htmlFor={`${id}-text`} className="text-[0.6875rem] font-light text-bone/50">
+          Signing as <span className="text-bone/80">{viewerName}</span>
+        </label>
+      )}
       <textarea
         id={`${id}-text`}
         value={text}
         onChange={(e) => setText(e.target.value)}
         maxLength={GUESTBOOK_MAX}
         rows={4}
-        autoFocus
+        autoFocus={viewerName !== null}
         aria-describedby={`${id}-count`}
         aria-invalid={error ? true : undefined}
         placeholder={`A few words for ${artistFirstName}…`}

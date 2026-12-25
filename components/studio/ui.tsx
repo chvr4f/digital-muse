@@ -64,7 +64,7 @@ export function Panel({ children, className = "", id }: { children: ReactNode; c
 
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="mb-6 flex items-baseline justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
       <h2 className="font-display text-2xl font-light text-bone">{children}</h2>
       {aside}
     </div>
@@ -118,12 +118,16 @@ export function Switch({
   );
 }
 
-/** Small uppercase text buttons (Edit, Remove, Clear…). On phones and tablets they reach 44 px tall to tap, without taking more room. */
+/** Small uppercase text buttons (Edit, Remove, Clear…). On phones and tablets they reach 44 px tall to tap, without taking more room.
+    The gilt gives way to any colour named beside it (:where weighs nothing), so a removing button can be ember. */
 export const textButton =
-  "max-lg:-my-3.5 max-lg:py-3.5 text-[0.75rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone disabled:cursor-not-allowed disabled:opacity-40";
+  "max-lg:-my-3.5 max-lg:py-3.5 text-[0.75rem] uppercase tracking-[0.3em] [:where(&)]:text-gilt transition-colors hover:text-bone disabled:cursor-not-allowed disabled:opacity-40";
 
 /** The underlined input style shared with the login form. */
 export const inputClass =
   "w-full rounded-none border-0 border-b border-bone/20 bg-transparent px-0 py-2.5 text-[0.9375rem] font-light text-bone transition-colors duration-300 placeholder:text-bone/25 hover:border-bone/35 focus:border-gilt focus:outline-none aria-[invalid=true]:border-ember/80";
+
+/** The same line under a list to choose from, with an arrow at its end. */
+export const selectClass = `${inputClass} cursor-pointer appearance-none bg-[url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2010%206'%3E%3Cpath%20d='M1%201l4%204%204-4'%20fill='none'%20stroke='%23bd9160'/%3E%3C/svg%3E")] bg-[length:0.625rem] bg-[position:right_0.25rem_center] bg-no-repeat pr-6 disabled:cursor-not-allowed disabled:opacity-50`;
 
 export const fieldLabel = "text-[0.75rem] uppercase tracking-[0.35em] text-bone/55";

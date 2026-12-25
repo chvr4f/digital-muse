@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { countOpenReports } from "@/app/admin/data";
+import { countNewLetters, countOpenReports } from "@/app/admin/data";
 import { getMuseum, getProfile, ONBOARDING_DONE, requireUser } from "@/lib/dal";
-import { intentParam } from "@/lib/intent";
 import { museumUrl } from "@/lib/slug";
-import FollowingList from "@/components/member/FollowingList";
+import AccountPanel from "@/components/account/AccountPanel";
+import FocusFromHash from "@/components/studio/FocusFromHash";
+import Kept from "@/components/member/Kept";
 import MarkRead from "@/components/member/MarkRead";
 import NoticeList from "@/components/member/NoticeList";
-import { EmptyState, PageHeader, Panel, SectionTitle, Thumb } from "@/components/studio/ui";
-import { ADMIRED_SHOWN, getMyActivity } from "./data";
+import { EmptyState, PageHeader, Panel, SectionTitle } from "@/components/studio/ui";
+import { getMyActivity } from "./data";
 
 export const metadata: Metadata = { title: "Your account" };
 
@@ -18,7 +19,12 @@ const aside = "text-[0.625rem] uppercase tracking-[0.3em] text-bone/45 lining-nu
  * A member's own page: their notifications, the museums they follow and the
  * works they admire; artists find their way back to the Studio.
  */
-export default async function MePage() {
+export default async function MePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const { email: moved } = await searchParams;
   const user = await requireUser("/me");
   const [profile, museum, { notices, following, admired }] = await Promise.all([
     getProfile(user.id),
@@ -28,7 +34,7 @@ export default async function MePage() {
   const firstName = profile?.display_name?.trim().split(/\s+/)[0];
   const artist = Boolean(museum && museum.onboarding_step >= ONBOARDING_DONE);
   const unread = notices.filter((n) => n.unread).length;
-  const openReports = profile?.is_admin ? await countOpenReports() : 0;
+  const [openReports, newLetters] = profile?.is_admin ? await Promise.all([countOpenReports(), countNewLetters()]) : [0, 0];
 
   return (
     <div className="flex flex-col gap-12">
@@ -100,85 +106,38 @@ export default async function MePage() {
         )}
       </Panel>
 
-      <Panel>
-        <SectionTitle aside={following.length ? <span className={aside}>{following.length}</span> : null}>
-          Following
-        </SectionTitle>
-        {following.length ? (
-          <FollowingList initial={following} />
-        ) : (
-          <EmptyState title="You're not following any museums yet.">
-            Follow an artist from their museum&apos;s welcome wall or its last wall to hear when a new room opens.
-          </EmptyState>
-        )}
-      </Panel>
+      <Kept following={following} admired={admired} />
 
-      <Panel>
-        <SectionTitle
-          aside={
-            admired.total ? (
-              <span className={aside}>
-                {admired.total > ADMIRED_SHOWN ? `Your ${ADMIRED_SHOWN} latest of ${admired.total}` : admired.total}
-              </span>
-            ) : null
-          }
-        >
-          Admired
-        </SectionTitle>
-        {admired.pieces.length ? (
-          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {admired.pieces.map((piece) => (
-              <li key={piece.id}>
-                <Link
-                  href={`/m/${piece.museum.slug}?intent=${intentParam({ kind: "piece", artworkId: piece.id })}`}
-                  className="group flex flex-col gap-3"
-                >
-                  <span className="block aspect-square overflow-hidden rounded-sm border border-bone/10 bg-charcoal transition-colors group-hover:border-gilt/40">
-                    <Thumb
-                      src={piece.thumbUrl}
-                      alt=""
-                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                    />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate font-display text-lg font-light text-bone">{piece.title}</span>
-                    <span className="block truncate text-xs font-light text-bone/45">{piece.museum.name}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <EmptyState title="Nothing admired yet.">
-            {admired.total
-              ? "The pieces you admired aren't on show right now. They come back here when their museums open again."
-              : "The pieces you admire in any museum are kept here."}
-          </EmptyState>
-        )}
-      </Panel>
+      <FocusFromHash />
+      <AccountPanel
+        email={user.email ?? ""}
+        hasPassword={user.hasPassword}
+        name={profile?.display_name ?? null}
+        artist={artist}
+        move={moved === "half" || moved === "done" ? moved : undefined}
+      />
 
-      <Panel>
-        <SectionTitle>Account</SectionTitle>
-        <div className="flex flex-col gap-1">
-          <span className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/45">Signed in as</span>
-          <span className="text-sm font-light text-bone/80">{user.email}</span>
-        </div>
-        {profile?.is_admin ? (
-          <div className="mt-6 flex flex-col gap-3 border-t border-bone/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-light text-bone/70">
-              <span className="text-[0.625rem] uppercase tracking-[0.35em] text-gilt">Moderation</span>
-              <span className="mt-1 block lining-nums">
-                {openReports
-                  ? `${openReports} open ${openReports === 1 ? "report" : "reports"} waiting.`
-                  : "No open reports."}
-              </span>
+      {profile?.is_admin ? (
+        <Panel>
+          <SectionTitle>Back room</SectionTitle>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm font-light lining-nums text-bone/70">
+              {openReports
+                ? `${openReports} open ${openReports === 1 ? "report" : "reports"} waiting.`
+                : "No open reports."}{" "}
+              {newLetters ? `${newLetters} new ${newLetters === 1 ? "letter" : "letters"}.` : "No new letters."}
             </p>
-            <Link href="/admin/reports" className="btn-ghost btn-compact shrink-0">
-              Open the reports
-            </Link>
+            <div className="flex flex-wrap gap-3">
+              <Link href="/admin/reports" className="btn-ghost btn-compact shrink-0">
+                Reports
+              </Link>
+              <Link href="/admin/letters" className="btn-ghost btn-compact shrink-0">
+                Letters
+              </Link>
+            </div>
           </div>
-        ) : null}
-      </Panel>
+        </Panel>
+      ) : null}
     </div>
   );
 }

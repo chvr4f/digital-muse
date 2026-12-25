@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { isRoomStyle } from "@/lib/room";
+import { showLine } from "@/lib/exhibition";
+import { isRoomStyle, roomShape } from "@/lib/room";
 import RoomList, { type RoomSummary } from "@/components/studio/RoomList";
 import { PageHeader } from "@/components/studio/ui";
 import { getArtworks, getPlacements, getRooms, getStudio } from "../data";
@@ -18,6 +19,8 @@ export default async function RoomsPage() {
       id: room.id,
       name: room.name,
       style: isRoomStyle(room.style) ? room.style : null,
+      size: roomShape(room.size).id,
+      show: showLine({ opensOn: room.opens_on, closesOn: room.closes_on, keepAfter: room.keep_after }),
       hung: hung.length,
       thumbs: hung.slice(0, 5).flatMap((p) => thumb.get(p.artwork_id) ?? []),
     };
@@ -30,8 +33,8 @@ export default async function RoomsPage() {
         title="Rooms"
         lede={
           member.roomLimit === null
-            ? "Each room has 23 places on its walls. Open as many rooms as the show needs."
-            : `Each room has 23 places on its walls. Your plan has ${member.roomLimit} room.`
+            ? "A cabinet takes 7 pieces, a gallery 13, a hall 23. Give a room an introduction and dates and it's an exhibition."
+            : `A room takes 7, 13 or 23 pieces, depending on its size. Your plan has ${member.roomLimit} room.`
         }
       />
       <RoomList

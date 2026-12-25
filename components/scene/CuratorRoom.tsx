@@ -32,6 +32,9 @@ function seeded(i: number, salt: number) {
   return x - Math.floor(x);
 }
 
+// scratch memory for the frame loop
+const at = new THREE.Vector3();
+
 type CardData = {
   scatter: THREE.Vector3;
   cluster: THREE.Vector3;
@@ -72,19 +75,7 @@ export default function CuratorRoom() {
     geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(CLUSTERS * 3 * 2 * 3), 3));
     return geo;
   }, []);
-  const lineMaterial = useMemo(
-    () =>
-      new THREE.LineBasicMaterial({
-        color: "#c9a96e",
-        transparent: true,
-        opacity: 0,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      }),
-    [],
-  );
-
-  const tmp = useMemo(() => new THREE.Vector3(), []);
+  const threads = useRef<THREE.LineSegments<THREE.BufferGeometry, THREE.LineBasicMaterial>>(null);
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 1 / 20);
@@ -93,7 +84,9 @@ export default function CuratorRoom() {
     organizeK.current = damp(organizeK.current, targetK, 4, dt);
     const k = organizeK.current;
 
-    const positions = lineGeometry.attributes.position.array as Float32Array;
+    const lines = threads.current;
+    if (!lines) return;
+    const positions = lines.geometry.attributes.position.array as Float32Array;
     let li = 0;
 
     for (let ci = 0; ci < CLUSTERS; ci++) {
@@ -103,12 +96,12 @@ export default function CuratorRoom() {
         const g = groupRefs.current[i];
         if (!g) continue;
         const c = cards[i];
-        tmp.lerpVectors(c.scatter, c.cluster, k);
+        at.lerpVectors(c.scatter, c.cluster, k);
         // idle float — stronger while scattered, calmer once curated
         const bob = 0.35 * (1 - k * 0.75);
-        tmp.y += Math.sin(time * 0.6 + c.phase) * bob;
-        tmp.x += Math.sin(time * 0.4 + c.phase * 2) * bob * 0.6;
-        g.position.copy(tmp);
+        at.y += Math.sin(time * 0.6 + c.phase) * bob;
+        at.x += Math.sin(time * 0.4 + c.phase * 2) * bob * 0.6;
+        g.position.copy(at);
         // scattered cards tumble slightly; curated cards face the visitor
         g.rotation.y = (seeded(i, 9) - 0.5) * 1.2 * (1 - k) + Math.sin(time * 0.3 + c.phase) * 0.05 * (1 - k);
         g.rotation.x = (seeded(i, 7) - 0.5) * 0.5 * (1 - k);
@@ -124,8 +117,8 @@ export default function CuratorRoom() {
         prev = g.position;
       }
     }
-    lineGeometry.attributes.position.needsUpdate = true;
-    lineMaterial.opacity = k * 0.55;
+    lines.geometry.attributes.position.needsUpdate = true;
+    lines.material.opacity = k * 0.55;
   });
 
   return (
@@ -159,7 +152,15 @@ export default function CuratorRoom() {
         );
       })}
 
-      <lineSegments geometry={lineGeometry} material={lineMaterial} frustumCulled={false} />
+      <lineSegments ref={threads} geometry={lineGeometry} frustumCulled={false}>
+        <lineBasicMaterial
+          color="#c9a96e"
+          transparent
+          opacity={0}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+        />
+      </lineSegments>
 
       {/* the "curator" — a quiet gold core pulsing at the heart of the room */}
       <CuratorCore />

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { moreGuestbook, signGuestbook, type SignResult } from "@/app/m/[slug]/actions";
+import { moreGuestbook, signAsGuest as sendAsGuest, signGuestbook, type SignResult } from "@/app/m/[slug]/actions";
 import type { PublicGuestbook } from "./types";
 
 /** A museum's guestbook as it grows here: older pages loaded on request, new entries on top. */
@@ -33,7 +33,11 @@ export function useGuestbook(museumId: string, initial: PublicGuestbook) {
     return result;
   };
 
-  return { entries, more, total, loadingMore, loadError, loadMore, sign };
+  /** A guest's words wait for the artist, so nothing changes here. */
+  const signAsGuest = (guest: { name: string; body: string; website: string }) =>
+    sendAsGuest({ museumId, ...guest }).catch(() => null);
+
+  return { entries, more, total, loadingMore, loadError, loadMore, sign, signAsGuest };
 }
 
 export type Guestbook = ReturnType<typeof useGuestbook>;

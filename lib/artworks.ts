@@ -1,3 +1,5 @@
+import { seededRandom } from "./random";
+
 /**
  * Procedurally generated "collection". Every painting on the museum walls is
  * painted at runtime onto a canvas with a seeded RNG, so the site ships zero
@@ -151,18 +153,6 @@ export const ARTWORKS: Artwork[] = [
   },
 ];
 
-/** mulberry32 — tiny seeded RNG so artwork is stable across renders. */
-function rng(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 const cache = new Map<number, HTMLCanvasElement>();
 
 export function getArtworkCanvas(id: number): HTMLCanvasElement {
@@ -176,7 +166,7 @@ export function getArtworkCanvas(id: number): HTMLCanvasElement {
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext("2d")!;
-  const rand = rng(art.seed);
+  const rand = seededRandom(art.seed);
   const pick = () => art.palette[Math.floor(rand() * art.palette.length)];
 
   // ground
@@ -288,7 +278,7 @@ export function getArtworkCanvas(id: number): HTMLCanvasElement {
 
   const grain = ctx.getImageData(0, 0, W, H);
   const d = grain.data;
-  const grand = rng(art.seed + 999);
+  const grand = seededRandom(art.seed + 999);
   for (let i = 0; i < d.length; i += 4) {
     const n = (grand() - 0.5) * 14;
     d[i] += n;

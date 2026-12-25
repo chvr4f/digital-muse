@@ -2,6 +2,7 @@ import "server-only";
 import { notFound } from "next/navigation";
 import { getProfile, requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
+import type { Database } from "@/lib/supabase/database.types";
 import type { QueueItem, QueueView } from "@/lib/reports";
 
 /**
@@ -44,6 +45,32 @@ export async function getReportQueue(view: QueueView): Promise<QueueItem[] | nul
     museum: row.museum_name && row.museum_slug ? { name: row.museum_name, slug: row.museum_slug } : null,
     owner: row.owner_name?.trim() || null,
   }));
+}
+
+export type MuseLetter = Pick<
+  Database["public"]["Tables"]["contact_messages"]["Row"],
+  "id" | "user_id" | "topic" | "name" | "email" | "message" | "status" | "created_at"
+>;
+
+/** Letters from the contact page, newest first; null if they couldn't be read. */
+export async function getLetters(archive: boolean): Promise<MuseLetter[] | null> {
+  const supabase = await createClient();
+  const query = supabase.from("contact_messages").select("id, user_id, topic, name, email, message, status, created_at");
+  const { data, error } = await (archive ? query.eq("status", "archived") : query.neq("status", "archived"))
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (error) {
+    console.error("[admin] letters", error.code, error.message);
+    return null;
+  }
+  return data;
+}
+
+/** How many letters nobody has opened yet. */
+export async function countNewLetters() {
+  const supabase = await createClient();
+  const { count } = await supabase.from("contact_messages").select("id", { count: "exact", head: true }).eq("status", "new");
+  return count ?? 0;
 }
 
 /** How many things wait in the open queue (for the link on /me). */

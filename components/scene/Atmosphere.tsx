@@ -3,6 +3,7 @@
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
+import { seededRandom } from "@/lib/random";
 import { world } from "@/lib/world";
 
 /** Soft volumetric shaft of sunlight falling from a skylight. */
@@ -21,124 +22,126 @@ export function LightShaft({
   color?: string;
   intensity?: number;
 }) {
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide,
-        uniforms: {
-          uColor: { value: new THREE.Color(color) },
-          uIntensity: { value: intensity },
-          uTime: { value: 0 },
-        },
-        vertexShader: /* glsl */ `
-          varying vec2 vUv;
-          varying vec3 vNormal;
-          varying vec3 vViewDir;
-          void main() {
-            vUv = uv;
-            vec4 world = modelMatrix * vec4(position, 1.0);
-            vNormal = normalize(mat3(modelMatrix) * normal);
-            vViewDir = normalize(cameraPosition - world.xyz);
-            gl_Position = projectionMatrix * viewMatrix * world;
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          uniform vec3 uColor;
-          uniform float uIntensity;
-          uniform float uTime;
-          varying vec2 vUv;
-          varying vec3 vNormal;
-          varying vec3 vViewDir;
-          void main() {
-            // brighter at the top, dissolving toward the floor
-            float vertical = pow(vUv.y, 1.6);
-            // soften the silhouette edges of the cone
-            float facing = abs(dot(normalize(vNormal), normalize(vViewDir)));
-            float edge = smoothstep(0.0, 0.55, facing);
-            // slow shimmer, like dust drifting through the beam
-            float shimmer = 0.86 + 0.14 * sin(uTime * 0.35 + vUv.y * 5.0);
-            float a = vertical * edge * shimmer * uIntensity;
-            gl_FragColor = vec4(uColor, a);
-          }
-        `,
-      }),
+  const material = useRef<THREE.ShaderMaterial>(null);
+  const shader = useMemo<THREE.ShaderMaterialParameters>(
+    () => ({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uColor: { value: new THREE.Color(color) },
+        uIntensity: { value: intensity },
+        uTime: { value: 0 },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          vUv = uv;
+          vec4 world = modelMatrix * vec4(position, 1.0);
+          vNormal = normalize(mat3(modelMatrix) * normal);
+          vViewDir = normalize(cameraPosition - world.xyz);
+          gl_Position = projectionMatrix * viewMatrix * world;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor;
+        uniform float uIntensity;
+        uniform float uTime;
+        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        void main() {
+          // brighter at the top, dissolving toward the floor
+          float vertical = pow(vUv.y, 1.6);
+          // soften the silhouette edges of the cone
+          float facing = abs(dot(normalize(vNormal), normalize(vViewDir)));
+          float edge = smoothstep(0.0, 0.55, facing);
+          // slow shimmer, like dust drifting through the beam
+          float shimmer = 0.86 + 0.14 * sin(uTime * 0.35 + vUv.y * 5.0);
+          float a = vertical * edge * shimmer * uIntensity;
+          gl_FragColor = vec4(uColor, a);
+        }
+      `,
+    }),
     [color, intensity],
   );
 
   useFrame((state) => {
-    material.uniforms.uTime.value = state.clock.elapsedTime;
+    if (material.current) material.current.uniforms.uTime.value = state.clock.elapsedTime;
   });
 
   return (
-    <mesh position={position} material={material}>
+    <mesh position={position}>
       <cylinderGeometry args={[topRadius, bottomRadius, height, 24, 1, true]} />
+      <shaderMaterial ref={material} args={[shader]} />
     </mesh>
   );
 }
 
 /** Fine dust suspended in the air through the whole museum. */
 export function DustParticles({ count = 1100 }: { count?: number }) {
-  const material = useMemo(
-    () =>
-      new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        uniforms: {
-          uTime: { value: 0 },
-          uMouse: { value: new THREE.Vector2(0, 0) },
-        },
-        vertexShader: /* glsl */ `
-          attribute float aScale;
-          attribute vec3 aRand;
-          uniform float uTime;
-          uniform vec2 uMouse;
-          varying float vAlpha;
-          void main() {
-            vec3 p = position;
-            // slow individual drift
-            p.x += sin(uTime * (0.08 + aRand.x * 0.12) + aRand.y * 40.0) * 0.6;
-            p.y += sin(uTime * (0.05 + aRand.y * 0.10) + aRand.z * 40.0) * 0.45;
-            p.z += cos(uTime * (0.06 + aRand.z * 0.10) + aRand.x * 40.0) * 0.5;
-            // faint response to the cursor
-            p.x += uMouse.x * aRand.x * 0.35;
-            p.y -= uMouse.y * aRand.y * 0.25;
-            vec4 mv = modelViewMatrix * vec4(p, 1.0);
-            float dist = -mv.z;
-            gl_PointSize = aScale * 70.0 / dist;
-            // fade out very near and very far motes
-            vAlpha = smoothstep(28.0, 14.0, dist) * smoothstep(0.6, 3.0, dist);
-            gl_Position = projectionMatrix * mv;
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          varying float vAlpha;
-          void main() {
-            float d = length(gl_PointCoord - 0.5);
-            float a = smoothstep(0.5, 0.08, d) * vAlpha * 0.34;
-            gl_FragColor = vec4(vec3(1.0, 0.95, 0.85), a);
-          }
-        `,
-      }),
+  const material = useRef<THREE.ShaderMaterial>(null);
+  const shader = useMemo<THREE.ShaderMaterialParameters>(
+    () => ({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 },
+        uMouse: { value: new THREE.Vector2(0, 0) },
+      },
+      vertexShader: /* glsl */ `
+        attribute float aScale;
+        attribute vec3 aRand;
+        uniform float uTime;
+        uniform vec2 uMouse;
+        varying float vAlpha;
+        void main() {
+          vec3 p = position;
+          // slow individual drift
+          p.x += sin(uTime * (0.08 + aRand.x * 0.12) + aRand.y * 40.0) * 0.6;
+          p.y += sin(uTime * (0.05 + aRand.y * 0.10) + aRand.z * 40.0) * 0.45;
+          p.z += cos(uTime * (0.06 + aRand.z * 0.10) + aRand.x * 40.0) * 0.5;
+          // faint response to the cursor
+          p.x += uMouse.x * aRand.x * 0.35;
+          p.y -= uMouse.y * aRand.y * 0.25;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          float dist = -mv.z;
+          gl_PointSize = aScale * 70.0 / dist;
+          // fade out very near and very far motes
+          vAlpha = smoothstep(28.0, 14.0, dist) * smoothstep(0.6, 3.0, dist);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          float a = smoothstep(0.5, 0.08, d) * vAlpha * 0.34;
+          gl_FragColor = vec4(vec3(1.0, 0.95, 0.85), a);
+        }
+      `,
+    }),
     [],
   );
 
   const geometry = useMemo(() => {
+    const random = seededRandom(1907);
     const geo = new THREE.BufferGeometry();
     const pos = new Float32Array(count * 3);
     const scale = new Float32Array(count);
     const rand = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 24;
-      pos[i * 3 + 1] = 0.3 + Math.random() * 10;
-      pos[i * 3 + 2] = 14 - Math.random() * 162;
-      scale[i] = 0.35 + Math.random() * 0.85;
-      rand[i * 3] = Math.random();
-      rand[i * 3 + 1] = Math.random();
-      rand[i * 3 + 2] = Math.random();
+      pos[i * 3] = (random() - 0.5) * 24;
+      pos[i * 3 + 1] = 0.3 + random() * 10;
+      pos[i * 3 + 2] = 14 - random() * 162;
+      scale[i] = 0.35 + random() * 0.85;
+      rand[i * 3] = random();
+      rand[i * 3 + 1] = random();
+      rand[i * 3 + 2] = random();
     }
     geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     geo.setAttribute("aScale", new THREE.BufferAttribute(scale, 1));
@@ -147,13 +150,19 @@ export function DustParticles({ count = 1100 }: { count?: number }) {
   }, [count]);
 
   useFrame((state) => {
-    material.uniforms.uTime.value = state.clock.elapsedTime;
-    const m = material.uniforms.uMouse.value as THREE.Vector2;
+    if (!material.current) return;
+    const { uTime, uMouse } = material.current.uniforms;
+    uTime.value = state.clock.elapsedTime;
+    const m = uMouse.value as THREE.Vector2;
     m.x += (world.mouse.x - m.x) * 0.03;
     m.y += (world.mouse.y - m.y) * 0.03;
   });
 
-  return <points geometry={geometry} material={material} frustumCulled={false} />;
+  return (
+    <points geometry={geometry} frustumCulled={false}>
+      <shaderMaterial ref={material} args={[shader]} />
+    </points>
+  );
 }
 
 /** Past this depth the lobby — the only place the sun's shadow lands — is behind the camera. */

@@ -6,7 +6,7 @@ import type { StudioArtwork } from "@/app/studio/types";
 import { CURATE_MODES, type CurateMode } from "@/lib/curate";
 import { FormNotice } from "@/components/auth/fields";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
-import { Thumb } from "./ui";
+import { Switch, Thumb } from "./ui";
 
 type Hung = { artwork_id: string; wall_slot: number };
 
@@ -43,6 +43,8 @@ export default function CurateDialog({
   hung,
   byId,
   notes,
+  waiting,
+  free,
   ai,
   onAccept,
 }: {
@@ -55,12 +57,16 @@ export default function CurateDialog({
   byId: Map<string, StudioArtwork>;
   /** artwork id → its current note. */
   notes: Record<string, string>;
+  /** Pieces in the library that hang nowhere, and how many places this room has free. */
+  waiting: number;
+  free: number;
   /** A provider is configured: without one, colour and date orders still work, without notes. */
   ai: boolean;
   /** Saves the proposal; returns an error message, or null once it's up. */
   onAccept: (proposal: CurateProposal) => Promise<string | null>;
 }) {
   const [mode, setMode] = useState<CurateMode>("color");
+  const [wantFill, setWantFill] = useState(false);
   const [phase, setPhase] = useState<"choose" | "asking" | "proposal">("choose");
   const [proposal, setProposal] = useState<CurateProposal | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +74,9 @@ export default function CurateDialog({
   const heading = useRef<HTMLHeadingElement>(null);
 
   const before = hung.map((h) => h.artwork_id);
+  const canFill = Math.min(waiting, free);
+  // with fewer than two pieces up, the room can only be hung from the library
+  const fill = canFill > 0 && (wantFill || hung.length < 2);
   const position = new Map(before.map((id, i) => [id, i + 1]));
 
   const close = () => {
@@ -81,7 +90,7 @@ export default function CurateDialog({
   const ask = async () => {
     setPhase("asking");
     setError(null);
-    const result = await curateRoom({ roomId, mode }).catch(() => null);
+    const result = await curateRoom({ roomId, mode, fill }).catch(() => null);
     if (!result || !result.ok) {
       setPhase("choose");
       setError(result?.error ?? "The curator couldn't be reached just now. Try again in a moment.");
@@ -113,7 +122,7 @@ export default function CurateDialog({
   };
 
   const modeName = CURATE_MODES.find((m) => m.id === (proposal?.mode ?? mode))?.name.toLowerCase();
-  const unchanged = proposal ? proposal.slots.every((s, i) => s.artwork_id === before[i]) : false;
+  const unchanged = proposal ? proposal.slots.length === before.length && proposal.slots.every((s, i) => s.artwork_id === before[i]) : false;
   const newNotes = proposal ? proposal.slots.filter((s) => s.note).length : 0;
 
   return (
@@ -129,20 +138,33 @@ export default function CurateDialog({
           <CloseButton onClick={close} label="Close the curator" />
         </div>
 
-        {hung.length < 2 ? (
+        {hung.length + canFill < 2 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-5 px-8 py-16 text-center">
             <div className="gilt-rule w-16" />
             <p className="font-display text-2xl font-light text-bone">Hang at least two pieces first.</p>
             <p className="max-w-sm text-sm font-light leading-relaxed text-bone/50">
-              The curator rearranges what&apos;s on these walls. Drag a few pieces up from the library, then come back.
+              The curator arranges what&apos;s on these walls and in your library. Upload a few more pieces, then come back.
             </p>
           </div>
         ) : phase !== "proposal" ? (
           <div className="flex flex-1 flex-col gap-7 px-6 py-8 md:px-8">
             <p className="text-sm font-light leading-relaxed text-bone/60">
-              The curator keeps the {hung.length} pieces on the places they fill now and changes only their order, then writes
-              a one-line note for each. You see it beside the current hang before anything changes.
+              {fill
+                ? `The curator hangs ${canFill} ${canFill === 1 ? "piece" : "pieces"} from your library${
+                    hung.length ? ` with the ${hung.length} already here` : ""
+                  }, puts them in order, then writes a one-line note for each.`
+                : `The curator keeps the ${hung.length} pieces on the places they fill now and changes only their order, then writes a one-line note for each.`}{" "}
+              You see it before anything changes.
             </p>
+            {canFill > 0 && hung.length >= 2 ? (
+              <Switch
+                checked={wantFill}
+                onClick={() => setWantFill((v) => !v)}
+                disabled={phase === "asking"}
+                label="Bring in pieces from the library"
+                hint={`${canFill} ${canFill === 1 ? "piece that hangs" : "pieces that hang"} nowhere yet ${canFill === 1 ? "fits" : "fit"} here.`}
+              />
+            ) : null}
 
             <fieldset className="flex flex-col gap-3" disabled={phase === "asking"}>
               <legend className="mb-3 text-[0.75rem] uppercase tracking-[0.35em] text-bone/55">Hang the room</legend>
@@ -188,15 +210,15 @@ export default function CurateDialog({
                 {phase === "asking" ? "The curator is walking the room…" : "Propose a hang"}
               </button>
               <p className="text-[0.75rem] font-light leading-relaxed text-bone/40">
-                Up to 5 curated hangs a day. An outside AI service reads titles, years, tags and colours (not the images) and keeps
+                The curator works up to 5 times a day. An outside AI service reads titles, years, tags and colours (not the images) and keeps
                 nothing. {mode === "theme" ? "It also does the grouping." : "The order itself is worked out here."}
               </p>
             </div>
 
             {phase === "asking" ? (
               <ul aria-hidden className="flex flex-col gap-3">
-                {hung.slice(0, 4).map((h) => (
-                  <li key={h.artwork_id} className="flex items-center gap-4 motion-safe:animate-pulse">
+                {[0, 1, 2, 3].map((k) => (
+                  <li key={k} className="flex items-center gap-4 motion-safe:animate-pulse">
                     <span className="h-12 w-12 rounded-[2px] bg-bone/10" />
                     <span className="flex flex-1 flex-col gap-2">
                       <span className="h-3 w-1/3 rounded-full bg-bone/10" />
@@ -211,8 +233,8 @@ export default function CurateDialog({
           <>
             <div className="flex flex-1 flex-col gap-8 px-6 py-8 md:px-8">
               <div className="flex flex-col gap-3 rounded-sm border border-bone/10 bg-[#141210]/60 p-4">
-                <Strip label="Before" ids={before} byId={byId} />
-                <div className="gilt-rule ml-16 w-10 opacity-60" />
+                {before.length ? <Strip label="Before" ids={before} byId={byId} /> : null}
+                {before.length ? <div className="gilt-rule ml-16 w-10 opacity-60" /> : null}
                 <Strip label="After" ids={proposal.slots.map((s) => s.artwork_id)} byId={byId} />
               </div>
 
@@ -239,7 +261,7 @@ export default function CurateDialog({
                           <span className="truncate text-sm font-light text-bone">{a?.title || "Untitled"}</span>
                           {a?.year ? <span className="text-xs font-light text-bone/40">{a.year}</span> : null}
                           <span className="text-[0.75rem] uppercase tracking-[0.25em] text-bone/35">
-                            {was === i + 1 ? "Stays" : `Was ${two(was ?? 0)}`}
+                            {was === undefined ? "New here" : was === i + 1 ? "Stays" : `Was ${two(was)}`}
                           </span>
                         </span>
                         {s.theme ? (
@@ -264,7 +286,7 @@ export default function CurateDialog({
               {error ? <FormNotice>{error}</FormNotice> : null}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-[0.75rem] font-light text-bone/40">
-                  {proposal.left !== null ? `${proposal.left} curated ${proposal.left === 1 ? "hang" : "hangs"} left today.` : ""}
+                  {proposal.left !== null ? `The curator can work ${proposal.left} more ${proposal.left === 1 ? "time" : "times"} today.` : ""}
                 </p>
                 <div className="flex items-center gap-3">
                   <button type="button" onClick={discard} disabled={accepting} className="btn-ghost btn-compact">

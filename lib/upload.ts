@@ -111,14 +111,15 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
 }
 
 /**
- * Uploads one file into the artworks bucket with XMLHttpRequest, which (unlike
- * fetch) reports upload progress.
+ * Uploads one file into a bucket (the artworks, unless told otherwise) with
+ * XMLHttpRequest, which (unlike fetch) reports upload progress.
  */
 export async function uploadObject(
   path: string,
   blob: Blob,
   onProgress: (loaded: number) => void,
   signal?: AbortSignal,
+  bucket: "artworks" | "audio" = "artworks",
 ): Promise<void> {
   const { url, key } = supabaseEnv();
   const { data } = await createClient().auth.getSession();
@@ -127,7 +128,7 @@ export async function uploadObject(
 
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", `${url}/storage/v1/object/artworks/${path}`);
+    xhr.open("POST", `${url}/storage/v1/object/${bucket}/${path}`);
     xhr.setRequestHeader("Authorization", `Bearer ${token}`);
     xhr.setRequestHeader("apikey", key);
     xhr.setRequestHeader("Content-Type", blob.type);

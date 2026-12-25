@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ENQUIRY_MAX, GUEST_NAME_MAX } from "@/lib/limits";
 
 /** Admire a piece, or take the admire back. The count always comes back from the database. */
 export const admireSchema = z.object({
@@ -76,4 +77,25 @@ export const moderateSchema = z.object({
   target: z.enum(["guestbook", "artwork", "museum"]),
   targetId: z.uuid(),
   action: z.enum(["hide", "dismiss", "restore"]),
+});
+
+/** A field people never see: only a robot fills it in. */
+const trap = z.string().max(200).optional().default("");
+
+/** Sign a guestbook without an account. The words are cleaned on the server, and the artist lets them in. */
+export const guestSignSchema = z.object({
+  museumId: z.uuid(),
+  name: z.string().trim().min(1, "Add your name.").max(GUEST_NAME_MAX, `Keep your name under ${GUEST_NAME_MAX} characters.`),
+  body: z.string().max(4000, "Keep it to 500 characters."),
+  website: trap,
+});
+
+/** Write to an artist, about a piece or in general. */
+export const enquirySchema = z.object({
+  museumId: z.uuid(),
+  artworkId: z.uuid().nullable(),
+  name: z.string().trim().min(1, "Add your name.").max(80, "Keep your name under 80 characters."),
+  email: z.string().trim().toLowerCase().max(254, "That address is too long.").pipe(z.email("Check the email address.")),
+  message: z.string().trim().min(1, "Write a few words.").max(ENQUIRY_MAX, "Keep it under 2,000 characters."),
+  website: trap,
 });

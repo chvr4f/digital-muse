@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { renderSVG } from "uqr";
 import { finishOnboarding, setPublished } from "@/app/onboarding/actions";
+import { screenQr } from "@/lib/qr";
 import { readiness } from "@/lib/readiness";
 import { museumDomain, museumUrl } from "@/lib/slug";
 import { FormNotice } from "@/components/auth/fields";
@@ -19,10 +19,7 @@ export default function StepPublish({ data, museum, setMuseum, artworks, placeme
   const slug = museum?.slug ?? "";
   const url = museumUrl(slug, data.origin);
   const open = Boolean(museum?.is_published);
-  const qr = useMemo(
-    () => renderSVG(url, { border: 2, ecc: "M", pixelSize: 8, whiteColor: "#ece7dd", blackColor: "#09090b" }),
-    [url],
-  );
+  const qr = useMemo(() => screenQr(url), [url]);
 
   const onWalls = new Set(placements.map((p) => p.artwork_id));
   const ready = readiness({

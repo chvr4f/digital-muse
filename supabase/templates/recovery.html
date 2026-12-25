@@ -1,0 +1,64 @@
+<!doctype html>
+<!--
+  Choosing a new Muse password. The link carries a token hash to /auth/callback, which signs its
+  reader in and opens /reset, in whichever browser opens it. Works once, for an hour.
+  Hosted project: paste this into Authentication > Email Templates > Reset password.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Choose a new Muse password</title>
+  </head>
+  <body style="margin:0;padding:0;background:#09090b;color:#ece7dd;font-family:Helvetica,Arial,sans-serif;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090b;">
+      <tr>
+        <td align="center" style="padding:56px 24px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
+            <tr>
+              <td align="center" style="font-family:Georgia,'Times New Roman',serif;font-size:26px;letter-spacing:9px;color:#ece7dd;">
+                MUSE
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding-top:40px;font-size:11px;letter-spacing:4px;text-transform:uppercase;color:#bd9160;">
+                Members' entrance
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding-top:20px;font-family:Georgia,'Times New Roman',serif;font-size:34px;line-height:1.15;font-weight:300;color:#ece7dd;">
+                A new key.
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:28px 0;">
+                <div style="width:96px;height:1px;background:#bd9160;line-height:1px;font-size:1px;">&nbsp;</div>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="font-size:15px;line-height:1.7;font-weight:300;color:#b9b3a8;">
+                Open this link to choose a new password. It works once, for an hour.
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding-top:36px;">
+                <a
+                  href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery"
+                  style="display:inline-block;padding:16px 38px;border-radius:999px;background:#bd9160;color:#0c0b09;font-size:12px;letter-spacing:3px;text-transform:uppercase;text-decoration:none;"
+                >
+                  Choose a password
+                </a>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding-top:44px;font-size:12px;line-height:1.7;color:#8a857b;">
+                If you didn't ask for this, you can ignore it: your password stays as it is.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

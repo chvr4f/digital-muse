@@ -1,5 +1,5 @@
 /** A notification as the bell and /me show it (built on the server from the notifications table). */
-export type NoticeKind = "new_follower" | "new_admire" | "new_guestbook" | "new_room";
+export type NoticeKind = "new_follower" | "new_admire" | "new_guestbook" | "new_room" | "new_enquiry";
 
 export type Notice = {
   id: string;
@@ -17,8 +17,10 @@ export type Notice = {
   subject: string | null;
   /** The museum, for a new room. */
   museum: string | null;
-  /** The guestbook entry's first words. */
+  /** The guestbook entry's first words, or the enquiry's. */
   excerpt: string | null;
+  /** A guest's entry that hasn't been let in yet. */
+  waiting: boolean;
   href: string | null;
 };
 

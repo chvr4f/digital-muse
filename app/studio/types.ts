@@ -6,7 +6,7 @@ type Tables = Database["public"]["Tables"];
 
 /** Every artwork field the studio shows or edits. */
 export const STUDIO_ARTWORK_COLUMNS =
-  "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, story, tags, palette, price, for_sale, created_at, admire_count, is_hidden" as const;
+  "id, image_url, thumb_url, image_width, image_height, title, year, medium, width_cm, height_cm, story, tags, palette, price, for_sale, sold_at, created_at, admire_count, is_hidden, audio_url, audio_seconds, transcript" as const;
 
 export type StudioArtwork = Pick<
   Tables["artworks"]["Row"],
@@ -25,9 +25,13 @@ export type StudioArtwork = Pick<
   | "palette"
   | "price"
   | "for_sale"
+  | "sold_at"
   | "created_at"
   | "admire_count"
   | "is_hidden"
+  | "audio_url"
+  | "audio_seconds"
+  | "transcript"
 >;
 
 /** How the artworks page can order the library (`?sort=`). */
@@ -40,12 +44,27 @@ export const SORTS = [
 export type Sort = (typeof SORTS)[number]["value"];
 export const isSort = (value: string): value is Sort => SORTS.some((s) => s.value === value);
 
-export const ROOM_COLUMNS = "id, name, order_index, style" as const;
-export type StudioRoom = Pick<Tables["rooms"]["Row"], "id" | "name" | "order_index" | "style">;
+export const ROOM_COLUMNS = "id, name, order_index, style, size, intro, opens_on, closes_on, keep_after" as const;
+export type StudioRoom = Pick<
+  Tables["rooms"]["Row"],
+  "id" | "name" | "order_index" | "style" | "size" | "intro" | "opens_on" | "closes_on" | "keep_after"
+>;
 
 export type StudioPlacement = Pick<Tables["placements"]["Row"], "id" | "room_id" | "artwork_id" | "wall_slot" | "note">;
 
-export type StudioMuseum = Pick<Tables["museums"]["Row"], "id" | "name" | "slug" | "room_style" | "is_published" | "is_hidden">;
+export type StudioMuseum = Pick<
+  Tables["museums"]["Row"],
+  | "id"
+  | "name"
+  | "slug"
+  | "room_style"
+  | "is_published"
+  | "is_hidden"
+  | "currency"
+  | "units"
+  | "is_listed"
+  | "guest_signatures"
+>;
 
 /** The artist's last seven days (UTC), oldest day first, and the week in all. */
 export type WeekStats = {
@@ -59,11 +78,20 @@ export type WeekStats = {
 export type StudioMember = {
   userId: string;
   email: string | null;
+  /** Signs in with a password, not only with Google. */
+  hasPassword: boolean;
   displayName: string | null;
   plan: PlanSlug;
   artworkLimit: number | null;
   roomLimit: number | null;
 };
 
-/** A guestbook entry as the artist sees it: hidden ones too. */
-export type StudioEntry = GuestbookEntry & { hidden: boolean };
+/** A guestbook entry as the artist sees it: hidden ones too, and guests' entries waiting to be let in. */
+export type StudioEntry = GuestbookEntry & { hidden: boolean; waiting: boolean };
+
+export const ENQUIRY_COLUMNS = "id, artwork_id, artwork_title, user_id, name, email, message, status, created_at" as const;
+/** Something a visitor wrote to the artist, about a piece or in general. */
+export type StudioEnquiry = Pick<
+  Tables["enquiries"]["Row"],
+  "id" | "artwork_id" | "artwork_title" | "user_id" | "name" | "email" | "message" | "status" | "created_at"
+>;

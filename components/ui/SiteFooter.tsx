@@ -3,8 +3,10 @@ import { DEMO_PATH } from "@/lib/demo";
 import SectionLink from "./SectionLink";
 
 const LINKS = [
+  { href: "/museums", label: "Now showing" },
   { href: DEMO_PATH, label: "Demo" },
   { href: "/pricing", label: "Pricing" },
+  { href: "/help", label: "Help" },
   { href: "/contact", label: "Contact" },
   { href: "/terms", label: "Terms" },
   { href: "/privacy", label: "Privacy" },

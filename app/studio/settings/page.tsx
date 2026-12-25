@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { findPlan, isPlanSlug, plansAbove } from "@/lib/plans";
+import { isCurrency } from "@/lib/money";
 import { isRoomStyle } from "@/lib/room";
+import { isUnits } from "@/lib/units";
+import AccountPanel from "@/components/account/AccountPanel";
 import SignOutButton from "@/components/member/SignOutButton";
 import MuseumForm from "@/components/studio/MuseumForm";
 import ProfileForm from "@/components/studio/ProfileForm";
@@ -24,7 +27,12 @@ function Usage({ label, used, limit }: { label: string; used: number; limit: num
   );
 }
 
-export default async function SettingsPage() {
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const { email: moved } = await searchParams;
   const studio = await getStudio("/studio/settings");
   const { member, profile, museum } = studio;
   const [artworkCount, rooms, ready] = await Promise.all([countArtworks(member.userId), getRooms(museum.id), getReadiness(studio)]);
@@ -57,6 +65,10 @@ export default async function SettingsPage() {
             slug: museum.slug,
             room_style: isRoomStyle(museum.room_style) ? museum.room_style : "classic_wood",
             is_published: museum.is_published,
+            currency: isCurrency(museum.currency) ? museum.currency : "USD",
+            units: isUnits(museum.units) ? museum.units : "cm",
+            is_listed: museum.is_listed,
+            guest_signatures: museum.guest_signatures,
           }}
           gaps={ready.gaps}
         />
@@ -128,16 +140,15 @@ export default async function SettingsPage() {
         </div>
       </Panel>
 
-      <Panel>
-        <SectionTitle>Account</SectionTitle>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <span className="text-[0.75rem] uppercase tracking-[0.35em] text-bone/45">Signed in as</span>
-            <span className="text-sm font-light text-bone/80">{member.email}</span>
-          </div>
-          <SignOutButton />
-        </div>
-      </Panel>
+      <AccountPanel
+        email={member.email ?? ""}
+        hasPassword={member.hasPassword}
+        artist
+        move={moved === "half" || moved === "done" ? moved : undefined}
+      />
+      <div className="flex justify-end">
+        <SignOutButton />
+      </div>
     </div>
   );
 }

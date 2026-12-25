@@ -5,10 +5,13 @@ import { redirect } from "next/navigation";
 import type { AuthError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseEnv } from "@/lib/supabase/env";
+import { cameByEmailLink } from "@/lib/dal";
 import { SITE_URL } from "@/lib/site";
 import {
   fieldErrors,
+  forgotSchema,
   joinSchema,
+  newPasswordSchema,
   oauthSchema,
   resendSchema,
   safeNext,
@@ -18,7 +21,7 @@ import {
 
 /** What the sign-in and sign-up forms show after an attempt. */
 export type AuthState = {
-  status?: "error" | "check-email" | "resent";
+  status?: "error" | "check-email" | "resent" | "done";
   /** A message about the whole attempt. */
   message?: string;
   /** The first problem with each field. */
@@ -53,6 +56,8 @@ function friendly(error: AuthError): string {
       return "Choose a stronger password: longer, and harder to guess.";
     case "email_address_invalid":
       return "That email address can't receive mail.";
+    case "same_password":
+      return "That's the password you already have. Choose a new one.";
     case "over_email_send_rate_limit":
       return "We've sent a lot of emails to this address. Wait a minute, then try again.";
     case "over_request_rate_limit":
@@ -158,6 +163,42 @@ export async function resendConfirmation(_prev: AuthState, formData: FormData): 
   });
   if (error) return { status: "error", message: friendly(error), email };
   return { status: "resent", email };
+}
+
+/**
+ * Emails a link to choose a new password. The answer is the same whether or not there's an
+ * account under the address, so the form can't be used to find out who is a member.
+ */
+export async function requestPasswordReset(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const parsed = forgotSchema.safeParse(Object.fromEntries(formData));
+  const typed = String(formData.get("email") ?? "");
+  if (!parsed.success) return { status: "error", fields: fieldErrors(parsed.error), values: { email: typed } };
+
+  const { email } = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: await confirmLink("/reset") });
+  if (error) {
+    // sending too often is the only thing worth saying; anything else stays in the log
+    if (error.code === "over_email_send_rate_limit" || error.code === "over_request_rate_limit") {
+      return { status: "error", message: friendly(error), values: { email } };
+    }
+    console.error("[auth] reset", error.code, error.message);
+  }
+  return { status: "check-email", email };
+}
+
+/** The page the emailed link opens: sets the new password, and signs out every other device. */
+export async function chooseNewPassword(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const parsed = newPasswordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { status: "error", fields: fieldErrors(parsed.error) };
+  if (!(await cameByEmailLink())) {
+    return { status: "error", message: "This link has expired. Ask for a new one, and choose your password within the hour." };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) return { status: "error", message: friendly(error) };
+  await supabase.auth.signOut({ scope: "others" });
+  redirect("/studio");
 }
 
 /** Whether the Supabase project has Google sign-in switched on (Auth > Providers). */

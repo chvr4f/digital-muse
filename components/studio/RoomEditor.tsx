@@ -1,44 +1,51 @@
 "use client";
 
-import { useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { CurateProposal } from "@/app/ai/actions";
 import { deleteRoom, saveLayout, updateRoom } from "@/app/studio/actions";
 import type { StudioArtwork, StudioPlacement, StudioRoom } from "@/app/studio/types";
+import { showLine } from "@/lib/exhibition";
 import { planIncludes, type PlanSlug } from "@/lib/plans";
 import {
-  ROOM,
+  HANG_Y,
   ROOM_STYLES,
-  SLOTS,
-  SLOTS_PER_ROOM,
   WALL_LABELS,
-  WALL_LENGTH,
   isRoomStyle,
   pickSlots,
   pictureSize,
+  refit,
+  roomShape,
+  sizeFor,
+  type RoomShape,
+  type RoomSize,
   type RoomStyle,
   type Wall,
 } from "@/lib/room";
 import type { RoomPictureData } from "@/components/room/RoomScene";
 import { WALL_ORDER, WALL_TONE } from "@/components/room/tones";
+import { useStoredFlag } from "@/lib/useStored";
 import { FormNotice } from "@/components/auth/fields";
+import Room3D, { Drawn } from "@/components/room/Room3D";
 import Confirm from "./Confirm";
 import CurateDialog from "./CurateDialog";
 import FeatureButton from "./FeatureButton";
+import ShowPanel from "./ShowPanel";
+import SizePicker from "./SizePicker";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
-import { useRefreshNudge } from "./RefreshNudge";
-import { EmptyState, Thumb, fieldLabel, inputClass, textButton } from "./ui";
+import { Badge, EmptyState, Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
-const RoomCanvas = dynamic(() => import("@/components/room/RoomCanvas"), {
-  ssr: false,
-  loading: () => (
-    <div className="flex h-full w-full items-center justify-center bg-ink">
-      <p className="text-[0.75rem] uppercase tracking-[0.35em] text-bone/55 motion-safe:animate-pulse">Opening the room…</p>
-    </div>
-  ),
-});
+const opening = () => (
+  <div className="flex h-full w-full items-center justify-center bg-ink">
+    <p className="text-[0.75rem] uppercase tracking-[0.35em] text-bone/55 motion-safe:animate-pulse">Opening the room…</p>
+  </div>
+);
+const LiveRoom = dynamic(() => import("./LiveRoom"), { ssr: false, loading: opening });
+
+/** Walls are drawn to one scale: this many metres fill the column, so a cabinet looks as small as it is. */
+const PLAN_METRES = 13;
 
 /** Slot number → artwork id. */
 type Layout = Record<number, string>;
@@ -56,9 +63,9 @@ function toNotes(placements: StudioPlacement[]): Record<string, string> {
   return Object.fromEntries(placements.flatMap((p) => (p.note ? [[p.artwork_id, p.note]] : [])));
 }
 
-function slotName(slot: number) {
-  const s = SLOTS[slot];
-  const n = SLOTS.filter((x) => x.wall === s.wall).findIndex((x) => x.index === slot) + 1;
+function placeName({ slots }: RoomShape, slot: number) {
+  const s = slots[slot];
+  const n = slots.filter((x) => x.wall === s.wall).findIndex((x) => x.index === slot) + 1;
   return `${WALL_LABELS[s.wall]}, place ${n}`;
 }
 
@@ -86,7 +93,6 @@ export default function RoomEditor({
   ai: boolean;
 }) {
   const router = useRouter();
-  const afterSave = useRefreshNudge();
   const [layout, setLayout] = useState<Layout>(() => toLayout(placements));
   const saved = useRef<Layout>(toLayout(placements));
   const saveSeq = useRef(0);
@@ -105,7 +111,17 @@ export default function RoomEditor({
   const [deleting, setDeleting] = useState(false);
   const [notes, setNotes] = useState<Record<string, string>>(() => toNotes(placements));
   const [curating, setCurating] = useState(false);
+  const [size, setSize] = useState<RoomSize>(roomShape(room.size).id);
+  const savedSize = useRef(size);
+  const [show, setShow] = useState(room);
+  const [live, setLive] = useStoredFlag("muse:live-room");
+  /** The place the live view looks at. */
+  const [focus, setFocus] = useState<{ slot: number } | null>(null);
 
+  const shape = roomShape(size);
+  const places = shape.slots.length;
+  const moment = showLine({ opensOn: show.opens_on, closesOn: show.closes_on, keepAfter: show.keep_after });
+  const slotName = (slot: number) => placeName(shape, slot);
   const byId = new Map(artworks.map((a) => [a.id, a]));
   const slotOf = new Map(Object.entries(layout).map(([slot, id]) => [id, Number(slot)]));
   const effectiveStyle = style ?? museumStyle;
@@ -119,8 +135,14 @@ export default function RoomEditor({
    * Saves the walls. Pieces keep their curator's notes unless `noteChanges` sets one
    * (a string) or clears it (null). Returns the error, if any.
    */
-  const commit = async (next: Layout, message?: string, noteChanges: Record<string, string | null> = {}) => {
+  const commit = async (
+    next: Layout,
+    message?: string,
+    noteChanges: Record<string, string | null> = {},
+    nextSize: RoomSize = size,
+  ) => {
     setLayout(next);
+    setSize(nextSize);
     setSelection(null);
     const seq = ++saveSeq.current;
     setStatus({ text: "Saving…", tone: "info" });
@@ -131,18 +153,34 @@ export default function RoomEditor({
         wall_slot: Number(slot),
         ...(artwork_id in noteChanges ? { note: noteChanges[artwork_id] } : {}),
       })),
-    });
+      size: nextSize,
+    }).catch(() => null);
     if (seq !== saveSeq.current) return null; // a newer change is on its way
-    if (result.ok) {
+    if (result?.ok) {
       saved.current = next;
+      savedSize.current = nextSize;
       setNotes(toNotes(result.placements));
       setStatus({ text: message ?? "Saved.", tone: "info" });
-      afterSave();
       return null;
     }
     setLayout(saved.current);
-    setStatus({ text: result.error, tone: "error" });
-    return result.error;
+    setSize(savedSize.current);
+    const error = result?.error ?? "Couldn't reach the studio. The walls are as you last saved them.";
+    setStatus({ text: error, tone: "error" });
+    return error;
+  };
+
+  /** Another size: every piece keeps its turn in the tour, on the places a room that big would use. */
+  const resize = (to: RoomSize) => {
+    if (to === size) return;
+    const target = roomShape(to);
+    const moved = refit(
+      Object.entries(layout).map(([slot, id]) => ({ id, slot: Number(slot) })),
+      target,
+    );
+    if (!moved) return setStatus({ text: `A ${target.name.toLowerCase()} takes ${target.slots.length} pieces. Take some down first.`, tone: "error" });
+    setFocus(null);
+    void commit(Object.fromEntries(moved.map((m) => [m.slot, m.id])), `A ${target.name.toLowerCase()} now, with ${target.slots.length} places.`, {}, to);
   };
 
   const acceptHang = (proposal: CurateProposal) => {
@@ -173,6 +211,7 @@ export default function RoomEditor({
     next[slot] = artworkId;
     if (from !== undefined && displaced) next[from] = displaced;
     const title = byId.get(artworkId)?.title || "The piece";
+    setFocus({ slot });
     void commit(next, `${title} hangs on the ${slotName(slot).toLowerCase()}.`);
   };
 
@@ -184,7 +223,7 @@ export default function RoomEditor({
   };
 
   const fillEmpty = () => {
-    const slots = pickSlots(unhung.length, Object.keys(layout).map(Number));
+    const slots = pickSlots(unhung.length, Object.keys(layout).map(Number), shape);
     if (!slots.length) return;
     const next = { ...layout };
     // oldest first, so the walls follow the order the work was made or uploaded
@@ -201,7 +240,10 @@ export default function RoomEditor({
       if (selection.slot === slot) return setSelection(null);
       return place(layout[selection.slot], slot);
     }
-    if (layout[slot]) return setSelection({ kind: "slot", slot });
+    if (layout[slot]) {
+      setFocus({ slot });
+      return setSelection({ kind: "slot", slot });
+    }
     setStatus({ text: "Choose a piece from the library first, then the place for it.", tone: "info" });
   };
 
@@ -266,7 +308,6 @@ export default function RoomEditor({
       setSavedName(result.room.name);
       setName(result.room.name);
       setStatus({ text: "Room renamed.", tone: "info" });
-      afterSave();
     } else {
       setName(savedName);
       setStatus({ text: result.error, tone: "error" });
@@ -278,12 +319,10 @@ export default function RoomEditor({
     const before = style;
     setStyle(next);
     const result = await updateRoom({ id: room.id, style: next });
-    if (result.ok) {
-      afterSave();
-      return;
+    if (!result.ok) {
+      setStyle(before);
+      setStatus({ text: result.error, tone: "error" });
     }
-    setStyle(before);
-    setStatus({ text: result.error, tone: "error" });
   };
 
   const takeDown = async () => {
@@ -325,23 +364,56 @@ export default function RoomEditor({
   // ———————————————— drawing ————————————————
 
   const wallDrawing = (wall: Wall) => {
-    const length = WALL_LENGTH[wall];
-    const slots = SLOTS.filter((s) => s.wall === wall);
+    const length = shape.walls[wall];
+    const slots = shape.slots.filter((s) => s.wall === wall);
+    if (!slots.length) return null;
     const count = slots.filter((s) => layout[s.index]).length;
     return (
-      <figure key={wall} className="flex flex-col gap-3" style={{ width: `${(length / ROOM.depth) * 100}%` }}>
+      <figure
+        key={wall}
+        className="flex w-full flex-col gap-3 md:w-(--wall)"
+        style={{ "--wall": `${Math.min(100, (length / Math.max(shape.depth, PLAN_METRES)) * 100)}%` } as CSSProperties}
+      >
+        {/* on a phone a wall drawn to scale leaves nothing to tap: its places in a row, in the order visitors meet them */}
+        <ol className="grid grid-cols-4 gap-2 md:hidden">
+          {slots.map((s) => {
+            const art = layout[s.index] ? byId.get(layout[s.index]) : undefined;
+            const isSelected = selection?.kind === "slot" && selection.slot === s.index;
+            return (
+              <li key={s.index}>
+                <button
+                  type="button"
+                  onClick={() => clickSlot(s.index)}
+                  aria-pressed={isSelected}
+                  aria-label={`${slotName(s.index)}: ${art ? art.title || "Untitled" : "empty"}`}
+                  className={`flex aspect-square w-full items-center justify-center overflow-hidden rounded-[2px] border ${
+                    isSelected ? "border-gilt outline-1 outline-gilt" : art ? "border-bone/15" : "border-dashed border-bone/25"
+                  } ${selection && !isSelected ? "bg-gilt/10" : "bg-charcoal"}`}
+                >
+                  {art ? (
+                    <Thumb src={art.thumb_url ?? art.image_url} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <span aria-hidden className="text-lg font-light text-bone/35">
+                      +
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ol>
         <div
-          className="relative w-full rounded-[2px] border border-bone/10"
-          style={{ aspectRatio: `${length} / ${ROOM.height}`, background: tone.wall }}
+          className="relative hidden w-full rounded-[2px] border border-bone/10 md:block"
+          style={{ aspectRatio: `${length} / ${shape.height}`, background: tone.wall }}
         >
           <div className="absolute inset-x-0 bottom-0 h-[3%]" style={{ background: tone.floor }} />
           {wall === "entrance" ? (
             <div
               className="absolute bottom-0 bg-ink"
               style={{
-                left: `${50 - (ROOM.doorWidth / length) * 50}%`,
-                width: `${(ROOM.doorWidth / length) * 100}%`,
-                height: `${(ROOM.doorHeight / ROOM.height) * 100}%`,
+                left: `${50 - (shape.doorWidth / length) * 50}%`,
+                width: `${(shape.doorWidth / length) * 100}%`,
+                height: `${(shape.doorHeight / shape.height) * 100}%`,
               }}
             />
           ) : null}
@@ -360,9 +432,9 @@ export default function RoomEditor({
                 className="absolute"
                 style={{
                   left: `${s.along * 100}%`,
-                  top: `${(1 - ROOM.hangY / ROOM.height) * 100}%`,
+                  top: `${(1 - HANG_Y / shape.height) * 100}%`,
                   width: `${(s.maxWidth / length) * 100}%`,
-                  height: `${(s.maxHeight / ROOM.height) * 100}%`,
+                  height: `${(s.maxHeight / shape.height) * 100}%`,
                   translate: "-50% -50%",
                 }}
               >
@@ -426,6 +498,8 @@ export default function RoomEditor({
 
   return (
     <div onKeyDown={onKeyDown} className="flex flex-col gap-8">
+      {/* the name on screen is a field to type in: this one says where you are */}
+      <h1 className="sr-only">Room: {savedName}</h1>
       {/* header */}
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -449,9 +523,12 @@ export default function RoomEditor({
             </nav>
           ) : null}
         </div>
-        <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
+        <div className="flex flex-col gap-6">
           <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <p className="museum-label">Studio · Room editor</p>
+            <p className="museum-label flex flex-wrap items-center gap-3">
+              Studio · Room editor
+              {moment ? <Badge tone="muted">{moment}</Badge> : null}
+            </p>
             <label className="sr-only" htmlFor="room-name">
               Room name
             </label>
@@ -466,11 +543,20 @@ export default function RoomEditor({
               style={{ fontSize: "clamp(2rem, 3.6vw, 3.1rem)" }}
             />
             <p className="text-xs font-light text-bone/50">
-              {filled} of {SLOTS_PER_ROOM} places filled. Drag a piece onto a wall, or choose a piece and then its place.
+              {filled} of {places} places filled. Drag a piece onto a wall, or choose a piece and then its place.
               Drag between places to swap; drag back to the library to take a piece down.
             </p>
+            {filled > 0 && roomShape(sizeFor(filled)).slots.length < places ? (
+              <p className="text-xs font-light text-bone/50">
+                {filled} {filled === 1 ? "piece" : "pieces"} would fill a {roomShape(sizeFor(filled)).name.toLowerCase()} better.{" "}
+                <button type="button" onClick={() => resize(sizeFor(filled))} className="text-gilt underline decoration-gilt/40 underline-offset-4 hover:text-bone">
+                  Make the room smaller
+                </button>
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-wrap items-end gap-5">
+            <SizePicker value={size} hung={filled} onChange={resize} />
             <label className="flex flex-col gap-1">
               <span className={fieldLabel}>Room style</span>
               <select
@@ -488,7 +574,7 @@ export default function RoomEditor({
                 ))}
               </select>
             </label>
-            <button type="button" onClick={fillEmpty} disabled={!unhung.length || filled >= SLOTS_PER_ROOM} className={`pb-3 ${textButton}`}>
+            <button type="button" onClick={fillEmpty} disabled={!unhung.length || filled >= places} className={`pb-3 ${textButton}`}>
               Hang the rest{unhung.length ? ` (${unhung.length})` : ""}
             </button>
             {planIncludes(plan, "curator") ? (
@@ -500,6 +586,14 @@ export default function RoomEditor({
                 <span aria-hidden className="mr-2">✦</span>Curate
               </FeatureButton>
             )}
+            <button
+              type="button"
+              onClick={() => setLive(!live)}
+              aria-pressed={live}
+              className={`max-lg:hidden ${textButton} pb-3 ${live ? "text-bone" : ""}`}
+            >
+              {live ? "Hide live view" : "Live view"}
+            </button>
             <button type="button" onClick={() => setPreview(true)} className="btn-primary btn-compact">
               Preview in 3D
             </button>
@@ -651,6 +745,8 @@ export default function RoomEditor({
         </section>
       ) : null}
 
+      <ShowPanel room={show} hung={filled} plan={plan} ai={ai} onSaved={(r) => setShow((s) => ({ ...s, ...r }))} />
+
       {canDelete ? (
         <div className="flex justify-end border-t border-bone/10 pt-6">
           <button type="button" onClick={() => setConfirmDelete(true)} className={`${textButton} text-ember hover:text-ember/70`}>
@@ -659,9 +755,57 @@ export default function RoomEditor({
         </div>
       ) : null}
 
+      {/* the room as visitors see it, following the hang; put away while the full preview is open */}
+      {live && !preview ? (
+        <section
+          aria-label="Live view of the room"
+          className="fixed bottom-6 right-6 z-30 hidden w-[25rem] overflow-hidden rounded-sm border border-bone/20 bg-ink shadow-[0_24px_60px_-12px_rgba(0,0,0,0.85)] lg:block"
+        >
+          <div className="aspect-[16/10]">
+            <Drawn instead="This browser can't draw it just now. The plan beside it works all the same.">
+              <LiveRoom key={size} style={effectiveStyle} size={size} pictures={pictures} focus={focus} />
+            </Drawn>
+          </div>
+          <div className="flex items-center justify-between gap-4 border-t border-bone/10 px-4 py-2.5">
+            <span className="text-[0.75rem] font-light text-bone/50">Follows the piece you place</span>
+            <span className="flex items-center gap-4">
+              <button type="button" onClick={() => setPreview(true)} className={textButton}>
+                Walk in
+              </button>
+              <button type="button" onClick={() => setLive(false)} aria-label="Hide the live view" className={`${textButton} text-bone/50`}>
+                Hide
+              </button>
+            </span>
+          </div>
+        </section>
+      ) : null}
+
+      {/* on a phone the walls are a scroll away from the library: what's chosen stays in reach */}
+      {selection ? (
+        <div className="fixed inset-x-4 bottom-4 z-30 flex items-center justify-between gap-4 rounded-sm border border-gilt/40 bg-[#0e0d0c]/95 px-4 py-3 backdrop-blur md:hidden">
+          <span className="min-w-0 truncate text-sm font-light text-bone/80">
+            {selectedArtwork
+              ? `${selectedArtwork.title || "Untitled"}: choose its place`
+              : selection.kind === "slot"
+                ? byId.get(layout[selection.slot])?.title || "Untitled"
+                : null}
+          </span>
+          <span className="flex shrink-0 items-center gap-5">
+            {selection.kind === "slot" ? (
+              <button type="button" onClick={() => remove(selection.slot)} className={`${textButton} text-ember`}>
+                Take down
+              </button>
+            ) : null}
+            <button type="button" onClick={() => setSelection(null)} className={textButton}>
+              Cancel
+            </button>
+          </span>
+        </div>
+      ) : null}
+
       <Dialog open={preview} onClose={() => setPreview(false)} title={`${savedName} in 3D`} variant="full">
         <div className="relative h-dvh w-full">
-          <RoomCanvas style={effectiveStyle} pictures={pictures} label={`${savedName}, preview`} />
+          <Room3D key={size} style={effectiveStyle} size={size} pictures={pictures} label={`${savedName}, preview`} />
           <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between bg-linear-to-b from-ink/80 to-transparent p-6 md:p-8">
             <div className="text-scrim">
               <p className="museum-label mb-2">Preview</p>
@@ -682,6 +826,8 @@ export default function RoomEditor({
         hung={tour}
         byId={byId}
         notes={notes}
+        waiting={artworks.filter((a) => !slotOf.has(a.id) && !elsewhere[a.id]?.length && !a.is_hidden).length}
+        free={places - filled}
         ai={ai}
         onAccept={acceptHang}
       />

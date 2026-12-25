@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import ArtworkLibrary from "@/components/studio/ArtworkLibrary";
 import { aiEnabled } from "@/lib/ai";
+import { isCurrency } from "@/lib/money";
+import { isUnits } from "@/lib/units";
 import { isSort } from "../types";
 import { getArtworks, getPlacements, getRooms, getStudio } from "../data";
 
@@ -31,6 +33,8 @@ export default async function ArtworksPage({ searchParams }: PageProps<"/studio/
       artworks={artworks}
       hungIn={hungIn}
       ai={aiEnabled()}
+      currency={isCurrency(museum.currency) ? museum.currency : "USD"}
+      units={isUnits(museum.units) ? museum.units : "cm"}
       member={{ userId: member.userId, plan: member.plan, artworkLimit: member.artworkLimit }}
       initial={{
         q: one(params.q).slice(0, 100),

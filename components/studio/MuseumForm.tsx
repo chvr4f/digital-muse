@@ -2,29 +2,42 @@
 
 import { useState, type FormEvent } from "react";
 import { updateMuseum } from "@/app/studio/actions";
+import { CURRENCIES, type Currency } from "@/lib/money";
 import { isPlaceholderName, PLACEHOLDER_MESSAGE } from "@/lib/museumName";
 import { ROOM_STYLES, type RoomStyle } from "@/lib/room";
 import { museumDomain } from "@/lib/slug";
+import type { Units } from "@/lib/units";
+import { useUnsaved } from "@/lib/useUnsaved";
 import { FormNotice } from "@/components/auth/fields";
 import { cleanSlugInput, useSlugCheck } from "@/components/onboarding/useSlugCheck";
 import { OpenSwitch } from "./OpenDoors";
-import { useRefreshNudge } from "./RefreshNudge";
-import { Thumb, fieldLabel, inputClass } from "./ui";
+import SavedSwitch, { ListedSwitch } from "./SavedSwitch";
+import { Thumb, fieldLabel, inputClass, selectClass } from "./ui";
 
-/** The museum's name, address, default room style, and whether it's open. */
+/** The museum's name, address, default room style, how it writes prices and sizes, and who gets in. */
 export default function MuseumForm({
   museum,
   gaps,
 }: {
-  museum: { name: string; slug: string; room_style: RoomStyle; is_published: boolean };
+  museum: {
+    name: string;
+    slug: string;
+    room_style: RoomStyle;
+    is_published: boolean;
+    currency: Currency;
+    units: Units;
+    is_listed: boolean;
+    guest_signatures: boolean;
+  };
   /** What visitors would find missing; opening warns about these. */
   gaps: string[];
 }) {
-  const afterSave = useRefreshNudge();
   const [saved, setSaved] = useState(museum);
   const [name, setName] = useState(museum.name);
   const [slug, setSlug] = useState(museum.slug);
   const [style, setStyle] = useState<RoomStyle>(museum.room_style);
+  const [currency, setCurrency] = useState<Currency>(museum.currency);
+  const [units, setUnits] = useState<Units>(museum.units);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<{ text: string; tone: "info" | "error" } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -45,7 +58,13 @@ export default function MuseumForm({
       : check.status === "available" && slug !== saved.slug
         ? "text-gilt"
         : "text-bone/45";
-  const changed = name.trim() !== saved.name || slug !== saved.slug || style !== saved.room_style;
+  const changed =
+    name.trim() !== saved.name ||
+    slug !== saved.slug ||
+    style !== saved.room_style ||
+    currency !== saved.currency ||
+    units !== saved.units;
+  useUnsaved(changed);
   const blocked = saving || !changed || ["checking", "taken", "invalid"].includes(check.status);
 
   const submit = async (e: FormEvent) => {
@@ -57,14 +76,15 @@ export default function MuseumForm({
       return;
     }
     setSaving(true);
-    const result = await updateMuseum({ name, slug, room_style: style }).finally(() => setSaving(false));
+    const result = await updateMuseum({ name, slug, room_style: style, currency, units })
+      .catch(() => ({ ok: false as const, error: "Couldn't reach the studio. Check your connection and try again." }))
+      .finally(() => setSaving(false));
     if (result.ok) {
-      const next = { ...saved, name: result.museum.name, slug: result.museum.slug, room_style: style };
+      const next = { ...saved, name: result.museum.name, slug: result.museum.slug, room_style: style, currency, units };
       setSaved(next);
       setName(next.name);
       setSlug(next.slug);
       setNotice({ text: "Museum saved.", tone: "info" });
-      afterSave();
     } else {
       if ("fields" in result && result.fields) setErrors(result.fields);
       setNotice({ text: result.error, tone: "error" });
@@ -73,7 +93,16 @@ export default function MuseumForm({
 
   return (
     <div className="flex flex-col gap-10">
-      <OpenSwitch published={museum.is_published} gaps={gaps} />
+      <div className="flex flex-col gap-6">
+        <OpenSwitch published={museum.is_published} gaps={gaps} />
+        <ListedSwitch on={museum.is_listed} />
+        <SavedSwitch
+          field="guest_signatures"
+          on={museum.guest_signatures}
+          label="Guests can sign the guestbook"
+          hint="Visitors without an account leave a name and a few words. Nothing goes on the wall until you let it in."
+        />
+      </div>
 
       <form onSubmit={submit} noValidate className="flex flex-col gap-8">
         <div className="flex flex-col gap-2">
@@ -124,7 +153,7 @@ export default function MuseumForm({
           </p>
           {slug !== saved.slug ? (
             <p className="text-xs font-light text-bone/45">
-              Links and QR codes for {museumDomain(saved.slug)} stop working once you save.
+              Links and QR codes for {museumDomain(saved.slug)} keep working: they lead to the new address.
             </p>
           ) : null}
         </div>
@@ -161,6 +190,32 @@ export default function MuseumForm({
           </div>
           <p className="text-xs font-light text-bone/45">Rooms set to the museum default follow this. Each room can also choose its own.</p>
         </fieldset>
+
+        <div className="grid gap-8 sm:grid-cols-2">
+          <label className="flex flex-col gap-2">
+            <span className={fieldLabel}>Prices in</span>
+            <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)} className={selectClass}>
+              {CURRENCIES.map((c) => (
+                <option key={c.code} value={c.code} className="bg-ink">
+                  {c.name} ({c.code})
+                </option>
+              ))}
+            </select>
+            <span className="text-xs font-light text-bone/45">Changes how prices are written, not the amounts.</span>
+          </label>
+          <label className="flex flex-col gap-2">
+            <span className={fieldLabel}>Sizes in</span>
+            <select value={units} onChange={(e) => setUnits(e.target.value as Units)} className={selectClass}>
+              <option value="cm" className="bg-ink">
+                Centimetres
+              </option>
+              <option value="in" className="bg-ink">
+                Inches
+              </option>
+            </select>
+            <span className="text-xs font-light text-bone/45">On your labels and in the Studio. Pieces keep their real size.</span>
+          </label>
+        </div>
 
         <div className="flex flex-wrap items-center gap-5">
           <button type="submit" disabled={blocked} className="btn-primary btn-compact disabled:cursor-not-allowed disabled:opacity-50">

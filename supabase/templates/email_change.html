@@ -1,0 +1,64 @@
+<!doctype html>
+<!--
+  Moving a Muse account to a new address. Both addresses get this email, each with its own token
+  hash; the account moves once both links have been opened.
+  Hosted project: paste this into Authentication > Email Templates > Change email address.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Confirm your new Muse address</title>
+  </head>
+  <body style="margin:0;padding:0;background:#09090b;color:#ece7dd;font-family:Helvetica,Arial,sans-serif;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#09090b;">
+      <tr>
+        <td align="center" style="padding:56px 24px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;">
+            <tr>
+              <td align="center" style="font-family:Georgia,'Times New Roman',serif;font-size:26px;letter-spacing:9px;color:#ece7dd;">
+                MUSE
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding-top:40px;font-size:11px;letter-spacing:4px;text-transform:uppercase;color:#bd9160;">
+                Members' entrance
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding-top:20px;font-family:Georgia,'Times New Roman',serif;font-size:34px;line-height:1.15;font-weight:300;color:#ece7dd;">
+                You are moving.
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:28px 0;">
+                <div style="width:96px;height:1px;background:#bd9160;line-height:1px;font-size:1px;">&nbsp;</div>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="font-size:15px;line-height:1.7;font-weight:300;color:#b9b3a8;">
+                Your Muse account is moving from {{ .Email }} to {{ .NewEmail }}. Open the link in both emails to finish.
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding-top:36px;">
+                <a
+                  href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email_change"
+                  style="display:inline-block;padding:16px 38px;border-radius:999px;background:#bd9160;color:#0c0b09;font-size:12px;letter-spacing:3px;text-transform:uppercase;text-decoration:none;"
+                >
+                  Confirm this address
+                </a>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding-top:44px;font-size:12px;line-height:1.7;color:#8a857b;">
+                If you didn't ask for this, don't open the link, and change your password: someone may know it.
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

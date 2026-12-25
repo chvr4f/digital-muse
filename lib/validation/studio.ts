@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { SLOTS_PER_ROOM } from "@/lib/room";
+import { AUDIO_EXTS, AUDIO_MAX_SECONDS } from "@/lib/audio";
+import { INTRO_MAX, TRANSCRIPT_MAX } from "@/lib/limits";
+import { CURRENCIES } from "@/lib/money";
+import { MOST_PLACES, ROOM_SIZES, type RoomSize } from "@/lib/room";
+import { UNITS } from "@/lib/units";
 import { NOTE_MAX } from "./ai";
 import { centimetres, hex, museumName, roomStyleSchema, slugSchema, tagsSchema, text, year } from "./onboarding";
 
@@ -12,6 +16,7 @@ export const artworkUpdateSchema = z.object({
   width_cm: centimetres,
   height_cm: centimetres,
   story: text(5000, "Keep the story under 5,000 characters."),
+  transcript: text(TRANSCRIPT_MAX, "Keep the transcript under 5,000 characters."),
   tags: tagsSchema,
   palette: z.array(hex, { error: "Colours are #rrggbb." }).max(8, "Up to 8 colours."),
   price: z
@@ -21,6 +26,7 @@ export const artworkUpdateSchema = z.object({
     .transform((v) => Math.round(v * 100) / 100)
     .nullable(),
   for_sale: z.boolean(),
+  sold: z.boolean(),
 });
 
 /** The label step after an upload: what visitors read beside a piece, and its size. */
@@ -42,14 +48,34 @@ export const idsSchema = z
 
 export const roomNameSchema = z.string().trim().min(1, "Give the room a name.").max(80, "Keep it under 80 characters.");
 
-export const newRoomSchema = z.object({ name: roomNameSchema });
+const roomSizeSchema = z.enum(ROOM_SIZES.map((r) => r.id) as [RoomSize, ...RoomSize[]], { error: "Choose a size." });
+
+export const newRoomSchema = z.object({ name: roomNameSchema, size: roomSizeSchema.optional() });
+
+/** A day of the calendar ("2027-01-03"); empty means none. */
+const day = z
+  .string()
+  .trim()
+  .transform((v) => (v === "" ? null : v))
+  .pipe(z.iso.date("Use a real date.").nullable())
+  .nullable();
+
 
 export const roomUpdateSchema = z.object({
   id: z.uuid(),
   name: roomNameSchema.optional(),
   /** null: the museum's room style. */
   style: roomStyleSchema.nullable().optional(),
+  intro: text(INTRO_MAX, "Keep the introduction under 1,200 characters.").optional(),
 });
+
+/** When a room opens and closes, and what happens after. */
+export const roomDatesSchema = z
+  .object({ id: z.uuid(), opens_on: day, closes_on: day, keep_after: z.boolean() })
+  .refine((v) => !v.opens_on || !v.closes_on || v.closes_on >= v.opens_on, {
+    path: ["closes_on"],
+    error: "The last day can't come before the first.",
+  });
 
 export const roomOrderSchema = z
   .array(z.uuid())
@@ -65,7 +91,7 @@ export const layoutSchema = z
       .array(
         z.object({
           artwork_id: z.uuid(),
-          wall_slot: z.int().min(0).max(SLOTS_PER_ROOM - 1),
+          wall_slot: z.int().min(0).max(MOST_PLACES - 1),
           /** Leave out to keep the piece's curator's note; null or "" clears it. */
           note: z
             .string()
@@ -76,7 +102,9 @@ export const layoutSchema = z
             .optional(),
         }),
       )
-      .max(SLOTS_PER_ROOM),
+      .max(MOST_PLACES),
+    /** The room's new size, when it changes with the hang. */
+    size: roomSizeSchema.optional(),
   })
   .superRefine(({ slots }, ctx) => {
     if (new Set(slots.map((s) => s.wall_slot)).size !== slots.length) {
@@ -117,7 +145,31 @@ export const profileSchema = z.object({
 });
 
 /** An avatar the browser has just uploaded into the member's folder. */
+/** A recording the browser has just uploaded for a piece: `file` is its name in the member's folder. */
+export const artworkAudioSchema = z.object({
+  id: z.uuid(),
+  file: z.uuid(),
+  ext: z.enum(AUDIO_EXTS, { error: "Use an MP3 or M4A recording." }),
+  seconds: z
+    .number()
+    .min(0.5, "That recording is empty.")
+    .max(AUDIO_MAX_SECONDS + 1, "Keep it under ten minutes.")
+    .transform((s) => Math.min(AUDIO_MAX_SECONDS, Math.max(1, Math.round(s)))),
+});
+
 export const avatarSchema = z.object({ id: z.uuid(), ext: z.enum(["webp", "jpg"]) });
 
 /** The settings form; a stand-in name is refused in updateMuseum only when it's new, so an old one never blocks saving a style. */
-export const museumSettingsSchema = z.object({ name: museumName, slug: slugSchema, room_style: roomStyleSchema });
+export const museumSettingsSchema = z.object({
+  name: museumName,
+  slug: slugSchema,
+  room_style: roomStyleSchema,
+  currency: z.enum(CURRENCIES.map((c) => c.code), { error: "Choose a currency." }),
+  units: z.enum(UNITS, { error: "Choose centimetres or inches." }),
+});
+
+/** The switches in Settings, saved as they're flipped. */
+export const museumSwitchSchema = z.union([
+  z.object({ is_listed: z.boolean() }).strict(),
+  z.object({ guest_signatures: z.boolean() }).strict(),
+]);

@@ -98,3 +98,20 @@ export function cleanThemeName(raw: string): string | null {
   if (!name || name.length > 32 || name.split(" ").length > 4 || namesSomeoneFamous(name) || LINKISH.test(name)) return null;
   return name[0].toUpperCase() + name.slice(1);
 }
+
+/**
+ * A room's introduction: a short paragraph of whole sentences. Any sentence that names
+ * someone famous or carries a link is left out; null if too little is left.
+ */
+export function cleanIntro(raw: string, max = 600): string | null {
+  // a sentence ends where a space follows, so "www.example.com" stays in one piece (and goes)
+  const sentences = oneLine(raw).split(/(?<=[.!?…]["”’)]*)\s+/).filter((s) => /[.!?…]["”’)]*$/.test(s));
+  let intro = "";
+  for (const sentence of sentences) {
+    if (namesSomeoneFamous(sentence) || LINKISH.test(sentence)) continue;
+    const next = `${intro} ${sentence.trim()}`.trim();
+    if (next.length > max) break;
+    intro = next;
+  }
+  return intro.length >= 40 ? intro[0].toUpperCase() + intro.slice(1) : null;
+}

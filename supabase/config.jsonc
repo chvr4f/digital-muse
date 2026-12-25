@@ -285,8 +285,9 @@
       //   "sender_name": "Admin"
       // },
 
-      // supabase/templates/confirmation.html links to /auth/callback with a token hash, so it works in
-      // any browser. Hosted projects: paste it into Auth > Email Templates > Confirm signup.
+      // supabase/templates/*.html link to /auth/callback with a token hash, so they work in any browser.
+      // Hosted projects: paste them into Auth > Email Templates (confirmation: Confirm signup;
+      // recovery: Reset password; email_change: Change email address).
       // Locally it stays off: CLI 3.6 fails to start ("failed to copy secret file into container")
       // when a template file is set, so local mail uses the default link, which /auth/callback also handles.
       // "template": {

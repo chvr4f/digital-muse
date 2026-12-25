@@ -13,44 +13,59 @@ import {
 import Link from "next/link";
 import { Canvas } from "@react-three/fiber";
 import { useReducedMotion } from "framer-motion";
-import { ROOM, SLOTS, pictureSize, viewpointFor, type Viewpoint } from "@/lib/room";
+import { arSize } from "@/lib/ar";
+import { clock, quietOthers } from "@/lib/audio";
+import { datesLine } from "@/lib/exhibition";
+import { formatPrice } from "@/lib/money";
+import { othersLine } from "@/lib/presence";
+import { EYE_Y, pictureSize, roomShape, viewpointFor, type Viewpoint } from "@/lib/room";
+import { sizeLine, type Units } from "@/lib/units";
 import { Ready } from "@/components/room/RoomCanvas";
+import KeepContext from "@/components/room/KeepContext";
 import RoomScene, { type RoomPictureData } from "@/components/room/RoomScene";
-import { Walk, WalkRig, type WalkPath } from "@/components/room/walk";
+import { Walk, WalkRig, visitPath, type WalkPath } from "@/components/room/walk";
 import ArtworkViewer, { type ViewerPiece } from "@/components/ui/ArtworkViewer";
+import { PlayMark } from "@/components/ui/AudioGuide";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
 import { Thumb } from "@/components/onboarding/ui";
 import SignInModal from "@/components/auth/SignInModal";
 import { signupHref } from "@/lib/plans";
 import { intentParam, rememberIntent, returnPath, takeIntent, type MuseumIntent } from "@/lib/intent";
-import { toggleAdmire, toggleFollow } from "@/app/m/[slug]/actions";
+import { toggleAdmire } from "@/app/m/[slug]/actions";
 import AdmireButton from "./AdmireButton";
 import { AdmireCount } from "./AdmireMark";
-import FollowButton, { FollowerCount } from "./FollowButton";
+import { EnquireControl, FollowControl, SoldMark } from "./controls";
+import EnquiryDialog, { type EnquirySubject } from "./EnquiryDialog";
 import GuestbookPanel from "./GuestbookPanel";
+import Programme from "./Programme";
 import ReportDialog, { type ReportSubject } from "./ReportDialog";
+import { useFollow } from "./useFollow";
 import { useGuestbook } from "./useGuestbook";
+import { NoticeLine, passOn, useNotice } from "./useNotice";
+import { useOthers } from "./useOthers";
+import { useStay } from "./useStay";
 import { EndHall, Forecourt, INK, PickBridge, Picker } from "./Scenery";
+import SeeOnWall from "./SeeOnWall";
 import type { LetterLine } from "./lettering";
 import type { GuestbookEntry, MuseumViewer, PublicGuestbook, PublicMuseum, PublicPiece } from "./types";
 
-/** Scrolling walks each room from in front of its door to near the back wall. */
-const ROOM_WALK: WalkPath = { start: 8, end: -17.5 };
-/** …and the last wall's hall up to the wall. */
+/** Scrolling walks each room from in front of its door to near the back wall (visitPath), and the last wall's hall up to the wall. */
 const END_WALK: WalkPath = { start: 8, end: 2.6 };
 const PITCH = 0.04;
 /** In front of a door, reading it; in front of the last wall. */
-const DOOR_VIEW: Viewpoint = { x: 0, y: ROOM.eyeY, z: ROOM_WALK.start, yaw: 0, pitch: PITCH };
-const END_VIEW: Viewpoint = { x: 0, y: ROOM.eyeY, z: END_WALK.start, yaw: 0, pitch: PITCH };
+const DOOR_VIEW: Viewpoint = { x: 0, y: EYE_Y, z: 8, yaw: 0, pitch: PITCH };
+const END_VIEW: Viewpoint = { x: 0, y: EYE_Y, z: END_WALK.start, yaw: 0, pitch: PITCH };
 /** Just inside the door: the way in and out between the door and the pictures. */
-const DOORWAY: Viewpoint = { x: 0, y: ROOM.eyeY, z: -1.2, yaw: 0, pitch: PITCH };
+const DOORWAY: Viewpoint = { x: 0, y: EYE_Y, z: -1.2, yaw: 0, pitch: PITCH };
 /** Until the camera passes this point (z), the visitor is still outside, reading the door. */
 const OUTSIDE_Z = 3;
-const OUTSIDE_AT = (ROOM_WALK.start - OUTSIDE_Z) / (ROOM_WALK.start - ROOM_WALK.end);
+const outsideAt = (path: WalkPath) => (path.start - OUTSIDE_Z) / (path.start - path.end);
 const FADE_MS = 450;
 const FOV = 62;
 /** How long the guided tour stays at each stop once there. */
 const DWELL_MS = 6000;
+/** After a recording ends, a breath before the tour moves on. */
+const BREATH_MS = 1400;
 
 /** The tour: each room's door, then its pictures in the order they hang, and at the end the wall about the artist. */
 type Stop =
@@ -59,7 +74,7 @@ type Stop =
   | { kind: "end"; room: number };
 
 const textButton =
-  "text-[0.6875rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone disabled:cursor-not-allowed disabled:opacity-40";
+  "text-[0.6875rem] uppercase tracking-[0.3em] [:where(&)]:text-gilt transition-colors hover:text-bone disabled:cursor-not-allowed disabled:opacity-40";
 /** Reporting is there when needed, never loud: bone until hovered, ember then. */
 const quietButton =
   "text-[0.5625rem] uppercase tracking-[0.3em] text-bone/35 transition-colors hover:text-ember disabled:cursor-default disabled:hover:text-bone/35";
@@ -87,19 +102,8 @@ function roman(n: number) {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const prettyUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
-function formatPrice(price: number) {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: Number.isInteger(price) ? 0 : 2,
-  }).format(price);
-}
-
-function details(piece: PublicPiece) {
-  const size =
-    piece.widthCm && piece.heightCm ? `${Math.round(piece.widthCm)} × ${Math.round(piece.heightCm)} cm` : null;
-  return [piece.medium, size].filter(Boolean).join(" · ") || null;
-}
+const details = (piece: PublicPiece, units: Units) =>
+  [piece.medium, sizeLine(piece.widthCm, piece.heightCm, units)].filter(Boolean).join(" · ") || null;
 
 /**
  * A member's museum, walked in 3D. The guided tour is a list of stops: each
@@ -108,7 +112,6 @@ function details(piece: PublicPiece) {
  * can also scroll to walk and drag to look; pictures open in the viewing room.
  */
 type Admire = { admired: boolean; count: number };
-type Follow = { following: boolean; count: number };
 
 /** Wide enough for the guestbook to stand beside the last wall; narrower, it opens as a drawer. */
 const WIDE = "(min-width: 1280px)";
@@ -123,21 +126,24 @@ export default function MuseumWalk({
   viewer,
   guestbook,
   intent,
+  onRead,
 }: {
   museum: PublicMuseum;
   viewer: MuseumViewer | null;
   guestbook: PublicGuestbook;
   intent: MuseumIntent | null;
+  /** To the museum as a plain page (MuseumPlain). */
+  onRead: () => void;
 }) {
   const { artist, rooms } = museum;
   const endIndex = rooms.length;
   const reducedMotion = useReducedMotion() ?? false;
-  const [walk] = useState(() => new Walk(reducedMotion, { progress: 0, yaw: 0 }, ROOM_WALK));
+  const [walk] = useState(() => new Walk(reducedMotion, { progress: 0, yaw: 0 }, rooms.length ? visitPath(roomShape(rooms[0].size)) : END_WALK));
   const [picker] = useState(() => new Picker());
   // lettering as wide as fits the screen from where visitors stand (decided once, on arrival)
   const [letteringWidth] = useState(() => {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    const visible = 2 * (ROOM_WALK.start - 0.5) * Math.tan(((FOV / 2) * Math.PI) / 180) * aspect;
+    const visible = 2 * (DOOR_VIEW.z - 0.5) * Math.tan(((FOV / 2) * Math.PI) / 180) * aspect;
     return Math.max(3, Math.min(9, visible * 0.86));
   });
 
@@ -164,21 +170,25 @@ export default function MuseumWalk({
   const [progress, setProgress] = useState(0);
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState<PublicPiece | null>(null);
+  /** The audio guide is on: every piece with a recording plays it as the visitor comes to stand there. */
+  const [listening, setListening] = useState(false);
+  /** A recording is playing right now; and the last piece whose recording was heard to its end. */
+  const [speaking, setSpeaking] = useState(false);
+  const [heard, setHeard] = useState<string | null>(null);
+  const voice = useRef<HTMLAudioElement>(null);
   const [listOpen, setListOpen] = useState(false);
   const [pointing, setPointing] = useState(false);
   /** The members' entrance, open over the museum (it closes itself once someone is signed in). */
   const [entrance, setEntrance] = useState<{ reason?: string; next?: string } | null>(null);
   /** The visitor's admires as they change here, over what the page arrived with. */
   const [admires, setAdmires] = useState<Record<string, Admire>>({});
-  /** A short line about something that didn't work, or (ok) that did (read out too). */
-  const [notice, setNotice] = useState<{ text: string; ok?: boolean } | null>(null);
-  /** Following the artist, as it changes here, over what the page arrived with. */
-  const [follow, setFollow] = useState<Follow | null>(null);
+  const [notice, setNotice] = useNotice();
   const book = useGuestbook(museum.id, guestbook);
   /** The guestbook's form is open; on narrow screens the guestbook opens as a drawer. */
   const [composing, setComposing] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
   const [reporting, setReporting] = useState<ReportSubject | null>(null);
+  const [enquiring, setEnquiring] = useState<EnquirySubject | null>(null);
   const [reported, setReported] = useState<ReadonlySet<string>>(() => new Set());
   const wide = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => false);
 
@@ -186,23 +196,52 @@ export default function MuseumWalk({
   const shownRef = useRef(0);
   const fadeTimer = useRef<number | undefined>(undefined);
   const surface = useRef<HTMLDivElement>(null);
-  const press = useRef<{ x: number; y: number; lastX: number; id: number; moved: boolean; at: number } | null>(null);
+  const press = useRef<{
+    x: number;
+    y: number;
+    lastX: number;
+    lastY: number;
+    id: number;
+    moved: boolean;
+    /** A finger moving up or down the screen walks; anything else looks around. */
+    walks: boolean;
+    at: number;
+  } | null>(null);
   const hoverFrame = useRef(0);
   /** Per piece: the latest admire request (older answers are ignored), and the last state the server confirmed. */
   const admireSeq = useRef(new Map<string, number>());
   const admireConfirmed = useRef(new Map<string, Admire>());
-  /** The same for following: the latest request, and the last state the server confirmed. */
-  const followSeq = useRef(0);
-  const followConfirmed = useRef<Follow | null>(null);
   const intentDone = useRef<string | null>(null);
 
   const room = shown < endIndex ? rooms[shown] : null;
   const atEnd = room === null;
-  const outside = room !== null && progress < OUTSIDE_AT;
+  const shape = roomShape(room?.size);
+  const outside = room !== null && progress < outsideAt(visitPath(shape));
+  /** This visit's own address, and what it adds to links back here after signing in. */
+  const show1 = museum.only && rooms[0] ? rooms[0].id : null;
+  const here = show1 ? `/m/${museum.slug}?show=${show1}` : `/m/${museum.slug}`;
   const current = stops[at];
   const firstName = artist.name.split(/\s+/)[0];
   const demo = museum.demo === true;
   const totalWorks = rooms.reduce((n, r) => n + r.pieces.length, 0);
+
+  // how long they stay, and at what, for the artist's Visitors page
+  const facing = settledAt === at && current?.kind === "piece" ? current.piece.id : null;
+  useStay({
+    museumId: museum.id,
+    slug: museum.slug,
+    counts: !demo && !museum.preview && !viewer?.isOwner,
+    watching: touring,
+    place: { room: room && !outside ? room.id : null, piece: open?.id ?? facing, end: atEnd },
+  });
+  // company: how many others walk here right now (the artist looks without being counted)
+  const others = useOthers({
+    museumId: museum.id,
+    on: ready && !demo && !museum.preview,
+    place: viewer?.isOwner ? null : (room?.id ?? "end"),
+  });
+  const company = othersLine(others.length);
+  const besideYou = room ? others.filter((at) => at === room.id).length : 0;
 
   const pictures = useMemo<RoomPictureData[]>(
     () =>
@@ -217,6 +256,7 @@ export default function MuseumWalk({
           title: p.title || "Untitled",
           line: [p.credit ?? p.year, p.medium].filter(Boolean).join(" · ") || null,
         },
+        sold: p.sold,
       })),
     [room],
   );
@@ -230,13 +270,14 @@ export default function MuseumWalk({
   const viewOf = useCallback((stop: Stop): Viewpoint => {
     if (stop.kind === "door") return DOOR_VIEW;
     if (stop.kind === "end") return END_VIEW;
-    const slot = SLOTS[stop.piece.slot];
+    const shape = roomShape(rooms[stop.room].size);
+    const slot = shape.slots[stop.piece.slot];
     if (!slot) return DOOR_VIEW;
     const el = surface.current;
     const aspect = el ? el.clientWidth / Math.max(1, el.clientHeight) : 16 / 9;
     const size = pictureSize(slot, stop.piece.aspect, { width: stop.piece.widthCm, height: stop.piece.heightCm });
-    return viewpointFor(slot, size, aspect, FOV);
-  }, []);
+    return viewpointFor(slot, size, aspect, FOV, shape);
+  }, [rooms]);
 
   const goTo = useCallback(
     (next: number) => {
@@ -261,7 +302,7 @@ export default function MuseumWalk({
         shownRef.current = stop.room;
         setShown(stop.room);
         setListOpen(false);
-        walk.arrive(view, stop.room === endIndex ? END_WALK : ROOM_WALK);
+        walk.arrive(view, stop.room === endIndex ? END_WALK : visitPath(roomShape(rooms[stop.room].size)));
         setSettledAt(index);
       };
       if (walk.reducedMotion) return arrive();
@@ -271,7 +312,7 @@ export default function MuseumWalk({
         fadeTimer.current = window.setTimeout(() => setFading(false), 120);
       }, FADE_MS);
     },
-    [walk, stops, lastStop, endIndex, viewOf],
+    [walk, stops, rooms, lastStop, endIndex, viewOf],
   );
 
   useEffect(() => walk.onSettle(() => setSettledAt(atRef.current)), [walk]);
@@ -281,12 +322,49 @@ export default function MuseumWalk({
     return () => window.clearTimeout(timers.current);
   }, []);
 
-  // the guided tour: once at a stop, stay a while, then move on (not while a piece or the list is open)
+  /** The piece the visitor stands before, once the walk has come to rest there. */
+  const standing = current?.kind === "piece" && settledAt === at && !fading ? current.piece : null;
+  const withVoice = useMemo(() => rooms.reduce((n, r) => n + r.pieces.filter((p) => p.audio).length, 0), [rooms]);
+
+  // the guided tour: once at a stop, stay a while, or hear its recording out, then move on (not while a piece or the list is open)
+  const hearing = listening && standing?.audio != null && heard !== standing.id;
+  const justHeard = listening && standing !== null && heard === standing.id;
   useEffect(() => {
-    if (!touring || open || listOpen || settledAt !== at || at >= lastStop) return;
-    const timer = window.setTimeout(() => goTo(at + 1), DWELL_MS);
+    if (!touring || open || listOpen || hearing || settledAt !== at || at >= lastStop) return;
+    const timer = window.setTimeout(() => goTo(at + 1), justHeard ? BREATH_MS : DWELL_MS);
     return () => window.clearTimeout(timer);
-  }, [touring, open, listOpen, settledAt, at, lastStop, goTo]);
+  }, [touring, open, listOpen, hearing, justHeard, settledAt, at, lastStop, goTo]);
+
+  /** Play a piece's recording in the walk. Called from a press the first time, which is what lets browsers play the rest. */
+  const speak = (piece: PublicPiece) => {
+    const el = voice.current;
+    if (!el || !piece.audio) return;
+    if (el.dataset.piece !== piece.id) {
+      el.src = piece.audio.url;
+      el.dataset.piece = piece.id;
+    }
+    quietOthers(el);
+    el.play().catch((e: unknown) => {
+      // paused again before it began: they walked on. Anything else, and the guide goes quiet
+      if (!(e instanceof DOMException && e.name === "AbortError")) setListening(false);
+    });
+  };
+  // with the guide on, it speaks at each stop, and falls silent when the visitor walks on or opens something
+  const standingId = standing?.id ?? null;
+  useEffect(() => {
+    if (!listening || !standing || open || heard === standing.id) return;
+    const el = voice.current;
+    speak(standing);
+    return () => el?.pause();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- by which piece, not by its object
+  }, [listening, standingId, open]);
+
+  const toggleListening = (piece: PublicPiece) => {
+    if (speaking) return setListening(false);
+    setHeard(null);
+    setListening(true);
+    speak(piece);
+  };
 
   /** The visitor takes over (scrolls, drags, uses the keys or the slider): the tour pauses where they are. */
   const wander = () => {
@@ -331,6 +409,8 @@ export default function MuseumWalk({
     if (!stop || stop.kind !== "piece") return;
     if (index !== atRef.current || settledAt !== index) goTo(index);
     setOpen(stop.piece);
+    // the viewing room plays it from here; back on the wall it isn't said twice
+    if (listening) setHeard(stop.piece.id);
   };
 
   const closeViewer = useCallback(() => setOpen(null), []);
@@ -349,7 +429,7 @@ export default function MuseumWalk({
     if (!viewer) {
       const ask: MuseumIntent = { kind: "admire", artworkId: piece.id };
       rememberIntent(museum.slug, ask);
-      setEntrance({ reason: `Sign in to admire “${piece.title || "Untitled"}”.`, next: returnPath(museum.slug, ask) });
+      setEntrance({ reason: `Sign in to admire “${piece.title || "Untitled"}”.`, next: returnPath(museum.slug, ask, show1) });
       return;
     }
     const now = admireOf(piece);
@@ -373,7 +453,7 @@ export default function MuseumWalk({
       count: piece.admireCount,
     };
     setAdmires((all) => ({ ...all, [piece.id]: back }));
-    if (result?.code === "signed_out") setEntrance({ reason: result.error, next: `/m/${museum.slug}` });
+    if (result?.code === "signed_out") setEntrance({ reason: result.error, next: here });
     else setNotice({ text: result?.error ?? "Couldn't reach the museum. Check your connection and try again." });
   };
 
@@ -394,70 +474,16 @@ export default function MuseumWalk({
 
   // ———————————————— following ————————————————
 
-  const followState: Follow = follow ?? { following: viewer?.following ?? false, count: museum.followerCount };
+  const follow = useFollow({ museum, viewer, show: show1, here, signIn: setEntrance, say: setNotice });
+  const followControl = () => <FollowControl museum={museum} viewer={viewer} follow={follow} />;
 
-  /** Follow the artist or stop (`want` forces one); shown at once, then squared with what the server counted. */
-  const followArtist = async (want?: boolean) => {
-    if (viewer?.isOwner || museum.preview) return;
-    if (!viewer) {
-      const ask: MuseumIntent = { kind: "follow" };
-      rememberIntent(museum.slug, ask);
-      setEntrance({ reason: `Sign in to follow ${artist.name}.`, next: returnPath(museum.slug, ask) });
-      return;
-    }
-    const now = followState;
-    const next = want ?? !now.following;
-    if (next === now.following) return;
-    const seq = ++followSeq.current;
-    setNotice(null);
-    setFollow({ following: next, count: Math.max(0, now.count + (next ? 1 : -1)) });
-
-    const result = await toggleFollow({ artistId: museum.artistId, follow: next }).catch(() => null);
-    if (result?.ok) followConfirmed.current = { following: result.following, count: result.count };
-    if (followSeq.current !== seq) return; // a later click has the last word
-    if (result?.ok) {
-      setFollow({ following: result.following, count: result.count });
-      if (result.following) setNotice({ text: `Following ${artist.name}. You'll hear when a new room opens.`, ok: true });
-      return;
-    }
-    setFollow(followConfirmed.current ?? { following: viewer.following, count: museum.followerCount });
-    if (result?.code === "signed_out") setEntrance({ reason: result.error, next: `/m/${museum.slug}` });
-    else setNotice({ text: result?.error ?? "Couldn't reach the museum. Check your connection and try again." });
-  };
-
-  /** Follow, with the count; the artist reads the count in their own museum. */
-  const followControl = () => {
-    if (viewer?.isOwner) return <FollowerCount count={museum.followerCount} />;
-    if (museum.preview || demo) return null;
-    return (
-      <FollowButton
-        following={followState.following}
-        count={followState.count}
-        name={artist.name}
-        onToggle={() => void followArtist()}
-      />
+  const shareMuseum = () => passOn({ path: here, title: museum.name, text: `A museum by ${artist.name}` }, setNotice);
+  /** A piece has a page of its own, with its picture in the preview; from there it opens on its wall here. */
+  const sharePiece = (piece: PublicPiece) =>
+    passOn(
+      { path: `/m/${museum.slug}/w/${piece.id}`, title: piece.title || "Untitled", text: `By ${artist.name}, at ${museum.name}` },
+      setNotice,
     );
-  };
-
-  /** Passing the museum on: the phone's share sheet where there is one, else the link copied. */
-  const shareMuseum = async () => {
-    const url = `${window.location.origin}/m/${museum.slug}`;
-    if (typeof navigator.share === "function") {
-      try {
-        await navigator.share({ title: museum.name, text: `A museum by ${artist.name}`, url });
-        return;
-      } catch (e) {
-        // closing the share sheet isn't a failure; anything else falls back to copying
-        if (e instanceof DOMException && e.name === "AbortError") return;
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-      setNotice({ text: "Link copied. Send it to someone who'd like it.", ok: true });
-    } catch {
-      setNotice({ text: `Couldn't copy the link. It's ${url}` });
-    }
-  };
 
   // ———————————————— the guestbook ————————————————
 
@@ -469,7 +495,7 @@ export default function MuseumWalk({
   };
 
   const signInToSign = () =>
-    setEntrance({ reason: "Sign in to sign the guestbook.", next: returnPath(museum.slug, { kind: "guestbook" }) });
+    setEntrance({ reason: "Sign in to sign the guestbook.", next: returnPath(museum.slug, { kind: "guestbook" }, show1) });
 
   const reportEntry = (entry: GuestbookEntry) =>
     setReporting({ type: "guestbook", id: entry.id, label: `the entry by ${entry.author.name}` });
@@ -481,7 +507,7 @@ export default function MuseumWalk({
     if (!viewer) {
       setEntrance({
         reason: `Sign in to report “${title}”.`,
-        next: returnPath(museum.slug, { kind: "report", artworkId: piece.id }),
+        next: returnPath(museum.slug, { kind: "report", artworkId: piece.id }, show1),
       });
       return;
     }
@@ -489,7 +515,7 @@ export default function MuseumWalk({
   };
   const reportMuseum = () => {
     if (!viewer) {
-      setEntrance({ reason: `Sign in to report ${museum.name}.`, next: returnPath(museum.slug, { kind: "report-museum" }) });
+      setEntrance({ reason: `Sign in to report ${museum.name}.`, next: returnPath(museum.slug, { kind: "report-museum" }, show1) });
       return;
     }
     setReporting({ type: "museum", id: museum.id, label: museum.name });
@@ -503,6 +529,7 @@ export default function MuseumWalk({
       composing={composing}
       onCompose={setComposing}
       onSignIn={signInToSign}
+      guests={museum.guestsSign}
       onReport={reportEntry}
       reported={reported}
       artistFirstName={firstName}
@@ -513,16 +540,16 @@ export default function MuseumWalk({
 
   // back from signing in: finish what they were doing
   useEffect(() => {
-    // opening a piece needs no account; the rest finish what a member started
-    if (!intent || (!viewer && intent.kind !== "piece")) return;
+    // opening a piece or the guestbook needs no account; the rest finish what a member started
+    if (!intent || (!viewer && intent.kind !== "piece" && intent.kind !== "guestbook")) return;
     const key = `${viewer?.id ?? "visitor"}:${intentParam(intent)}`;
     if (intentDone.current === key) return;
     const timer = window.setTimeout(() => {
       intentDone.current = key;
       // the address goes back to the museum's own, so a reload or a shared link doesn't carry the intent
-      window.history.replaceState(null, "", `/m/${museum.slug}`);
+      window.history.replaceState(null, "", here);
       // the guestbook: at the last wall, the form open
-      if (intent.kind === "guestbook") return openGuestbook(true);
+      if (intent.kind === "guestbook") return openGuestbook(Boolean(viewer) || museum.guestsSign);
       // the report form for the museum (sending it is still the visitor's choice)
       if (intent.kind === "report-museum") {
         if (canReport) reportMuseum();
@@ -530,7 +557,7 @@ export default function MuseumWalk({
       }
       // following: only if this browser asked to (the welcome wall shows the button either way)
       if (intent.kind === "follow") {
-        if (takeIntent(museum.slug, intent)) void followArtist(true);
+        if (takeIntent(museum.slug, intent)) void follow.toggle(true);
         return;
       }
       // a piece: open it, and admire it if this browser asked to
@@ -545,50 +572,52 @@ export default function MuseumWalk({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per intent and member
   }, [viewer, intent]);
 
-  // the notice goes after a few seconds
-  useEffect(() => {
-    if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 5000);
-    return () => window.clearTimeout(timer);
-  }, [notice]);
-
   // rebuilt each render: the admire button in it follows the count
   const viewerPiece = ((): ViewerPiece | null => {
     if (!open) return null;
     const title = open.title || "Untitled";
-    // an enquiry goes straight to the artist: by email, or else their website
-    const enquire = artist.email
-      ? `mailto:${artist.email}?subject=${encodeURIComponent(`About “${title}”`)}`
-      : artist.website;
+    const price = open.price === null ? null : formatPrice(open.price, museum.currency);
     return {
       key: open.id,
       src: open.url,
       title,
       kicker: open.credit ?? [artist.name, open.year].filter(Boolean).join(" — "),
-      medium: details(open),
+      medium: details(open, museum.units),
       note: open.note,
       story: open.story,
+      audio: open.audio,
+      listening,
       // TODO(store): a real checkout for Patron members; until then visitors enquire with the artist
       actions: (
         <>
           {admireButton(open)}
-          {open.forSale && open.price !== null ? (
-            <span className="font-display text-2xl font-light text-bone lining-nums">{formatPrice(open.price)}</span>
+          {open.sold ? <SoldMark /> : null}
+          {open.forSale && price ? <span className="font-display text-2xl font-light text-bone lining-nums">{price}</span> : null}
+          {open.forSale ? (
+            <EnquireControl
+              museum={museum}
+              viewer={viewer}
+              piece={open}
+              onEnquire={() => setEnquiring({ piece: { id: open.id, title, price } })}
+            />
           ) : null}
-          {!open.forSale ? null : enquire ? (
-            <a
-              href={enquire}
-              target={artist.email ? undefined : "_blank"}
-              rel={artist.email ? undefined : "noopener noreferrer"}
-              aria-label={`Enquire about “${title}”`}
-              className="inline-block border-b border-gilt/50 pb-1 text-[0.6875rem] uppercase tracking-[0.3em] text-gilt transition-colors duration-300 hover:border-gilt"
+          {demo || museum.preview ? null : (
+            <button
+              type="button"
+              onClick={() => void sharePiece(open)}
+              aria-label={`Share “${title}”`}
+              className="border-b border-transparent pb-1 text-[0.6875rem] uppercase tracking-[0.3em] text-bone/60 transition-colors duration-300 hover:text-gilt"
             >
-              Enquire
-            </a>
-          ) : (
-            <span className="rounded-full border border-bone/15 px-3 py-1 text-[0.5625rem] uppercase tracking-[0.28em] text-bone/50">
-              For sale
-            </span>
+              Share
+            </button>
+          )}
+          {demo || museum.preview || !arSize(open.aspect, open.widthCm, open.heightCm) ? null : (
+            <SeeOnWall
+              path={`/m/${museum.slug}/w/${open.id}`}
+              title={title}
+              size={sizeLine(open.widthCm, open.heightCm, museum.units) ?? ""}
+              className="border-b border-transparent pb-1 text-[0.6875rem] uppercase tracking-[0.3em] text-bone/60 transition-colors duration-300 hover:text-gilt"
+            />
           )}
           {canReport ? (
             <button
@@ -611,7 +640,16 @@ export default function MuseumWalk({
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
-    press.current = { x: e.clientX, y: e.clientY, lastX: e.clientX, id: e.pointerId, moved: false, at: performance.now() };
+    press.current = {
+      x: e.clientX,
+      y: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      id: e.pointerId,
+      moved: false,
+      walks: false,
+      at: performance.now(),
+    };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -620,10 +658,13 @@ export default function MuseumWalk({
       // a drag looks around; a press that barely moves is a click on whatever is there
       if (!p.moved && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) {
         p.moved = true;
+        p.walks = e.pointerType === "touch" && Math.abs(e.clientY - p.y) > Math.abs(e.clientX - p.x) * 1.4;
         wander();
       }
-      if (p.moved) walk.turn((e.clientX - p.lastX) * 0.0045);
+      if (p.moved && p.walks) walk.moveTo(walk.progress + ((p.lastY - e.clientY) * 0.022) / walk.length);
+      else if (p.moved) walk.turn((e.clientX - p.lastX) * 0.0045);
       p.lastX = e.clientX;
+      p.lastY = e.clientY;
       return;
     }
     if (e.pointerType !== "mouse") return;
@@ -666,21 +707,31 @@ export default function MuseumWalk({
         // a museum still named after its artist says so once, below
         { ...label, text: museum.name === artist.name ? "Welcome" : museum.name },
         { text: artist.name, font: "display", size: 0.72, min: 0.36, weight: 300, color: ink.name, gap: 0.12 },
-        { text: roomLine(0), font: "display", size: 0.2, italic: true, color: ink.note, gap: 0.1 },
+        {
+          text: [roomLine(0), datesLine(rooms[0])].filter(Boolean).join("  ·  "),
+          font: "display",
+          size: 0.2,
+          min: 0.13,
+          italic: true,
+          color: ink.note,
+          gap: 0.1,
+        },
       ];
     }
     const count = rooms[index].pieces.length;
     return [
       { ...label, text: `Room ${roman(index + 1)}` },
       { text: rooms[index].name, font: "display", size: 0.66, min: 0.34, weight: 300, color: ink.name, gap: 0.12 },
-      { text: plural(count, "work", "works"), font: "sans", size: 0.12, tracking: 0.3, upper: true, color: ink.note, gap: 0.16 },
+      { text: [plural(count, "work", "works"), datesLine(rooms[index])].filter(Boolean).join("  ·  "), font: "sans", size: 0.12, min: 0.09, tracking: 0.3, upper: true, color: ink.note, gap: 0.16 },
     ];
   };
 
+  /** Nothing on show today: the visit is this wall, with what opens next and what can still be walked. */
+  const between = rooms.length === 0;
   const endInk = INK[museum.style];
   const contactLine = [artist.email, artist.website && prettyUrl(artist.website)].filter(Boolean).join("   ·   ");
   const endLines: LetterLine[] = [
-    { text: demo ? "About this demo" : "About the artist", font: "sans", size: 0.15, tracking: 0.42, upper: true, weight: 500, color: endInk.label },
+    { text: demo ? "About this demo" : between ? "Between exhibitions" : "About the artist", font: "sans", size: 0.15, tracking: 0.42, upper: true, weight: 500, color: endInk.label },
     { text: artist.name, font: "display", size: 0.66, min: 0.34, weight: 300, color: endInk.name, gap: 0.12 },
     {
       text: contactLine || "Thank you for visiting",
@@ -693,7 +744,7 @@ export default function MuseumWalk({
     },
   ];
 
-  const caption = current.kind === "piece" && settledAt === at && !fading ? current.piece : null;
+  const caption = standing;
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-ink text-bone">
@@ -715,19 +766,20 @@ export default function MuseumWalk({
         <Canvas
           frameloop="demand"
           dpr={[1, 1.5]}
-          camera={{ fov: FOV, near: 0.15, far: 70, position: [0, ROOM.eyeY, ROOM_WALK.start] }}
+          camera={{ fov: FOV, near: 0.15, far: 70, position: [0, EYE_Y, DOOR_VIEW.z] }}
           gl={{ antialias: true, powerPreference: "high-performance", stencil: false }}
         >
           {room ? (
             <>
-              <RoomScene style={room.style} pictures={pictures} />
-              <Forecourt style={room.style} lines={doorLines(shown)} width={letteringWidth} />
+              <RoomScene key={room.id} style={room.style} pictures={pictures} room={shape} />
+              <Forecourt style={room.style} room={shape} lines={doorLines(shown)} width={Math.min(letteringWidth, shape.width - 1)} />
             </>
           ) : (
             <EndHall style={museum.style} lines={endLines} width={letteringWidth} portrait={artist.avatarUrl} />
           )}
           <WalkRig walk={walk} />
           <PickBridge picker={picker} />
+          <KeepContext />
           <Ready onReady={onReady} />
         </Canvas>
       </div>
@@ -763,6 +815,21 @@ export default function MuseumWalk({
             <p className="museum-label truncate">{museum.name}</p>
             <p className="mt-2 truncate font-display text-lg font-light text-bone/85">{room ? roomLine(shown) : ""}</p>
           </div>
+          {company ? (
+            <p className="mt-2 flex items-center gap-2 text-xs font-light text-bone/65 lining-nums">
+              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gilt motion-safe:animate-pulse" />
+              {company}
+              {rooms.length > 1 && besideYou && besideYou < others.length ? `, ${besideYou} in this room` : ""}
+            </p>
+          ) : null}
+          {museum.only && museum.only.moment !== "now" ? (
+            <p className="pointer-events-auto mt-3 text-[0.6875rem] font-light text-bone/60">
+              {museum.only.moment === "past" ? "A past exhibition." : "Not open yet: only you can see it."}{" "}
+              <Link href={`/m/${museum.slug}`} className="text-gilt underline decoration-gilt/40 underline-offset-4 hover:text-bone">
+                What&apos;s on now
+              </Link>
+            </p>
+          ) : null}
           {museum.preview ? (
             <p className="pointer-events-auto mt-3 text-[0.6875rem] font-light text-bone/60">
               {museum.hidden ? "Hidden by Muse's moderators after a report: visitors can't open it." : "Private preview: closed to visitors."}{" "}
@@ -825,15 +892,47 @@ export default function MuseumWalk({
               {artist.name} invites you in. Walk through at your own pace, and click any piece to see it closely.
             </p>
           )}
+          {room?.intro ? (
+            <div className="mt-5 border-t border-bone/10 pt-5">
+              <h2 className="font-display text-xl font-light text-bone">{room.name}</h2>
+              <p className="mt-2 max-h-[16vh] overflow-y-auto whitespace-pre-line text-[0.875rem] font-light leading-[1.7] text-bone/75 md:max-h-[24vh]">
+                {room.intro}
+              </p>
+            </div>
+          ) : null}
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <button type="button" onClick={stepInside} className="btn-primary btn-compact">
               Step inside
             </button>
             {followControl()}
           </div>
-          <p className="mt-4 text-[0.625rem] uppercase tracking-[0.3em] text-bone/50 lining-nums">
-            {plural(rooms.length, "room", "rooms")} · {plural(totalWorks, "work", "works")}
-          </p>
+          <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+            <p className="text-[0.625rem] uppercase tracking-[0.3em] text-bone/50 lining-nums">
+              {plural(rooms.length, "room", "rooms")} · {plural(totalWorks, "work", "works")}
+              {withVoice ? " · audio guide" : ""}
+            </p>
+            <button
+              type="button"
+              onClick={onRead}
+              className="text-xs font-light text-bone/60 underline decoration-bone/25 underline-offset-4 transition-colors hover:text-gilt"
+            >
+              See it as a page
+            </button>
+          </div>
+        </section>
+      ) : null}
+
+      {/* the other rooms' introductions, by their doors */}
+      {shown > 0 && outside && !fading && room?.intro ? (
+        <section
+          aria-label={`About ${room.name}`}
+          className="absolute inset-x-4 bottom-24 rounded-sm border border-bone/10 bg-ink/85 p-6 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-10 md:top-1/2 md:w-[24rem] md:-translate-y-1/2"
+        >
+          <p className="museum-label mb-4">{roomLine(shown)}</p>
+          <p className="max-h-[24vh] overflow-y-auto whitespace-pre-line text-[0.9375rem] leading-[1.7] text-bone/90 md:max-h-[44vh]">{room.intro}</p>
+          <button type="button" onClick={() => goTo(at + 1)} className="btn-primary btn-compact mt-6">
+            Walk in
+          </button>
         </section>
       ) : null}
 
@@ -862,7 +961,11 @@ export default function MuseumWalk({
                 <span className="text-[0.8125rem] text-bone/90">Free for one room and 20 works.</span>
               </>
             ) : null}
-            {artist.email ? (
+            {museum.takesEnquiries && !viewer?.isOwner && !museum.preview ? (
+              <button type="button" onClick={() => setEnquiring({ piece: null })} aria-haspopup="dialog" className="btn-primary btn-compact">
+                Write to {firstName}
+              </button>
+            ) : artist.email ? (
               <a href={`mailto:${artist.email}`} className="btn-primary btn-compact">
                 Write to {firstName}
               </a>
@@ -880,6 +983,11 @@ export default function MuseumWalk({
               </a>
             ) : null}
           </div>
+          {museum.coming.length + museum.past.length > 0 && !museum.only ? (
+            <div className="mt-6 border-t border-bone/10 pt-5">
+              <Programme slug={museum.slug} coming={museum.coming} past={museum.past} />
+            </div>
+          ) : null}
           {wide || demo ? null : (
             <button
               type="button"
@@ -895,14 +1003,18 @@ export default function MuseumWalk({
             </button>
           )}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-bone/10 pt-5">
-            <div className="flex items-center gap-5">
-              <button type="button" onClick={() => goTo(0)} className={textButton}>
-                Walk again
-              </button>
-              <button type="button" onClick={() => goTo(lastStop - 1)} className={`${textButton} text-bone/60`}>
-                Back to the rooms
-              </button>
-            </div>
+            {between ? (
+              <span className="text-xs font-light text-bone/50">Nothing is on show today.</span>
+            ) : (
+              <div className="flex items-center gap-5">
+                <button type="button" onClick={() => goTo(0)} className={textButton}>
+                  Walk again
+                </button>
+                <button type="button" onClick={() => goTo(lastStop - 1)} className={`${textButton} text-bone/60`}>
+                  Back to the rooms
+                </button>
+              </div>
+            )}
             <div className="flex items-center gap-5">
               {canReport ? (
                 <button
@@ -949,10 +1061,31 @@ export default function MuseumWalk({
               ) : null}
               <span className="mt-2 block text-[0.5625rem] uppercase tracking-[0.3em] text-gilt">Look closer</span>
             </button>
+            {caption.audio ? (
+              <button
+                type="button"
+                onClick={() => toggleListening(caption)}
+                aria-label={speaking ? "Pause the audio guide" : `Listen to the audio guide for “${caption.title || "Untitled"}”, ${clock(caption.audio.seconds)}`}
+                className="flex shrink-0 items-center gap-2 rounded-full border border-gilt/50 px-3 py-2 text-[0.625rem] uppercase tracking-[0.2em] text-gilt transition-colors hover:border-gilt hover:text-bone"
+              >
+                <PlayMark playing={speaking} className="h-2.5 w-2.5" />
+                <span aria-hidden>{speaking ? "Pause" : "Listen"}</span>
+              </button>
+            ) : null}
             {admireButton(caption)}
           </div>
         </div>
       ) : null}
+      <audio
+        ref={voice}
+        preload="none"
+        onPlay={() => setSpeaking(true)}
+        onPause={() => setSpeaking(false)}
+        onEnded={() => {
+          setSpeaking(false);
+          setHeard(voice.current?.dataset.piece ?? null);
+        }}
+      />
 
       {/* tour, position and stops */}
       {room ? (
@@ -1048,8 +1181,10 @@ export default function MuseumWalk({
                         <span className="block truncate text-xs font-light text-bone/45">
                           {[p.credit ?? p.year, p.medium].filter(Boolean).join(" · ") || " "}
                         </span>
-                        {p.forSale ? (
-                          <span className="mt-1 block text-[0.5625rem] uppercase tracking-[0.28em] text-gilt">For sale</span>
+                        {p.forSale || p.audio ? (
+                          <span className="mt-1 block text-[0.5625rem] uppercase tracking-[0.28em] text-gilt">
+                            {[p.forSale && "For sale", p.audio && "Audio guide"].filter(Boolean).join(" · ")}
+                          </span>
                         ) : null}
                       </span>
                     </button>
@@ -1066,29 +1201,27 @@ export default function MuseumWalk({
         <div className="flex h-full flex-col">{guestbookPanel("guestbook-drawer")}</div>
       </Dialog>
 
+      <EnquiryDialog
+        subject={enquiring}
+        museumId={museum.id}
+        artist={artist.name}
+        viewerName={viewer?.name ?? null}
+        email={artist.email}
+        onClose={() => setEnquiring(null)}
+      />
+
       <ReportDialog
         subject={reporting}
         onClose={() => setReporting(null)}
         onReported={(subject) => setReported((prev) => new Set(prev).add(subject.id))}
       />
 
-      {/* above the viewing room, so a failed admire is seen where it was clicked */}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-5 z-[60] flex justify-center px-4 md:top-8">
-        {notice ? (
-          <p
-            className={`pointer-events-auto max-w-md rounded-sm border bg-ink/90 px-5 py-3 text-center text-[0.8125rem] font-light leading-relaxed text-bone/85 backdrop-blur-md ${
-              notice.ok ? "border-gilt/35" : "border-ember/30"
-            }`}
-          >
-            {notice.text}
-          </p>
-        ) : null}
-      </div>
+      <NoticeLine notice={notice} />
 
       <SignInModal
         open={entrance !== null && !viewer}
         onClose={() => setEntrance(null)}
-        next={entrance?.next ?? `/m/${museum.slug}`}
+        next={entrance?.next ?? here}
         reason={entrance?.reason}
       />
     </div>

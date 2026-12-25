@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Canvas } from "@react-three/fiber";
 import { useReducedMotion } from "framer-motion";
-import { ROOM, type RoomStyle } from "@/lib/room";
+import { EYE_Y, roomShape, type RoomSize, type RoomStyle } from "@/lib/room";
+import KeepContext from "./KeepContext";
 import RoomScene, { type RoomPictureData } from "./RoomScene";
-import { Walk, WalkRig } from "./walk";
+import { Walk, WalkRig, insidePath } from "./walk";
 
 /** Tells the page the room has been built (its textures are painted during the first render). */
 export function Ready({ onReady }: { onReady: () => void }) {
@@ -23,12 +24,15 @@ export function Ready({ onReady }: { onReady: () => void }) {
  */
 export default function RoomCanvas({
   style,
+  size,
   pictures,
   label = "Your exhibition room in 3D",
   controls = true,
   view,
 }: {
   style: RoomStyle;
+  /** A new size needs a new canvas: give it a key. */
+  size: RoomSize;
   pictures: RoomPictureData[];
   label?: string;
   controls?: boolean;
@@ -36,7 +40,7 @@ export default function RoomCanvas({
   view?: { progress: number; yaw: number };
 }) {
   const reducedMotion = useReducedMotion() ?? false;
-  const [walk] = useState(() => new Walk(reducedMotion, view));
+  const [walk] = useState(() => new Walk(reducedMotion, view, insidePath(roomShape(size))));
   const [touring, setTouring] = useState(walk.touring);
   const [progress, setProgress] = useState(walk.progress);
   const [ready, setReady] = useState(false);
@@ -110,11 +114,12 @@ export default function RoomCanvas({
         <Canvas
           frameloop="demand"
           dpr={[1, 1.5]}
-          camera={{ fov: 62, near: 0.15, far: 60, position: [0, ROOM.eyeY, -1.4] }}
+          camera={{ fov: 62, near: 0.15, far: 60, position: [0, EYE_Y, -1.4] }}
           gl={{ antialias: true, powerPreference: "high-performance", stencil: false }}
         >
-          <RoomScene style={style} pictures={pictures} />
+          <RoomScene style={style} pictures={pictures} room={roomShape(size)} />
           <WalkRig walk={walk} />
+          <KeepContext />
           <Ready onReady={() => setReady(true)} />
         </Canvas>
       </div>

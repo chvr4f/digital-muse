@@ -48,8 +48,8 @@ export const PLANS: Plan[] = [
     features: [
       { name: "Unlimited rooms and artworks" },
       { name: "AI curator" },
+      { name: "Visitor analytics" },
       { name: "Custom domain", soon: true },
-      { name: "Visitor analytics", soon: true },
     ],
     featured: true,
     cta: "Start Curator",
@@ -129,9 +129,10 @@ export type StudioFeature = {
 export const STUDIO_FEATURES: StudioFeature[] = [
   {
     id: "analytics",
-    name: "Analytics",
+    name: "Visitors",
     plan: "curator",
-    blurb: "See who walks through: time in each room, and the pieces people stop in front of. Every plan already counts visitors each week.",
+    blurb: "See how long visits last, how far through the rooms people get, and the pieces they stop in front of. Every plan already counts visitors each week.",
+    href: "/studio/visitors",
   },
   {
     id: "ai-curator",
@@ -142,9 +143,10 @@ export const STUDIO_FEATURES: StudioFeature[] = [
   },
   {
     id: "store",
-    name: "Store",
+    name: "Enquiries",
     plan: "patron",
-    blurb: "Prices on the wall and an Enquire link that writes to you. Checkout in the museum is on its way.",
+    blurb: "Prices on the wall, and visitors write to you from in front of the work; what they ask waits in your Studio. Checkout in the museum is on its way.",
+    href: "/studio/enquiries",
   },
   {
     id: "domain",

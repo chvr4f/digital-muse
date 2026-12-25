@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { seededRandom } from "./random";
 
 /**
  * Procedural PBR texture sets, painted once per session onto canvases:
@@ -8,17 +9,6 @@ import * as THREE from "three";
  * real material does — no image assets shipped.
  */
 
-function rng(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** Layered value noise: tiny random canvases scaled up with smoothing. */
 function paintNoise(
   ctx: CanvasRenderingContext2D,
@@ -27,7 +17,7 @@ function paintNoise(
   octaves: { cells: number; alpha: number }[],
   composite: GlobalCompositeOperation = "overlay",
 ) {
-  const rand = rng(seed);
+  const rand = seededRandom(seed);
   for (const { cells, alpha } of octaves) {
     const tiny = document.createElement("canvas");
     tiny.width = tiny.height = cells;
@@ -133,7 +123,7 @@ let marbleCache: PBRMaps | null = null;
 export function getMarbleMaps(): PBRMaps {
   if (marbleCache) return marbleCache;
   const size = 2048;
-  const rand = rng(4211);
+  const rand = seededRandom(4211);
 
   // ——— albedo ———
   const albedo = document.createElement("canvas");
@@ -179,7 +169,7 @@ export function getMarbleMaps(): PBRMaps {
   const r = rough.getContext("2d")!;
   r.fillStyle = "#3c3c3c"; // base roughness ≈ 0.24
   r.fillRect(0, 0, size, size);
-  const randR = rng(4211); // same sequence → veins land in the same places
+  const randR = seededRandom(4211); // same sequence → veins land in the same places
   r.save();
   r.filter = "blur(6px)";
   for (let i = 0; i < 26; i++) drawVein(r, randR, size, 6 + randR() * 14, 0.05 + randR() * 0.05, "#6a6a6a");
@@ -189,7 +179,7 @@ export function getMarbleMaps(): PBRMaps {
   for (let i = 0; i < 14; i++) drawVein(r, randR, size, 1 + randR() * 2.5, 0.1 + randR() * 0.14, "#8a8a8a");
   r.restore();
 
-  const randH = rng(4211);
+  const randH = seededRandom(4211);
   hc.save();
   hc.filter = "blur(2px)";
   for (let i = 0; i < 26; i++) drawVein(hc, randH, 512, (6 + randH() * 14) / 4, 0.04, "#6a6a6a");
@@ -259,7 +249,7 @@ let concreteCache: PBRMaps | null = null;
 export function getConcreteMaps(): PBRMaps {
   if (concreteCache) return concreteCache;
   const size = 1024;
-  const rand = rng(7817);
+  const rand = seededRandom(7817);
 
   const albedo = document.createElement("canvas");
   albedo.width = albedo.height = size;
@@ -386,7 +376,7 @@ let stoneWallCache: PBRMaps | null = null;
 export function getStoneWallMaps(): PBRMaps {
   if (stoneWallCache) return stoneWallCache;
   const size = 1024;
-  const rand = rng(4211);
+  const rand = seededRandom(4211);
   const PANELS = 4; // vertical panels per repeat
   const gap = size / PANELS;
 
@@ -475,7 +465,7 @@ let woodFloorCache: PBRMaps | null = null;
 export function getWoodFloorMaps(): PBRMaps {
   if (woodFloorCache) return woodFloorCache;
   const size = 1024;
-  const rand = rng(9157);
+  const rand = seededRandom(9157);
   const PLANKS = 8;
   const plankW = size / PLANKS;
 

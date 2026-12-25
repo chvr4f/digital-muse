@@ -9,7 +9,8 @@ const OTP_TYPES: EmailOtpType[] = ["email", "signup", "magiclink", "recovery", "
 /**
  * Where email links and Google sign-in come back to.
  *   ?code=…                    Google (and the default confirmation email): trade the code for a session
- *   ?token_hash=…&type=email   our confirmation email template: works in any browser
+ *   ?token_hash=…&type=email   our own email templates: work in any browser
+ *   ?message=…                 one of the two links that move an account to a new address was opened
  *   ?next=/path                where to go afterwards (same-site paths only)
  *   ?plan=curator|patron       the plan picked on /signup before choosing Google
  */
@@ -24,6 +25,12 @@ export async function GET(request: NextRequest) {
   }
 
   const supabase = await createClient();
+  /** Moving to a new address takes two links; `next` is told how far along it is. */
+  const emailMove = (state: "half" | "done") => {
+    const to = new URL(next, origin);
+    to.searchParams.set("email", state);
+    return NextResponse.redirect(to);
+  };
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type");
@@ -35,9 +42,13 @@ export async function GET(request: NextRequest) {
       // no sign-in in progress, so ask for the password once.
       return toLogin(viaEmail ? "notice=confirmed" : "error=oauth");
     }
-  } else if (tokenHash && type && OTP_TYPES.includes(type)) {
-    const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: type as EmailOtpType });
+    if (next === "/account") return emailMove("done");
+  } else if (tokenHash && OTP_TYPES.some((t) => t === type)) {
+    const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: type as EmailOtpType });
     if (error) return toLogin("error=link");
+    if (type === "email_change") return emailMove(data.session ? "done" : "half");
+  } else if (viaEmail && next === "/account" && searchParams.get("message")) {
+    return emailMove("half");
   } else {
     return toLogin("error=link");
   }

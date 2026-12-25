@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { world, clamp01, damp, smoothstep } from "@/lib/world";
@@ -42,6 +42,9 @@ const LOOK_POINTS = [
   new THREE.Vector3(0, 4.2, -138),
 ];
 
+const PATH = new THREE.CatmullRomCurve3(PATH_POINTS, false, "centripetal", 0.5);
+const LOOK_PATH = new THREE.CatmullRomCurve3(LOOK_POINTS, false, "centripetal", 0.5);
+
 /** How quickly the camera catches up with the scroll position (higher = tighter). */
 const SCROLL_DAMPING = 4;
 const INTRO_SECONDS = 3.2;
@@ -67,23 +70,24 @@ const HERO_END = 0.12;
 /** Opened further in than this, the page skips the entrance and starts in that room. */
 const INTRO_WITHIN = 0.02;
 
+/** Where the entrance flight starts, above the doors. */
+const INTRO_FROM = new THREE.Vector3(0, 6.5, 15.5);
+const INTRO_LOOK = new THREE.Vector3(-1.8, 4.2, -7);
+
+// scratch memory for the frame loop (there is one camera)
+const pos = new THREE.Vector3();
+const look = new THREE.Vector3();
+const heroPos = new THREE.Vector3();
+const heroLook = new THREE.Vector3();
+
 function easeInOutCubic(t: number) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
 export default function CameraRig() {
-  const path = useMemo(() => new THREE.CatmullRomCurve3(PATH_POINTS, false, "centripetal", 0.5), []);
-  const lookPath = useMemo(() => new THREE.CatmullRomCurve3(LOOK_POINTS, false, "centripetal", 0.5), []);
-
   const smoothed = useRef(0);
   const mouse = useRef({ x: 0, y: 0 });
   const pan = useRef(0);
-  const pos = useMemo(() => new THREE.Vector3(), []);
-  const look = useMemo(() => new THREE.Vector3(), []);
-  const introFrom = useMemo(() => new THREE.Vector3(0, 6.5, 15.5), []);
-  const introLook = useMemo(() => new THREE.Vector3(-1.8, 4.2, -7), []);
-  const heroPos = useMemo(() => new THREE.Vector3(), []);
-  const heroLook = useMemo(() => new THREE.Vector3(), []);
   const playIntro = useRef<boolean | null>(null);
 
   useFrame((state, rawDt) => {
@@ -101,8 +105,8 @@ export default function CameraRig() {
       ? world.restProgress
       : damp(smoothed.current, world.progress, SCROLL_DAMPING, dt);
     const t = clamp01(smoothed.current);
-    path.getPointAt(t, pos);
-    lookPath.getPointAt(t, look);
+    PATH.getPointAt(t, pos);
+    LOOK_PATH.getPointAt(t, look);
 
     // ——— the opening view, framed for the screen ———
     const hero = 1 - smoothstep(0, HERO_END, t);
@@ -135,11 +139,11 @@ export default function CameraRig() {
       const elapsed = (performance.now() - world.revealedAt) / 1000;
       introRunning = elapsed < INTRO_SECONDS;
       const e = easeInOutCubic(clamp01(elapsed / INTRO_SECONDS));
-      pos.lerpVectors(introFrom, pos, e);
-      look.lerpVectors(introLook, look, e);
+      pos.lerpVectors(INTRO_FROM, pos, e);
+      look.lerpVectors(INTRO_LOOK, look, e);
     } else if (playIntro.current === null && t < INTRO_WITHIN) {
-      pos.copy(introFrom);
-      look.copy(introLook);
+      pos.copy(INTRO_FROM);
+      look.copy(INTRO_LOOK);
     }
 
     // ——— breathing: the camera is held, not locked ———

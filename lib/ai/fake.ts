@@ -36,6 +36,13 @@ export const fake: AiProvider = {
     }
 
     const { pieces } = req.data as { pieces: Piece[] };
+    if (req.kind === "intro") {
+      return {
+        text: JSON.stringify({
+          intro: `${pieces.length} works share this room, and each one answers the piece beside it. Look for the colours that travel from wall to wall. Monet would have liked it. Take your time by the back wall, where the largest pieces hang.`,
+        }),
+      };
+    }
     const label = (p: Piece) => p.title ?? "This untitled piece";
     if (req.kind === "notes") {
       return { text: JSON.stringify({ notes: pieces.map((p) => ({ ref: p.ref, note: `${label(p)}, in its place in the sequence.` })) }) };

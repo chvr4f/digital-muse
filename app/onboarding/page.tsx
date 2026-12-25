@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getMuseum, getProfile, ONBOARDING_DONE, requireUser } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
+import { read } from "@/lib/supabase/read";
 import { PLAN_LIMITS, isPlanSlug } from "@/lib/plans";
 import { SITE_URL } from "@/lib/site";
 import { aiEnabled } from "@/lib/ai";
@@ -21,16 +22,19 @@ export default async function OnboardingPage() {
   if (museum && museum.onboarding_step >= ONBOARDING_DONE) redirect("/studio");
 
   const supabase = await createClient();
-  const [{ data: artworks }, { data: rooms }] = await Promise.all([
+  const [artworksAnswer, roomsAnswer] = await Promise.all([
     supabase.from("artworks").select(ARTWORK_COLUMNS).eq("owner_id", user.id).order("created_at"),
-    museum
-      ? supabase.from("rooms").select("id, name, order_index").eq("museum_id", museum.id).order("order_index")
-      : Promise.resolve({ data: [] }),
+    museum ? supabase.from("rooms").select("id, name, order_index, size").eq("museum_id", museum.id).order("order_index") : null,
   ]);
-  const roomIds = (rooms ?? []).map((r) => r.id);
-  const { data: placements } = roomIds.length
-    ? await supabase.from("placements").select("id, room_id, artwork_id, wall_slot").in("room_id", roomIds)
-    : { data: [] };
+  const artworks = read(artworksAnswer, "a new museum's pieces");
+  const rooms = roomsAnswer ? read(roomsAnswer, "a new museum's rooms") : [];
+  const roomIds = rooms.map((r) => r.id);
+  const placements = roomIds.length
+    ? read(
+        await supabase.from("placements").select("id, room_id, artwork_id, wall_slot").in("room_id", roomIds),
+        "what hangs in a new museum",
+      )
+    : [];
 
   const plan = isPlanSlug(profile?.plan) ? profile.plan : "resident";
   const data: OnboardingData = {
@@ -48,9 +52,9 @@ export default async function OnboardingPage() {
           onboarding_step: museum.onboarding_step,
         }
       : null,
-    artworks: artworks ?? [],
-    rooms: rooms ?? [],
-    placements: placements ?? [],
+    artworks,
+    rooms,
+    placements,
     origin: await origin(),
     ai: aiEnabled(),
     profile: {

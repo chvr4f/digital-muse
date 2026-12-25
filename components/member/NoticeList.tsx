@@ -20,7 +20,21 @@ function sentence(n: Notice): ReactNode {
     case "new_guestbook":
       return (
         <>
-          <span className={strong}>{who ?? "A visitor"}</span> signed your guestbook.
+          <span className={strong}>{who ?? "A visitor"}</span>{" "}
+          {n.waiting ? "signed your guestbook as a guest. It waits for you to let it in." : "signed your guestbook."}
+        </>
+      );
+    case "new_enquiry":
+      return (
+        <>
+          <span className={strong}>{who ?? "A visitor"}</span> wrote to you
+          {n.subject ? (
+            <>
+              {" "}
+              about <span className="italic text-bone">{n.subject}</span>
+            </>
+          ) : null}
+          .
         </>
       );
     case "new_admire":

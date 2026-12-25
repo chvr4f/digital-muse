@@ -5,8 +5,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import { addArtwork } from "@/app/onboarding/actions";
 import { deleteArtworks } from "@/app/studio/actions";
 import { SORTS, type Sort, type StudioArtwork, type StudioMember } from "@/app/studio/types";
+import type { Currency } from "@/lib/money";
 import { artworkLimitMessage } from "@/lib/plans";
 import { needsSize, needsTitle } from "@/lib/readiness";
+import { sizeLine, type Units } from "@/lib/units";
 import { MAX_FILE_BYTES, createUploadQueue, type UploadItem } from "@/lib/upload";
 import { FormNotice } from "@/components/auth/fields";
 import ArtworkForm from "./ArtworkForm";
@@ -14,9 +16,8 @@ import Confirm from "./Confirm";
 import LabelPieces from "./LabelPieces";
 import Dialog from "@/components/ui/Dialog";
 import AdmireMark from "@/components/museum/AdmireMark";
-import { useRefreshNudge } from "./RefreshNudge";
 import { useUpgrade } from "./Upgrade";
-import { Badge, EmptyState, PageHeader, ProgressLine, Thumb, fieldLabel, inputClass, textButton } from "./ui";
+import { Badge, EmptyState, PageHeader, ProgressLine, Thumb, fieldLabel, inputClass, selectClass, textButton } from "./ui";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif";
 type View = "grid" | "list";
@@ -54,9 +55,8 @@ function meta(a: StudioArtwork) {
   return [a.year, a.medium].filter(Boolean).join(" · ") || "No details yet";
 }
 
-function size(a: StudioArtwork) {
-  return a.width_cm && a.height_cm ? `${a.width_cm} × ${a.height_cm} cm` : "—";
-}
+/** Under this many pieces a search box and filters are only in the way: everything is on screen. */
+const FILTERS_FROM = 12;
 
 function uploadLabel(item: UploadItem) {
   switch (item.status) {
@@ -81,9 +81,13 @@ function fromUpload(a: Awaited<ReturnType<typeof addArtwork>> & { ok: true }): S
     tags: [],
     price: null,
     for_sale: false,
+    sold_at: null,
     created_at: new Date().toISOString(),
     admire_count: 0,
     is_hidden: false,
+  audio_url: null,
+  audio_seconds: null,
+  transcript: null,
   };
 }
 
@@ -91,6 +95,8 @@ export default function ArtworkLibrary({
   artworks,
   hungIn,
   ai,
+  currency,
+  units,
   member,
   initial,
 }: {
@@ -99,6 +105,9 @@ export default function ArtworkLibrary({
   hungIn: Record<string, string[]>;
   /** AI suggestions are switched on. */
   ai: boolean;
+  /** How the museum writes prices and sizes. */
+  currency: Currency;
+  units: Units;
   member: Pick<StudioMember, "userId" | "plan" | "artworkLimit">;
   initial: LibraryInitial;
 }) {
@@ -116,11 +125,16 @@ export default function ArtworkLibrary({
   const [selectMode, setSelectMode] = useState(false);
   const [confirm, setConfirm] = useState<string[] | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const afterSave = useRefreshNudge();
   const [notice, setNotice] = useState<{ text: string; tone: "info" | "error"; upgrade?: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [showDrop, setShowDrop] = useState(initial.upload);
   const input = useRef<HTMLInputElement>(null);
+  /** The open editor holds changes nobody has saved. */
+  const unsaved = useRef(false);
+  const closeEditor = () => {
+    if (unsaved.current && !window.confirm("Close without saving your changes?")) return;
+    setEditing(null);
+  };
   const dragDepth = useRef(0);
   /** The pieces in the label step, in order; null when it's closed. */
   const [labelling, setLabelling] = useState<string[] | null>(() => {
@@ -271,7 +285,6 @@ export default function ArtworkLibrary({
     const result = await deleteArtworks(confirm).finally(() => setDeleting(false));
     setConfirm(null);
     if (!result.ok) return setNotice({ text: result.error, tone: "error" });
-    afterSave();
     const gone = new Set(result.ids);
     setList((prev) => prev.filter((a) => !gone.has(a.id)));
     setSelected((prev) => new Set([...prev].filter((id) => !gone.has(id))));
@@ -375,53 +388,57 @@ export default function ArtworkLibrary({
           {/* toolbar */}
           <div className="flex flex-col gap-5 border-b border-bone/10 pb-5 md:flex-row md:items-end md:justify-between">
             <div className="flex flex-1 flex-wrap items-end gap-6">
-              <label className="flex min-w-52 flex-1 flex-col gap-1 md:max-w-xs">
-                <span className={fieldLabel}>Search</span>
-                <input
-                  type="search"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder="Title, medium, tag, year"
-                  className={inputClass}
-                />
-              </label>
-              <label className="flex min-w-40 flex-col gap-1">
-                <span className={fieldLabel}>Tag</span>
-                <select
-                  value={tag}
-                  onChange={(e) => setTag(e.target.value)}
-                  disabled={!allTags.length && !tag}
-                  className={`${inputClass} cursor-pointer appearance-none pr-6 disabled:cursor-not-allowed disabled:opacity-50`}
-                >
-                  <option value="" className="bg-ink">
-                    {allTags.length ? "All tags" : "No tags yet"}
-                  </option>
-                  {allTags.map((t) => (
-                    <option key={t} value={t} className="bg-ink">
-                      {t}
-                    </option>
-                  ))}
-                  {tag && !allTags.includes(tag) ? (
-                    <option value={tag} className="bg-ink">
-                      {tag}
-                    </option>
-                  ) : null}
-                </select>
-              </label>
-              <label className="flex min-w-40 flex-col gap-1">
-                <span className={fieldLabel}>Sort</span>
-                <select
-                  value={sort}
-                  onChange={(e) => setSort(e.target.value as Sort)}
-                  className={`${inputClass} cursor-pointer appearance-none pr-6`}
-                >
-                  {SORTS.map((s) => (
-                    <option key={s.value} value={s.value} className="bg-ink">
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              {list.length >= FILTERS_FROM || q || tag ? (
+                <>
+                  <label className="flex min-w-52 flex-1 flex-col gap-1 md:max-w-xs">
+                    <span className={fieldLabel}>Search</span>
+                    <input
+                      type="search"
+                      value={q}
+                      onChange={(e) => setQ(e.target.value)}
+                      placeholder="Title, medium, tag, year"
+                      className={inputClass}
+                    />
+                  </label>
+                  <label className="flex min-w-40 flex-col gap-1">
+                    <span className={fieldLabel}>Tag</span>
+                    <select
+                      value={tag}
+                      onChange={(e) => setTag(e.target.value)}
+                      disabled={!allTags.length && !tag}
+                      className={selectClass}
+                    >
+                      <option value="" className="bg-ink">
+                        {allTags.length ? "All tags" : "No tags yet"}
+                      </option>
+                      {allTags.map((t) => (
+                        <option key={t} value={t} className="bg-ink">
+                          {t}
+                        </option>
+                      ))}
+                      {tag && !allTags.includes(tag) ? (
+                        <option value={tag} className="bg-ink">
+                          {tag}
+                        </option>
+                      ) : null}
+                    </select>
+                  </label>
+                  <label className="flex min-w-40 flex-col gap-1">
+                    <span className={fieldLabel}>Sort</span>
+                    <select
+                      value={sort}
+                      onChange={(e) => setSort(e.target.value as Sort)}
+                      className={selectClass}
+                    >
+                      {SORTS.map((s) => (
+                        <option key={s.value} value={s.value} className="bg-ink">
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
+              ) : null}
             </div>
             <div className="flex items-center gap-6">
               <button type="button" onClick={() => (selecting ? clearSelection() : setSelectMode(true))} className={textButton}>
@@ -477,7 +494,7 @@ export default function ArtworkLibrary({
                       )}
                       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-linear-to-t from-ink/95 to-transparent px-3 pb-3 pt-8">
                         {item.status === "error" ? (
-                          <>
+                            <>
                             <p className="text-[0.75rem] font-light leading-snug text-ember">{item.error}</p>
                             <div className="flex gap-4">
                               {item.error !== limitText ? (
@@ -489,12 +506,12 @@ export default function ArtworkLibrary({
                                 Remove
                               </button>
                             </div>
-                          </>
+                            </>
                         ) : (
-                          <>
+                            <>
                             <p className="text-[0.75rem] uppercase tracking-[0.25em] text-bone/55">{uploadLabel(item)}</p>
                             <ProgressLine value={item.status === "saving" ? 1 : item.progress} />
-                          </>
+                            </>
                         )}
                       </div>
                     </div>
@@ -521,7 +538,13 @@ export default function ArtworkLibrary({
                           alt=""
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                         />
-                        {a.for_sale ? <Badge className="absolute bottom-2 right-2 bg-ink/70">For sale</Badge> : null}
+                        {a.sold_at ? (
+                          <Badge tone="ember" className="absolute bottom-2 right-2 bg-ink/80">
+                            Sold
+                          </Badge>
+                        ) : a.for_sale ? (
+                          <Badge className="absolute bottom-2 right-2 bg-ink/70">For sale</Badge>
+                        ) : null}
                         {a.is_hidden ? (
                           <Badge tone="ember" className="absolute right-2 top-2 bg-ink/80">
                             Hidden
@@ -534,13 +557,13 @@ export default function ArtworkLibrary({
                           <span className="block truncate text-xs font-light text-bone/45">
                             {meta(a)}
                             {hasDetails(a) ? null : (
-                              <>
+                                <>
                                 {" · "}
                                 {/* the whole card opens the drawer; this says what it is for */}
                                 <span className="text-gilt underline decoration-gilt/40 underline-offset-2 transition-colors group-hover:text-bone">
                                   Add details
                                 </span>
-                              </>
+                                </>
                             )}
                           </span>
                         </span>
@@ -594,11 +617,11 @@ export default function ArtworkLibrary({
                     <span className="block truncate text-xs font-light text-bone/45">
                       {meta(a)}
                       {a.is_hidden ? <span className="text-ember"> · Hidden by the moderators</span> : null}
-                      {a.for_sale ? " · For sale" : ""}
+                      {a.sold_at ? " · Sold" : a.for_sale ? " · For sale" : ""}
                       {a.admire_count > 0 ? <span className="md:hidden"> · {admireText(a.admire_count)}</span> : null}
                     </span>
                   </span>
-                  <span className="hidden text-xs font-light text-bone/55 md:block">{size(a)}</span>
+                  <span className="hidden text-xs font-light text-bone/55 md:block">{sizeLine(a.width_cm, a.height_cm, units) ?? "—"}</span>
                   <span className="hidden min-w-0 md:block">
                     <span className="block truncate text-xs font-light text-bone/55">{a.tags.join(", ") || "—"}</span>
                     <span className="block truncate text-[0.75rem] font-light text-bone/35">{hungNote(a)}</span>
@@ -653,7 +676,7 @@ export default function ArtworkLibrary({
 
       <Dialog
         open={editingArtwork !== undefined}
-        onClose={() => setEditing(null)}
+        onClose={closeEditor}
         title={`Edit ${editingArtwork?.title || "piece"}`}
         variant="drawer"
       >
@@ -661,12 +684,19 @@ export default function ArtworkLibrary({
           <ArtworkForm
             key={editingArtwork.id}
             artwork={editingArtwork}
+            userId={member.userId}
             plan={member.plan}
             allTags={allTags}
             ai={ai}
-            onClose={() => setEditing(null)}
-            onSaved={(saved) => {
+            currency={currency}
+            units={units}
+            onDirty={(dirty) => {
+              unsaved.current = dirty;
+            }}
+            onClose={closeEditor}
+            onSaved={(saved, whole) => {
               setList((prev) => prev.map((a) => (a.id === saved.id ? saved : a)));
+              if (!whole) return;
               setEditing(null);
               setNotice({ text: `Saved ${saved.title || "the piece"}.`, tone: "info" });
             }}
@@ -680,6 +710,7 @@ export default function ArtworkLibrary({
           <LabelPieces
             pieces={labelling.flatMap((id) => list.find((a) => a.id === id) ?? [])}
             ai={ai}
+            units={units}
             onSaved={(saved) => setList((prev) => prev.map((a) => (a.id === saved.id ? saved : a)))}
             onClose={(saved) => {
               setLabelling(null);
