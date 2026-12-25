@@ -86,18 +86,18 @@ export default function NoticeList({ notices, onNavigate }: { notices: Notice[];
           <>
             <Mark notice={n} />
             <span className="min-w-0 flex-1">
-              <span className="block text-[0.8125rem] font-light leading-relaxed text-bone/70">
+              <span className="block text-note leading-relaxed text-ash">
                 {n.unread ? <span className="sr-only">New: </span> : null}
                 {sentence(n)}
               </span>
               {n.excerpt ? (
-                <span className="mt-1 block truncate text-[0.8125rem] font-light italic text-bone/50">“{n.excerpt}”</span>
+                <span className="mt-1 block truncate text-note italic text-stone">“{n.excerpt}”</span>
               ) : null}
               <time
                 dateTime={n.at}
                 title={fullDate(n.at)}
                 suppressHydrationWarning
-                className="mt-1 block text-[0.6875rem] font-light text-bone/40"
+                className="mt-1 block text-note text-stone"
               >
                 {relativeDate(n.at)}
               </time>

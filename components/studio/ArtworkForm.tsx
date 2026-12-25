@@ -12,6 +12,7 @@ import { useUnsaved } from "@/lib/useUnsaved";
 import { FormNotice } from "@/components/auth/fields";
 import LabelSuggest, { SUGGEST_PRIVACY, type SuggestField } from "@/components/ai/LabelSuggest";
 import { CloseButton } from "@/components/ui/Dialog";
+import Icon from "@/components/ui/Icon";
 import AudioPanel, { type AudioChange } from "./AudioPanel";
 import { Switch, Thumb, fieldLabel, inputClass, textButton } from "./ui";
 
@@ -25,10 +26,15 @@ function toNumber(raw: string) {
 
 function FieldError({ id, message }: { id: string; message?: string }) {
   return message ? (
-    <p id={id} className="text-xs font-light text-ember">
+    <p id={id} className="text-note text-ember">
       {message}
     </p>
   ) : null;
+}
+
+/** Where the form turns to something else. */
+function Heading({ children }: { children: string }) {
+  return <h3 className="-mb-1 border-t border-bone/10 pt-6 font-display text-[1.375rem] leading-tight text-bone">{children}</h3>;
 }
 
 /** Every field of one artwork, in the edit drawer. */
@@ -214,16 +220,13 @@ export default function ArtworkForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex min-h-full flex-col">
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-bone/10 bg-[#0e0d0c]/95 px-6 py-4 backdrop-blur md:px-8">
-        <div className="flex min-w-0 flex-col">
-          <p className="museum-label">Edit piece</p>
-          <h2 className="truncate font-display text-2xl font-light text-bone">{artwork.title || "Untitled"}</h2>
-        </div>
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-bone/10 bg-[#0e0d0c] py-3 pl-5 pr-3 md:pl-8 md:pr-5">
+        <h2 className="min-w-0 truncate font-display text-[1.625rem] leading-tight text-bone">{artwork.title || "Untitled"}</h2>
         <CloseButton onClick={onClose} />
       </div>
 
-      <div className="flex flex-1 flex-col gap-8 px-6 py-8 md:px-8">
-        <div className="flex justify-center rounded-sm bg-charcoal p-4">
+      <div className="flex flex-1 flex-col gap-7 px-5 py-6 md:px-8">
+        <div className="flex justify-center rounded-md bg-charcoal p-5">
           <Thumb
             src={artwork.image_url}
             alt={artwork.title ?? "Untitled"}
@@ -235,21 +238,21 @@ export default function ArtworkForm({
         {ai ? (
           <div className="flex flex-col gap-1.5">
             <LabelSuggest artworkId={artwork.id} pieceName={artwork.title || "this piece"} onUse={takeSuggestion} />
-            <p className="text-[0.75rem] font-light text-bone/35">{SUGGEST_PRIVACY} What you use goes into the form; Save keeps it.</p>
+            <p className="text-note text-stone">{SUGGEST_PRIVACY} What you use goes into the form; Save keeps it.</p>
           </div>
         ) : null}
 
         {input("title", "Title", { placeholder: "Untitled", maxLength: 200 })}
-        <div className="grid grid-cols-[6rem_1fr] gap-6">
+        <div className="grid grid-cols-[6.5rem_1fr] gap-4">
           {input("year", "Year", { placeholder: "2024", inputMode: "numeric", maxLength: 4 })}
           {input("medium", "Medium", { placeholder: "Oil on linen", maxLength: 120 })}
         </div>
         <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-6">
+          <div className="grid grid-cols-2 gap-4">
             {input("width_cm", `Width (${units})`, { placeholder: units === "in" ? "31.5" : "80", inputMode: "decimal" })}
             {input("height_cm", `Height (${units})`, { placeholder: units === "in" ? "23.6" : "60", inputMode: "decimal" })}
           </div>
-          <p className="text-xs font-light text-bone/55">Add the size and the piece hangs at its real scale, and visitors can see it on their own wall.</p>
+          <p className="text-note text-ash">Add the size and the piece hangs at its real scale, and visitors can see it on their own wall.</p>
         </div>
 
         <div className="flex flex-col gap-2">
@@ -268,10 +271,11 @@ export default function ArtworkForm({
           />
           <div className="flex justify-between">
             <FieldError id={`${uid}-story-error`} message={errors.story} />
-            <span className="ml-auto text-[0.75rem] text-bone/30">{draft.story.length} / 5000</span>
+            <span className="ml-auto text-note text-stone">{draft.story.length} / 5000</span>
           </div>
         </div>
 
+        <Heading>Audio guide</Heading>
         <AudioPanel
           title={draft.title || "Untitled"}
           saved={artwork.audio_url && artwork.audio_seconds ? { url: artwork.audio_url, seconds: artwork.audio_seconds } : null}
@@ -301,28 +305,29 @@ export default function ArtworkForm({
               aria-describedby={`${uid}-transcript-hint`}
               className={`${inputClass} resize-y leading-relaxed`}
             />
-            <p id={`${uid}-transcript-hint`} className="text-xs font-light text-bone/55">
+            <p id={`${uid}-transcript-hint`} className="text-note text-ash">
               For visitors who can&apos;t hear it, or would rather read.
             </p>
             <FieldError id={`${uid}-transcript-error`} message={errors.transcript} />
           </div>
         ) : null}
 
-        <div className="flex flex-col gap-3">
+        <Heading>For finding and hanging it</Heading>
+        <div className="flex flex-col gap-2">
           <label htmlFor={`${uid}-tags`} className={fieldLabel}>
             Tags
           </label>
-          <div className="flex flex-wrap items-center gap-2 border-b border-bone/20 pb-2 focus-within:border-gilt">
+          <div className="field flex flex-wrap items-center gap-2 focus-within:border-gilt">
             {tags.map((tag) => (
-              <span key={tag} className="inline-flex items-center gap-1.5 rounded-full border border-bone/20 py-1 pl-3 pr-1.5 text-xs font-light text-bone/80">
+              <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-bone/10 py-0.5 pl-3 pr-1 text-note text-bone">
                 {tag}
                 <button
                   type="button"
                   onClick={() => setTags((prev) => prev.filter((t) => t !== tag))}
                   aria-label={`Remove tag ${tag}`}
-                  className="flex h-4 w-4 items-center justify-center rounded-full text-bone/50 hover:text-ember"
+                  className="flex h-6 w-6 items-center justify-center rounded-full text-ash hover:bg-bone/10 hover:text-ember"
                 >
-                  ×
+                  <Icon name="close" className="h-3.5 w-3.5" />
                 </button>
               </span>
             ))}
@@ -335,7 +340,7 @@ export default function ArtworkForm({
               list={`${uid}-tag-list`}
               placeholder={tags.length ? "Add another" : "landscape, blue, 2024…"}
               maxLength={40}
-              className="min-w-32 flex-1 bg-transparent py-1 text-[0.9375rem] font-light text-bone placeholder:text-bone/25 focus:outline-none"
+              className="min-w-32 flex-1 bg-transparent text-bone placeholder:text-[#7d786f] focus:outline-none"
             />
             <datalist id={`${uid}-tag-list`}>
               {allTags.filter((t) => !tags.includes(t)).map((t) => (
@@ -343,7 +348,7 @@ export default function ArtworkForm({
               ))}
             </datalist>
           </div>
-          <p className="text-[0.75rem] font-light text-bone/40">Press Enter or a comma after each tag.</p>
+          <p className="text-note text-stone">Press Enter or a comma after each tag.</p>
           <FieldError id={`${uid}-tags-error`} message={errors.tags ?? Object.entries(errors).find(([k]) => k.startsWith("tags."))?.[1]} />
         </div>
 
@@ -365,27 +370,28 @@ export default function ArtworkForm({
                   type="button"
                   onClick={() => setPalette((prev) => prev.filter((_, j) => j !== i))}
                   aria-label={`Remove colour ${i + 1}`}
-                  className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border border-bone/30 bg-ink text-[0.75rem] text-bone/70 opacity-0 transition-opacity hover:text-ember focus-visible:opacity-100 group-hover:opacity-100"
+                  className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-ledge text-ash opacity-0 transition-opacity hover:text-ember focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100"
                 >
-                  ×
+                  <Icon name="close" className="h-3 w-3" />
                 </button>
               </span>
             ))}
             {palette.length < 8 ? (
               <button
                 type="button"
-                onClick={() => setPalette((prev) => [...prev, "#bd9160"])}
+                onClick={() => setPalette((prev) => [...prev, "#c69a68"])}
                 aria-label="Add a colour"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-dashed border-bone/25 text-bone/50 hover:border-gilt hover:text-gilt"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-dashed border-bone/25 text-ash hover:border-gilt hover:text-gilt"
               >
-                +
+                <Icon name="plus" className="h-4 w-4" />
               </button>
             ) : null}
           </div>
           <FieldError id={`${uid}-palette-error`} message={errors.palette} />
         </div>
 
-        <div className="flex flex-col gap-5 rounded-sm border border-bone/10 p-5">
+        <Heading>Selling it</Heading>
+        <div className="flex flex-col gap-6">
           <Switch
             checked={forSale}
             onClick={() => setForSale((v) => !v)}
@@ -406,7 +412,7 @@ export default function ArtworkForm({
         </div>
       </div>
 
-      <div className="sticky bottom-0 flex flex-col gap-4 border-t border-bone/10 bg-[#0e0d0c]/95 px-6 py-4 backdrop-blur md:px-8">
+      <div className="sticky bottom-0 flex flex-col gap-4 border-t border-bone/10 bg-[#0e0d0c] px-5 py-4 md:px-8">
         {formError ? <FormNotice>{formError}</FormNotice> : null}
         <div className="flex items-center justify-between gap-3">
           <button type="button" onClick={onDelete} className={`${textButton} text-ember hover:text-ember/70`}>

@@ -10,27 +10,19 @@ import type { Units } from "@/lib/units";
 import { useUnsaved } from "@/lib/useUnsaved";
 import { FormNotice } from "@/components/auth/fields";
 import { cleanSlugInput, useSlugCheck } from "@/components/onboarding/useSlugCheck";
-import { OpenSwitch } from "./OpenDoors";
-import SavedSwitch, { ListedSwitch } from "./SavedSwitch";
 import { Thumb, fieldLabel, inputClass, selectClass } from "./ui";
 
-/** The museum's name, address, default room style, how it writes prices and sizes, and who gets in. */
+/** The museum's name, address, default room style, and how it writes prices and sizes. */
 export default function MuseumForm({
   museum,
-  gaps,
 }: {
   museum: {
     name: string;
     slug: string;
     room_style: RoomStyle;
-    is_published: boolean;
     currency: Currency;
     units: Units;
-    is_listed: boolean;
-    guest_signatures: boolean;
   };
-  /** What visitors would find missing; opening warns about these. */
-  gaps: string[];
 }) {
   const [saved, setSaved] = useState(museum);
   const [name, setName] = useState(museum.name);
@@ -57,7 +49,7 @@ export default function MuseumForm({
       ? "text-ember"
       : check.status === "available" && slug !== saved.slug
         ? "text-gilt"
-        : "text-bone/45";
+        : "text-stone";
   const changed =
     name.trim() !== saved.name ||
     slug !== saved.slug ||
@@ -92,146 +84,133 @@ export default function MuseumForm({
   };
 
   return (
-    <div className="flex flex-col gap-10">
-      <div className="flex flex-col gap-6">
-        <OpenSwitch published={museum.is_published} gaps={gaps} />
-        <ListedSwitch on={museum.is_listed} />
-        <SavedSwitch
-          field="guest_signatures"
-          on={museum.guest_signatures}
-          label="Guests can sign the guestbook"
-          hint="Visitors without an account leave a name and a few words. Nothing goes on the wall until you let it in."
+    <form onSubmit={submit} noValidate className="flex flex-col gap-8">
+      <div className="flex flex-col gap-2">
+        <label htmlFor="museum-name" className={fieldLabel}>
+          Museum name
+        </label>
+        <input
+          id="museum-name"
+          value={name}
+          onChange={(e) => {
+            setErrors((x) => ({ ...x, name: "" }));
+            setName(e.target.value);
+          }}
+          maxLength={80}
+          aria-invalid={errors.name ? true : undefined}
+          aria-describedby={errors.name ? "museum-name-error" : undefined}
+          className={inputClass}
         />
+        {errors.name ? (
+          <p id="museum-name-error" className="text-note text-ember">
+            {errors.name}
+          </p>
+        ) : null}
       </div>
 
-      <form onSubmit={submit} noValidate className="flex flex-col gap-8">
-        <div className="flex flex-col gap-2">
-          <label htmlFor="museum-name" className={fieldLabel}>
-            Museum name
-          </label>
+      <div className="flex flex-col gap-2">
+        <label htmlFor="museum-slug" className={fieldLabel}>
+          Address
+        </label>
+        <div className="field flex items-center focus-within:border-gilt focus-within:shadow-[0_0_0_3px_rgba(198,154,104,0.22)]">
           <input
-            id="museum-name"
-            value={name}
+            id="museum-slug"
+            value={slug}
             onChange={(e) => {
-              setErrors((x) => ({ ...x, name: "" }));
-              setName(e.target.value);
+              setErrors((x) => ({ ...x, slug: "" }));
+              setSlug(cleanSlugInput(e.target.value));
             }}
-            maxLength={80}
-            aria-invalid={errors.name ? true : undefined}
-            aria-describedby={errors.name ? "museum-name-error" : undefined}
-            className={inputClass}
+            spellCheck={false}
+            autoCapitalize="none"
+            aria-describedby="museum-slug-status"
+            aria-invalid={slugTone === "text-ember" ? true : undefined}
+            className="min-w-0 flex-1 bg-transparent text-bone focus:outline-none"
           />
-          {errors.name ? (
-            <p id="museum-name-error" className="text-xs font-light text-ember">
-              {errors.name}
-            </p>
-          ) : null}
+          <span className="text-stone">.muse.app</span>
         </div>
-
-        <div className="flex flex-col gap-2">
-          <label htmlFor="museum-slug" className={fieldLabel}>
-            Address
-          </label>
-          <div className="flex items-end border-b border-bone/20 transition-colors focus-within:border-gilt">
-            <input
-              id="museum-slug"
-              value={slug}
-              onChange={(e) => {
-                setErrors((x) => ({ ...x, slug: "" }));
-                setSlug(cleanSlugInput(e.target.value));
-              }}
-              spellCheck={false}
-              autoCapitalize="none"
-              aria-describedby="museum-slug-status"
-              aria-invalid={slugTone === "text-ember" ? true : undefined}
-              className="min-w-0 flex-1 bg-transparent py-2.5 text-[0.9375rem] font-light text-bone focus:outline-none"
-            />
-            <span className="pb-2.5 text-[0.9375rem] font-light text-bone/35">.muse.app</span>
-          </div>
-          <p id="museum-slug-status" aria-live="polite" className={`text-xs font-light ${slugTone}`}>
-            {slugMessage || " "}
+        <p id="museum-slug-status" aria-live="polite" className={`text-note ${slugTone}`}>
+          {slugMessage || " "}
+        </p>
+        {slug !== saved.slug ? (
+          <p className="text-note text-stone">
+            Links and QR codes for {museumDomain(saved.slug)} keep working: they lead to the new address.
           </p>
-          {slug !== saved.slug ? (
-            <p className="text-xs font-light text-bone/45">
-              Links and QR codes for {museumDomain(saved.slug)} keep working: they lead to the new address.
-            </p>
+        ) : null}
+      </div>
+
+      <fieldset className="flex flex-col gap-3">
+        <legend className={`${fieldLabel} mb-2`}>Room style for new rooms</legend>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {ROOM_STYLES.map((s) => (
+            <label
+              key={s.id}
+              className={`group cursor-pointer overflow-hidden rounded-md border transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-gilt ${
+                style === s.id ? "border-gilt bg-gilt/10" : "border-bone/15 hover:border-bone/35"
+              }`}
+            >
+              <input
+                type="radio"
+                name="room-style"
+                value={s.id}
+                checked={style === s.id}
+                onChange={() => setStyle(s.id)}
+                className="sr-only"
+              />
+              <span className="block aspect-[3/2] overflow-hidden bg-charcoal">
+                <Thumb src={s.preview} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
+              </span>
+              <span className="flex items-center justify-between gap-2 px-3 py-2.5">
+                <span className={`text-ui font-medium ${style === s.id ? "text-gilt-bright" : "text-ash"}`}>
+                  {s.name}
+                </span>
+                {style === s.id ? <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gilt" /> : null}
+              </span>
+            </label>
+          ))}
+        </div>
+        <p className="text-note text-stone">Rooms set to the museum default follow this. Each room can also choose its own.</p>
+      </fieldset>
+
+      <div className="grid gap-8 sm:grid-cols-2">
+        <label className="flex flex-col gap-2">
+          <span className={fieldLabel}>Prices in</span>
+          <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)} className={selectClass}>
+            {CURRENCIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name} ({c.code})
+              </option>
+            ))}
+          </select>
+          <span className="text-note text-stone">Changes how prices are written, not the amounts.</span>
+        </label>
+        <label className="flex flex-col gap-2">
+          <span className={fieldLabel}>Sizes in</span>
+          <select value={units} onChange={(e) => setUnits(e.target.value as Units)} className={selectClass}>
+            <option value="cm">
+              Centimetres
+            </option>
+            <option value="in">
+              Inches
+            </option>
+          </select>
+          <span className="text-note text-stone">On your labels and in the Studio. Pieces keep their real size.</span>
+        </label>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-5">
+        <button type="submit" disabled={blocked} className="btn-primary btn-compact disabled:cursor-not-allowed disabled:opacity-50">
+          {saving ? "Saving…" : "Save museum"}
+        </button>
+        <div aria-live="polite" className="min-w-0 flex-1">
+          {notice ? (
+            notice.tone === "error" ? (
+              <FormNotice>{notice.text}</FormNotice>
+            ) : (
+              <p className="text-note text-ash">{notice.text}</p>
+            )
           ) : null}
         </div>
-
-        <fieldset className="flex flex-col gap-3">
-          <legend className={`${fieldLabel} mb-3`}>Room style for new rooms</legend>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {ROOM_STYLES.map((s) => (
-              <label
-                key={s.id}
-                className={`group cursor-pointer overflow-hidden rounded-sm border transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-gilt ${
-                  style === s.id ? "border-gilt" : "border-bone/10 hover:border-bone/30"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="room-style"
-                  value={s.id}
-                  checked={style === s.id}
-                  onChange={() => setStyle(s.id)}
-                  className="sr-only"
-                />
-                <span className="block aspect-[3/2] overflow-hidden bg-charcoal">
-                  <Thumb src={s.preview} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]" />
-                </span>
-                <span className="flex items-center justify-between gap-2 px-3 py-2.5">
-                  <span className={`text-[0.75rem] uppercase tracking-[0.22em] ${style === s.id ? "text-gilt" : "text-bone/65"}`}>
-                    {s.name}
-                  </span>
-                  {style === s.id ? <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gilt" /> : null}
-                </span>
-              </label>
-            ))}
-          </div>
-          <p className="text-xs font-light text-bone/45">Rooms set to the museum default follow this. Each room can also choose its own.</p>
-        </fieldset>
-
-        <div className="grid gap-8 sm:grid-cols-2">
-          <label className="flex flex-col gap-2">
-            <span className={fieldLabel}>Prices in</span>
-            <select value={currency} onChange={(e) => setCurrency(e.target.value as Currency)} className={selectClass}>
-              {CURRENCIES.map((c) => (
-                <option key={c.code} value={c.code} className="bg-ink">
-                  {c.name} ({c.code})
-                </option>
-              ))}
-            </select>
-            <span className="text-xs font-light text-bone/45">Changes how prices are written, not the amounts.</span>
-          </label>
-          <label className="flex flex-col gap-2">
-            <span className={fieldLabel}>Sizes in</span>
-            <select value={units} onChange={(e) => setUnits(e.target.value as Units)} className={selectClass}>
-              <option value="cm" className="bg-ink">
-                Centimetres
-              </option>
-              <option value="in" className="bg-ink">
-                Inches
-              </option>
-            </select>
-            <span className="text-xs font-light text-bone/45">On your labels and in the Studio. Pieces keep their real size.</span>
-          </label>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-5">
-          <button type="submit" disabled={blocked} className="btn-primary btn-compact disabled:cursor-not-allowed disabled:opacity-50">
-            {saving ? "Saving…" : "Save museum"}
-          </button>
-          <div aria-live="polite" className="min-w-0 flex-1">
-            {notice ? (
-              notice.tone === "error" ? (
-                <FormNotice>{notice.text}</FormNotice>
-              ) : (
-                <p className="text-xs font-light text-bone/55">{notice.text}</p>
-              )
-            ) : null}
-          </div>
-        </div>
-      </form>
-    </div>
+      </div>
+    </form>
   );
 }

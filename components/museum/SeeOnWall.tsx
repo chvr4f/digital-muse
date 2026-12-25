@@ -77,7 +77,7 @@ export default function SeeOnWall({
         See it on your wall
       </button>
       {noAr ? (
-        <p role="status" className="basis-full text-xs font-light text-bone/60">
+        <p role="status" className="basis-full text-note text-ash">
           This phone can&apos;t show it in place. It measures <span className="whitespace-nowrap">{size}</span>.
         </p>
       ) : null}
@@ -87,15 +87,14 @@ export default function SeeOnWall({
             <div className="absolute right-4 top-4">
               <CloseButton onClick={() => setScanning(false)} />
             </div>
-            <p className="museum-label">On your wall</p>
-            <h2 className="font-display text-3xl font-light text-bone">Scan it with your phone</h2>
+            <h2 className="font-display text-3xl text-bone">Scan it with your phone</h2>
             <div
               role="img"
               aria-label={`Code for the page of “${title}”`}
               className="h-48 w-48 overflow-hidden rounded-sm bg-bone [&>svg]:h-full [&>svg]:w-full"
               dangerouslySetInnerHTML={{ __html: code ?? "" }}
             />
-            <p className="max-w-xs text-sm font-light leading-relaxed text-bone/65">
+            <p className="max-w-xs text-copy leading-relaxed text-ash">
               Then press “See it on your wall” there. “{title}” hangs in your room at its true size, <span className="whitespace-nowrap">{size}</span>.
             </p>
           </div>

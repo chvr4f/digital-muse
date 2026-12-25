@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { AUDIO_ACCEPT, AUDIO_MAX_BYTES, AUDIO_MAX_SECONDS, audioKind, clock, measureAudio, recordingType } from "@/lib/audio";
 import AudioGuide from "@/components/ui/AudioGuide";
-import { fieldLabel, textButton } from "./ui";
+import { textButton } from "./ui";
 
 /** What Save will do with the piece's recording: put up a new one, or take the old one down. */
 export type AudioChange = { kind: "new"; blob: Blob; ext: string; seconds: number; url: string } | { kind: "remove" };
@@ -134,14 +134,13 @@ export default function AudioPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <span className={fieldLabel}>Audio guide</span>
       {recording ? (
-        <div className="flex flex-col gap-4 rounded-sm border border-ember/40 p-5">
+        <div className="flex flex-col gap-4 rounded-md border border-ember/40 p-5">
           <div className="flex items-center justify-between gap-4">
-            <span className="flex items-center gap-3 text-sm font-light text-bone">
+            <span className="flex items-center gap-3 text-ui text-bone">
               <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-ember motion-safe:animate-pulse" />
               <span role="status">Recording</span>
-              <span className="tabular-nums text-bone/60 lining-nums">{clock(seconds)}</span>
+              <span className="tabular-nums text-ash lining-nums">{clock(seconds)}</span>
             </span>
             <button type="button" onClick={() => recorder.current?.stop()} className="btn-primary btn-compact">
               Stop
@@ -152,7 +151,7 @@ export default function AudioPanel({
           </span>
         </div>
       ) : current ? (
-        <div className="flex flex-col gap-4 rounded-sm border border-bone/10 p-5">
+        <div className="flex flex-col gap-4 rounded-md border border-bone/10 p-5">
           <AudioGuide key={current.url} recording={{ url: current.url, seconds: Math.max(1, Math.round(current.seconds)), transcript: null }} title={title} label={change ? "New recording" : "On the wall"} />
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
             <button type="button" onClick={() => void start()} className={textButton}>
@@ -164,13 +163,13 @@ export default function AudioPanel({
             <button
               type="button"
               onClick={() => onChange(change?.kind === "new" ? null : { kind: "remove" })}
-              className={`${textButton} text-bone/60 hover:text-ember`}
+              className={`${textButton} text-ash hover:text-ember`}
             >
               {change?.kind === "new" ? "Discard" : "Take it down"}
             </button>
           </div>
           {change?.kind === "new" ? (
-            <p className="text-xs font-light text-bone/55">Save hangs it beside the piece{saved ? ", in place of the old one" : ""}.</p>
+            <p className="text-note text-ash">Save hangs it beside the piece{saved ? ", in place of the old one" : ""}.</p>
           ) : null}
         </div>
       ) : (
@@ -188,7 +187,7 @@ export default function AudioPanel({
               </button>
             ) : null}
           </div>
-          <p className="text-xs font-light leading-relaxed text-bone/55">
+          <p className="text-note leading-relaxed text-ash">
             {change?.kind === "remove"
               ? "Save takes the recording down."
               : "Say what you'd say standing beside it. Visitors can listen while they look, for up to ten minutes."}
@@ -196,7 +195,7 @@ export default function AudioPanel({
         </div>
       )}
       {error ? (
-        <p role="alert" className="text-xs font-light leading-relaxed text-ember">
+        <p role="alert" className="text-note leading-relaxed text-ember">
           {error}
         </p>
       ) : null}

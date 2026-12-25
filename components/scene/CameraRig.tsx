@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
+import { SECTION_COUNT, restingPoint, sectionIndex, type SectionId } from "@/lib/sections";
 import { world, clamp01, damp, smoothstep } from "@/lib/world";
 
 /**
@@ -70,6 +71,61 @@ const HERO_END = 0.12;
 /** Opened further in than this, the page skips the entrance and starts in that room. */
 const INTRO_WITHIN = 0.02;
 
+/**
+ * The rooms' framed views. The path crosses each room down its middle, so on its own
+ * it points past the pieces, at bare wall. Around a room's resting point the camera
+ * leans off the path to a spot where its pieces stand clear of the words: beside them
+ * on wide screens, above them on upright ones. The lean is added to the walk, so the
+ * camera keeps moving with the scroll and passes every doorway on the path.
+ */
+type Shot = {
+  /** Where the camera stands at the resting point. */
+  from: [number, number, number];
+  /** What it looks at… */
+  subject: [number, number, number];
+  /** …and where on screen that goes (0..1, from the left and from the top). */
+  at: [number, number];
+};
+const SHOTS: Partial<Record<SectionId, { wide?: Shot; upright?: Shot }>> = {
+  space: {
+    wide: { from: [-0.8, 2.5, -6.2], subject: [-5.5, 3.2, -13], at: [0.27, 0.5] },
+    upright: { from: [-1, 2.3, -6.1], subject: [-5.5, 3.3, -13], at: [0.5, 0.34] },
+  },
+  exhibitions: { upright: { from: [0.2, 2.1, -31.9], subject: [4.6, 1.9, -38.5], at: [0.76, 0.4] } },
+  work: {
+    wide: { from: [1.2, 2.3, -55], subject: [12.8, 2.9, -61.6], at: [0.71, 0.46] },
+    upright: { from: [3.8, 2.4, -57.6], subject: [12.8, 2.9, -59.4], at: [0.5, 0.3] },
+  },
+  curator: {
+    wide: { from: [0, 3, -70.4], subject: [0, 4.15, -81], at: [0.5, 0.36] },
+    upright: { from: [0, 3, -71.2], subject: [0, 4.15, -81], at: [0.5, 0.35] },
+  },
+  store: {
+    wide: { from: [-0.6, 2.3, -91.2], subject: [4.5, 1.8, -96], at: [0.72, 0.47] },
+    upright: { from: [-0.8, 2.2, -91.4], subject: [4.5, 1.9, -95.6], at: [0.5, 0.36] },
+  },
+};
+/** A lean fades out this far from its resting point, in screens of scroll: less than half-way to the next. */
+const LEAN = 0.5;
+
+/** Each framed room with its place on the path. */
+const FRAMED = (Object.keys(SHOTS) as SectionId[]).map((id) => {
+  const rest = restingPoint(sectionIndex(id));
+  return { id, rest, pos: PATH.getPointAt(rest), look: LOOK_PATH.getPointAt(rest) };
+});
+
+/** Where to look from `from` so that `subject` lands at `at` on this screen. */
+function aim(out: THREE.Vector3, { from, subject, at }: Shot, halfTan: number, aspect: number) {
+  forward.fromArray(subject).sub(out.fromArray(from));
+  const reach = forward.length();
+  right.crossVectors(forward, UP).normalize();
+  up.crossVectors(right, forward).normalize();
+  return out
+    .fromArray(subject)
+    .addScaledVector(right, -reach * (2 * at[0] - 1) * halfTan * aspect)
+    .addScaledVector(up, -reach * (1 - 2 * at[1]) * halfTan);
+}
+
 /** Where the entrance flight starts, above the doors. */
 const INTRO_FROM = new THREE.Vector3(0, 6.5, 15.5);
 const INTRO_LOOK = new THREE.Vector3(-1.8, 4.2, -7);
@@ -79,6 +135,10 @@ const pos = new THREE.Vector3();
 const look = new THREE.Vector3();
 const heroPos = new THREE.Vector3();
 const heroLook = new THREE.Vector3();
+const shotLook = new THREE.Vector3();
+const forward = new THREE.Vector3();
+const right = new THREE.Vector3();
+const up = new THREE.Vector3();
 
 function easeInOutCubic(t: number) {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -108,12 +168,23 @@ export default function CameraRig() {
     PATH.getPointAt(t, pos);
     LOOK_PATH.getPointAt(t, look);
 
+    const { width, height } = state.size;
+    const halfTan = Math.tan(((cam as THREE.PerspectiveCamera).fov * Math.PI) / 360);
+    const wide = width >= 768 && width / height >= 1.2; // as the `wide:` styles
+
+    // ——— the rooms' framed views ———
+    for (const room of FRAMED) {
+      const shot = SHOTS[room.id]?.[wide ? "wide" : "upright"];
+      const lean = 1 - smoothstep(0, LEAN / (SECTION_COUNT - 1), Math.abs(t - room.rest));
+      if (!shot || lean === 0) continue;
+      pos.addScaledVector(forward.fromArray(shot.from).sub(room.pos), lean);
+      look.addScaledVector(aim(shotLook, shot, halfTan, width / height).sub(room.look), lean);
+    }
+
     // ——— the opening view, framed for the screen ———
     const hero = 1 - smoothstep(0, HERO_END, t);
     if (hero > 0) {
-      const { width, height } = state.size;
-      const halfTan = Math.tan(((cam as THREE.PerspectiveCamera).fov * Math.PI) / 360);
-      if (width >= 768 && width / height >= 1.2) {
+      if (wide) {
         const reach = HERO.wideZ - STATUE.z;
         heroPos.set(STATUE.x, HERO.y, HERO.wideZ);
         heroLook.set(

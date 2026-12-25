@@ -13,11 +13,11 @@ export default function ResendButton({ email, next }: { email: string; next?: st
       <button
         type="submit"
         disabled={pending || state.status === "resent"}
-        className="nav-link text-[0.6875rem] uppercase tracking-[0.28em] text-gilt transition-colors duration-300 hover:text-bone disabled:text-bone/45"
+        className="nav-link text-ui font-medium text-gilt transition-colors duration-300 hover:text-bone disabled:text-stone"
       >
         {pending ? "Sending…" : state.status === "resent" ? "Sent again" : "Send the link again"}
       </button>
-      <p aria-live="polite" className="text-xs font-light text-bone/50">
+      <p aria-live="polite" className="text-note text-stone">
         {state.status === "resent"
           ? "A fresh link is on its way."
           : state.status === "error"

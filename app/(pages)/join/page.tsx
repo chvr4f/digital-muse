@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import PlaceholderPage, { Lede } from "@/components/ui/PlaceholderPage";
+import { textLink } from "@/components/auth/fields";
 import JoinForm from "@/components/auth/JoinForm";
+import SplitPage from "@/components/ui/SplitPage";
 import { signupHref } from "@/lib/plans";
 import { safeNext } from "@/lib/validation/auth";
 
@@ -17,35 +18,27 @@ export default async function JoinPage({
   const target = typeof next === "string" ? safeNext(next, "/me") : undefined;
 
   return (
-    <PlaceholderPage
-      label="Collectors' entrance"
-      title={
-        <>
-          Keep the work
-          <br />
-          <span className="italic">that stays with you.</span>
-        </>
-      }
+    <SplitPage
+      title="Keep the work that stays with you."
+      lede="Admire pieces, sign the guestbooks and follow the artists you want to see more of. Free, and no museum needed."
+      still="paintings"
     >
-      <Lede>Admire pieces, sign the guestbooks and follow the artists you want to see more of. Free, and no museum needed.</Lede>
-      <div className="mt-12 w-full max-w-sm">
-        <JoinForm
-          next={target}
-          footer={
-            <p className="text-center text-[0.8125rem] font-light leading-relaxed text-bone/55">
-              Already a member?{" "}
-              <Link href={target ? `/login?next=${encodeURIComponent(target)}` : "/login"} className="nav-link text-bone transition-colors hover:text-gilt">
-                Sign in
-              </Link>
-              <br />
-              An artist?{" "}
-              <Link href={signupHref("resident")} className="nav-link text-bone transition-colors hover:text-gilt">
-                Start your museum
-              </Link>
-            </p>
-          }
-        />
-      </div>
-    </PlaceholderPage>
+      <JoinForm
+        next={target}
+        footer={
+          <p className="text-ui leading-relaxed text-ash">
+            Already a member?{" "}
+            <Link href={target ? `/login?next=${encodeURIComponent(target)}` : "/login"} className={textLink}>
+              Sign in
+            </Link>
+            <br />
+            An artist?{" "}
+            <Link href={signupHref("resident")} className={textLink}>
+              Start your museum
+            </Link>
+          </p>
+        }
+      />
+    </SplitPage>
   );
 }

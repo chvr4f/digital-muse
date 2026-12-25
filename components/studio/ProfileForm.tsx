@@ -106,13 +106,13 @@ export default function ProfileForm({
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-8">
+    <form onSubmit={submit} noValidate className="flex flex-col gap-7">
       <div className="flex items-center gap-6">
-        <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border border-gilt/40 bg-charcoal">
+        <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full bg-ledge">
           {avatar ? (
             <Thumb src={avatar} alt="Your portrait" className="h-full w-full object-cover" />
           ) : (
-            <span aria-hidden className="flex h-full w-full items-center justify-center font-display text-3xl text-bone/50">
+            <span aria-hidden className="flex h-full w-full items-center justify-center font-display text-3xl text-stone">
               {initials}
             </span>
           )}
@@ -123,13 +123,13 @@ export default function ProfileForm({
           ) : null}
         </div>
         <div className="flex flex-col gap-3">
-          <p className="text-xs font-light text-bone/50">Shown beside your name on the museum&apos;s welcome wall.</p>
+          <p className="text-ui text-ash">Shown beside your name on the museum&apos;s welcome wall.</p>
           <div className="flex items-center gap-5">
             <button type="button" onClick={() => file.current?.click()} disabled={uploading !== null} className={textButton}>
               {uploading !== null ? "Uploading…" : avatar ? "Change portrait" : "Add a portrait"}
             </button>
             {avatar ? (
-              <button type="button" onClick={clearAvatar} disabled={uploading !== null} className={`${textButton} text-bone/50`}>
+              <button type="button" onClick={clearAvatar} disabled={uploading !== null} className={`${textButton} text-stone`}>
                 Remove
               </button>
             ) : null}
@@ -161,7 +161,7 @@ export default function ProfileForm({
           aria-invalid={errors.display_name ? true : undefined}
           className={inputClass}
         />
-        {errors.display_name ? <p className="text-xs font-light text-ember">{errors.display_name}</p> : null}
+        {errors.display_name ? <p className="text-note text-ember">{errors.display_name}</p> : null}
       </div>
 
       <div className="flex flex-col gap-2">
@@ -179,13 +179,13 @@ export default function ProfileForm({
           className={`${inputClass} resize-y leading-relaxed`}
         />
         <div className="flex justify-between">
-          {errors.bio ? <p className="text-xs font-light text-ember">{errors.bio}</p> : <span />}
-          <span className="text-[0.75rem] text-bone/30">{text.length} / 2000</span>
+          {errors.bio ? <p className="text-note text-ember">{errors.bio}</p> : <span />}
+          <span className="text-note text-stone">{text.length} / 2000</span>
         </div>
       </div>
 
       <fieldset className="flex flex-col gap-6">
-        <legend className="mb-5 text-xs font-light leading-relaxed text-bone/50">
+        <legend className="mb-4 text-ui text-ash">
           How visitors reach you. Both appear on your museum&apos;s last wall once it&apos;s open; leave them empty to stay
           private.
         </legend>
@@ -206,7 +206,7 @@ export default function ProfileForm({
               aria-invalid={errors.contact_email ? true : undefined}
               className={inputClass}
             />
-            {errors.contact_email ? <p className="text-xs font-light text-ember">{errors.contact_email}</p> : null}
+            {errors.contact_email ? <p className="text-note text-ember">{errors.contact_email}</p> : null}
           </div>
           <div className="flex flex-col gap-2">
             <label htmlFor="profile-website" className={fieldLabel}>
@@ -225,7 +225,7 @@ export default function ProfileForm({
               aria-invalid={errors.website ? true : undefined}
               className={inputClass}
             />
-            {errors.website ? <p className="text-xs font-light text-ember">{errors.website}</p> : null}
+            {errors.website ? <p className="text-note text-ember">{errors.website}</p> : null}
           </div>
         </div>
       </fieldset>
@@ -243,7 +243,7 @@ export default function ProfileForm({
             notice.tone === "error" ? (
               <FormNotice>{notice.text}</FormNotice>
             ) : (
-              <p className="text-xs font-light text-bone/55">{notice.text}</p>
+              <p className="text-note text-ash">{notice.text}</p>
             )
           ) : null}
         </div>

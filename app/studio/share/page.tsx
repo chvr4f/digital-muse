@@ -17,7 +17,6 @@ export default async function SharePage() {
   return (
     <div className="flex flex-col gap-10">
       <PageHeader
-        label="Studio · Share"
         title="Share"
         lede="Your link, a code to scan, a poster for the window, labels for a real wall, and your museum inside your own site."
       />

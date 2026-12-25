@@ -1,4 +1,4 @@
-import { SECTIONS, type SectionId } from "./sections";
+import { SECTIONS, sectionIndex, type SectionId } from "./sections";
 
 /**
  * The landing page's words, shared by the 3D walk (Overlay) and the plain page
@@ -49,14 +49,10 @@ const COPY: Record<SectionId, Omit<Copy, "label"> & { label?: string }> = {
   },
 };
 
-/** The hero and the last room go by name; the rooms between are numbered in walk order. */
+/** A room goes by its own name; the hero says who the place is for. */
 export function sectionCopy(id: SectionId): Copy {
-  const index = SECTIONS.findIndex((s) => s.id === id);
-  const { label, ...copy } = COPY[id];
-  const name = SECTIONS[index].label;
-  const numbered = index > 0 && index < SECTIONS.length - 1;
-  return { ...copy, label: label ?? (numbered ? `${String(index).padStart(2, "0")} — ${name}` : name) };
+  return { ...COPY[id], label: COPY[id].label ?? SECTIONS[sectionIndex(id)].label };
 }
 
 /** Where the two calls to action lead, worded the same wherever they appear. */
-export const CTA = { start: "Start Your Museum", demo: "Walk the Demo", curator: "Talk to a Human Curator" };
+export const CTA = { start: "Start your museum", demo: "Walk the demo", curator: "Talk to a person" };

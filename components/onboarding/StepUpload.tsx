@@ -5,8 +5,9 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { removeArtwork } from "@/app/onboarding/actions";
 import { MAX_FILE_BYTES, type UploadItem } from "@/lib/upload";
-import { FormNotice } from "@/components/auth/fields";
-import { LIMIT_MESSAGE, ProgressLine, StepActions, StepHeader, Thumb } from "./ui";
+import { FormNotice, textLink } from "@/components/auth/fields";
+import Icon from "@/components/ui/Icon";
+import { backButton, LIMIT_MESSAGE, ProgressLine, StepActions, StepHeader, Thumb } from "./ui";
 import type { StepProps } from "./Wizard";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif";
@@ -86,16 +87,9 @@ export default function StepUpload({ data, artworks, setArtworks, queue, go, bus
   const empty = artworks.length === 0 && items.length === 0;
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-1 flex-col">
       <StepHeader
-        step={2}
-        title={
-          <>
-            Bring in
-            <br />
-            <span className="italic">your work.</span>
-          </>
-        }
+        title="Bring in your work."
         lede="Drop in photographs of your pieces. They upload in the background, so you can keep going while they arrive."
       />
 
@@ -111,19 +105,27 @@ export default function StepUpload({ data, artworks, setArtworks, queue, go, bus
           if (dragDepth.current <= 0) setDragging(false);
         }}
         onDrop={onDrop}
-        className={`mt-12 flex w-full flex-col items-center gap-5 rounded-sm border border-dashed px-6 py-12 text-center transition-colors duration-300 ${
-          dragging ? "border-gilt bg-gilt/5" : "border-bone/20 bg-[#141210]/40"
+        className={`mt-10 flex w-full flex-col items-center gap-3 rounded-md border border-dashed px-6 text-center transition-colors duration-300 ${artworks.length + items.length ? "py-8" : "py-14 md:py-20"} ${
+          dragging ? "border-gilt bg-gilt/8" : "border-bone/25 bg-plaque"
         } ${full ? "opacity-60" : ""}`}
       >
-        <p className="font-display text-2xl font-light text-bone md:text-3xl">
-          {dragging ? "Let go to upload." : "Drag your pieces here"}
+        <Icon name="upload" className="h-7 w-7 text-gilt" />
+        <p className="font-display text-[1.75rem] leading-tight text-bone">
+          {dragging ? (
+            "Let go to upload."
+          ) : (
+            <>
+              <span className="pointer-coarse:hidden">Drag your pieces here</span>
+              <span className="pointer-fine:hidden">Choose your pieces</span>
+            </>
+          )}
         </p>
-        <p className="text-xs font-light text-bone/50">JPEG, PNG, WebP or HEIC · resized to 2400 px in your browser</p>
+        <p className="text-ui text-ash">JPEG, PNG, WebP or HEIC · resized to 2400 px in your browser</p>
         <button
           type="button"
           onClick={() => input.current?.click()}
           disabled={full}
-          className="btn-ghost disabled:cursor-not-allowed disabled:opacity-50"
+          className={`${artworks.length ? "btn-ghost" : "btn-primary"} my-2 disabled:cursor-not-allowed disabled:opacity-50`}
         >
           Choose files
         </button>
@@ -138,7 +140,7 @@ export default function StepUpload({ data, artworks, setArtworks, queue, go, bus
             e.target.value = "";
           }}
         />
-        <p className="text-[0.625rem] uppercase tracking-[0.3em] text-bone/45">
+        <p className="text-ui text-ash lining-nums">
           {limit === null
             ? `${artworks.length} piece${artworks.length === 1 ? "" : "s"}`
             : `${artworks.length} of ${limit} pieces`}
@@ -146,14 +148,14 @@ export default function StepUpload({ data, artworks, setArtworks, queue, go, bus
         </p>
       </div>
 
-      <div className="mt-6 w-full max-w-xl" aria-live="polite">
+      <div className="mt-5 w-full" aria-live="polite">
         {notice || limitHit ? (
           <FormNotice tone={notice?.upgrade || limitHit ? "info" : "error"}>
             {notice?.text ?? `${LIMIT_MESSAGE} Remove a piece, or upgrade for more.`}
             {notice?.upgrade || limitHit ? (
               <>
                 {" "}
-                <Link href="/pricing" className="nav-link text-gilt">
+                <Link href="/pricing" className={textLink}>
                   Become a Curator for unlimited rooms and artworks.
                 </Link>
               </>
@@ -163,9 +165,9 @@ export default function StepUpload({ data, artworks, setArtworks, queue, go, bus
       </div>
 
       {empty ? (
-        <p className="mt-10 text-sm font-light text-bone/50">Your walls are empty. Upload your first piece.</p>
+        <p className="pb-10 text-copy text-ash">Your walls are empty. Upload your first piece.</p>
       ) : (
-        <ul className="mt-8 grid w-full grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <ul className="mb-10 mt-3 grid w-full grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           <AnimatePresence initial={false}>
             {artworks.map((art) => (
               <motion.li
@@ -174,20 +176,20 @@ export default function StepUpload({ data, artworks, setArtworks, queue, go, bus
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.96 }}
-                className="group relative aspect-square overflow-hidden rounded-sm border border-bone/10 bg-charcoal"
+                className="group relative aspect-square overflow-hidden rounded-md bg-charcoal"
               >
-                <Thumb src={art.thumb_url ?? art.image_url} alt={art.title ?? "Untitled"} className="h-full w-full object-cover" />
+                <Thumb src={art.thumb_url ?? art.image_url} alt={art.title ?? "Untitled"} className="h-full w-full object-contain p-3 pb-10" />
                 <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-ink/90 to-transparent px-3 pb-2 pt-8">
-                  <p className="truncate text-xs font-light text-bone/85">{art.title ?? "Untitled"}</p>
+                  <p className="truncate text-note text-bone">{art.title ?? "Untitled"}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => remove(art.id)}
                   disabled={removing === art.id}
                   aria-label={`Remove ${art.title ?? "this piece"}`}
-                  className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full border border-bone/20 bg-ink/70 text-sm text-bone/80 opacity-0 transition-opacity hover:border-ember/60 hover:text-ember focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-100"
+                  className="absolute right-1.5 top-1.5 flex h-9 w-9 items-center justify-center rounded-full bg-ink/85 text-bone transition-opacity hover:text-ember focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-gilt disabled:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
                 >
-                  {removing === art.id ? "…" : "×"}
+                  {removing === art.id ? "…" : <Icon name="close" className="h-4 w-4" />}
                 </button>
               </motion.li>
             ))}
@@ -198,7 +200,7 @@ export default function StepUpload({ data, artworks, setArtworks, queue, go, bus
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0 }}
-                className="relative aspect-square overflow-hidden rounded-sm border border-bone/10 bg-charcoal"
+                className="relative aspect-square overflow-hidden rounded-md bg-charcoal"
               >
                 {item.preview ? (
                   <Thumb src={item.preview} alt="" className={`h-full w-full object-cover ${item.status === "error" ? "opacity-40" : "opacity-70"}`} />
@@ -206,24 +208,24 @@ export default function StepUpload({ data, artworks, setArtworks, queue, go, bus
                   <div className="h-full w-full bg-bone/5 motion-safe:animate-pulse" />
                 )}
                 <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-linear-to-t from-ink/95 to-transparent px-3 pb-3 pt-8">
-                  <p className="truncate text-[0.6875rem] font-light text-bone/70">{item.name}</p>
+                  <p className="truncate text-note text-ash">{item.name}</p>
                   {item.status === "error" ? (
                     <>
-                      <p className="text-[0.6875rem] font-light leading-snug text-ember">{item.error}</p>
-                      <div className="flex gap-4 text-[0.625rem] uppercase tracking-[0.25em]">
+                      <p className="text-note leading-snug text-ember">{item.error}</p>
+                      <div className="flex gap-4 text-ui">
                         {item.error !== LIMIT_MESSAGE && (
                           <button type="button" onClick={() => queue.retry(item.key)} className="text-gilt hover:text-bone">
                             Retry
                           </button>
                         )}
-                        <button type="button" onClick={() => queue.dismiss(item.key)} className="text-bone/60 hover:text-bone">
+                        <button type="button" onClick={() => queue.dismiss(item.key)} className="text-ash hover:text-bone">
                           Remove
                         </button>
                       </div>
                     </>
                   ) : (
                     <>
-                      <p className="text-[0.625rem] uppercase tracking-[0.25em] text-bone/55">{statusLabel(item)}</p>
+                      <p className="text-ui text-ash">{statusLabel(item)}</p>
                       <ProgressLine value={item.status === "saving" ? 1 : item.progress} />
                     </>
                   )}
@@ -237,11 +239,11 @@ export default function StepUpload({ data, artworks, setArtworks, queue, go, bus
       <StepActions
         note={
           pending && artworks.length ? (
-            <p className="text-xs font-light text-bone/45">You can go on: the rest keep uploading.</p>
+            <p className="text-ui text-ash">You can go on: the rest keep uploading.</p>
           ) : null
         }
       >
-        <button type="button" onClick={() => go(1)} disabled={busy} className="btn-ghost">
+        <button type="button" onClick={() => go(1)} disabled={busy} className={backButton}>
           Back
         </button>
         <button

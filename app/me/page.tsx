@@ -13,7 +13,7 @@ import { getMyActivity } from "./data";
 
 export const metadata: Metadata = { title: "Your account" };
 
-const aside = "text-[0.625rem] uppercase tracking-[0.3em] text-bone/45 lining-nums";
+const aside = "text-ui text-stone lining-nums";
 
 /**
  * A member's own page: their notifications, the museums they follow and the
@@ -37,9 +37,8 @@ export default async function MePage({
   const [openReports, newLetters] = profile?.is_admin ? await Promise.all([countOpenReports(), countNewLetters()]) : [0, 0];
 
   return (
-    <div className="flex flex-col gap-12">
+    <div className="flex flex-col gap-6 md:gap-8">
       <PageHeader
-        label={artist ? "Artist" : "Collector"}
         title={
           firstName ? (
             <>
@@ -55,11 +54,11 @@ export default async function MePage({
       {artist && museum ? (
         <section
           aria-label="Your museum"
-          className="flex flex-col gap-5 rounded-sm border border-gilt/25 bg-[#141210]/70 p-7 backdrop-blur-md md:flex-row md:items-center md:justify-between md:p-9"
+          className="flex flex-col gap-5 rounded-md border border-gilt/30 bg-plaque p-5 sm:p-7 md:flex-row md:items-center md:justify-between"
         >
-          <div className="flex flex-col gap-2">
-            <p className="museum-label">Your museum</p>
-            <p className="font-display text-3xl font-light text-bone">{museum.name}</p>
+          <div className="flex flex-col gap-0.5">
+            <p className="text-ui text-ash">Your museum</p>
+            <h2 className="font-display text-3xl leading-tight text-bone">{museum.name}</h2>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Link href="/studio" className="btn-primary btn-compact">
@@ -73,11 +72,11 @@ export default async function MePage({
       ) : (
         <section
           aria-label="Open your own museum"
-          className="flex flex-col gap-5 rounded-sm border border-bone/10 bg-[#141210]/60 p-7 backdrop-blur-md md:flex-row md:items-center md:justify-between md:p-9"
+          className="flex flex-col gap-5 rounded-md border border-bone/12 bg-plaque p-5 sm:p-7 md:flex-row md:items-center md:justify-between"
         >
-          <div className="flex max-w-xl flex-col gap-2">
-            <p className="museum-label">Make work of your own?</p>
-            <p className="text-sm font-light leading-relaxed text-bone/60">
+          <div className="flex max-w-xl flex-col gap-1.5">
+            <h2 className="font-display text-2xl text-bone">Do you make work of your own?</h2>
+            <p className="text-copy leading-relaxed text-ash">
               Open a museum for it: upload your pieces, hang them in a room and send the link. Your account stays the
               same.
             </p>
@@ -98,7 +97,7 @@ export default async function MePage({
             {unread ? <MarkRead upTo={notices[0].at} /> : null}
           </>
         ) : (
-          <EmptyState title="Nothing new yet.">
+          <EmptyState plain title="Nothing new yet.">
             {artist
               ? "New followers, guestbook signatures and admires of your work arrive here, and new rooms in the museums you follow."
               : "Follow a museum and you'll hear here when its artist opens a new room."}
@@ -121,7 +120,7 @@ export default async function MePage({
         <Panel>
           <SectionTitle>Back room</SectionTitle>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-sm font-light lining-nums text-bone/70">
+            <p className="text-ui lining-nums text-ash">
               {openReports
                 ? `${openReports} open ${openReports === 1 ? "report" : "reports"} waiting.`
                 : "No open reports."}{" "}

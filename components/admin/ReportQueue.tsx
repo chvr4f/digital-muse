@@ -13,7 +13,7 @@ type Action = "hide" | "dismiss" | "restore";
 const KIND: Record<QueueItem["type"], string> = { artwork: "Piece", museum: "Museum", guestbook: "Guestbook entry" };
 
 const smallButton =
-  "text-[0.625rem] uppercase tracking-[0.3em] transition-colors disabled:cursor-wait disabled:opacity-40";
+  "text-ui font-medium transition-colors disabled:cursor-wait disabled:opacity-40";
 const link = "text-gilt underline decoration-gilt/40 underline-offset-4 transition-colors hover:text-bone";
 
 /** What the row calls the thing, in buttons and notices: “Forest City”, Ortega Studio, the entry by Inès. */
@@ -106,7 +106,7 @@ export default function ReportQueue({ view, initial }: { view: QueueView; initia
             <li
               key={key}
               className={`flex gap-5 rounded-sm border p-5 backdrop-blur-md transition-opacity duration-500 md:p-6 ${
-                closed ? "border-bone/10 bg-[#141210]/40 opacity-60" : "border-bone/10 bg-[#141210]/60"
+                closed ? "border-bone/10 bg-plaque/40 opacity-60" : "border-bone/10 bg-plaque/60"
               }`}
             >
               {item.imageUrl ? (
@@ -116,7 +116,7 @@ export default function ReportQueue({ view, initial }: { view: QueueView; initia
               ) : null}
 
               <div className="flex min-w-0 flex-1 flex-col gap-3">
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[0.5625rem] uppercase tracking-[0.3em] text-bone/45">
+                <p className="flex flex-wrap items-center gap-x-3 gap-y-2 text-ui text-stone">
                   <span className="text-gilt">{KIND[item.type]}</span>
                   <span className="lining-nums">
                     {item.reports} {item.reports === 1 ? "report" : "reports"}
@@ -136,14 +136,14 @@ export default function ReportQueue({ view, initial }: { view: QueueView; initia
                 </p>
 
                 <div className="min-w-0">
-                  <h2 className="truncate font-display text-2xl font-light text-bone">
+                  <h2 className="truncate font-display text-2xl text-bone">
                     {item.type === "guestbook"
                       ? item.author
                         ? `Entry by ${item.author}`
                         : "Guestbook entry"
                       : item.title}
                   </h2>
-                  <p className="mt-1 text-xs font-light text-bone/50">
+                  <p className="mt-1 text-note text-stone">
                     {item.museum ? (
                       <>
                         {item.type === "museum" ? "By " : `In ${item.museum.name}`}
@@ -164,12 +164,12 @@ export default function ReportQueue({ view, initial }: { view: QueueView; initia
                 </div>
 
                 {item.excerpt ? (
-                  <blockquote className="whitespace-pre-line border-l border-gilt/30 pl-4 text-sm font-light leading-relaxed text-bone/70">
+                  <blockquote className="whitespace-pre-line border-l border-gilt/30 pl-4 text-copy leading-relaxed text-ash">
                     {item.excerpt}
                   </blockquote>
                 ) : null}
 
-                <ul aria-label="Reasons given" className="flex flex-col gap-1 text-[0.8125rem] font-light text-bone/65">
+                <ul aria-label="Reasons given" className="flex flex-col gap-1 text-note text-ash">
                   {item.reasons.map((reason, i) => (
                     <li key={i} className="flex gap-2">
                       <span aria-hidden className="text-gilt/60">
@@ -179,7 +179,7 @@ export default function ReportQueue({ view, initial }: { view: QueueView; initia
                     </li>
                   ))}
                   {item.reports > item.reasons.length ? (
-                    <li className="pl-5 text-xs text-bone/40 lining-nums">
+                    <li className="pl-5 text-note text-stone lining-nums">
                       and {item.reports - item.reasons.length} more
                     </li>
                   ) : null}
@@ -188,7 +188,7 @@ export default function ReportQueue({ view, initial }: { view: QueueView; initia
                 {outcome || undecided || canRestore ? (
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-bone/10 pt-4">
                     {outcome ? (
-                      <p role="status" className="text-[0.8125rem] font-light text-bone/70">
+                      <p role="status" className="text-note text-ash">
                         {outcome}
                       </p>
                     ) : null}
@@ -211,7 +211,7 @@ export default function ReportQueue({ view, initial }: { view: QueueView; initia
                           onClick={() => void decide(item, "dismiss")}
                           disabled={busy !== null}
                           aria-label={`Dismiss the reports on ${name}`}
-                          className={`${smallButton} text-bone/60 hover:text-bone`}
+                          className={`${smallButton} text-ash hover:text-bone`}
                         >
                           Dismiss
                         </button>

@@ -86,8 +86,8 @@ export default function AudioGuide({
           <PlayMark playing={playing} className={`h-3.5 w-3.5 ${playing ? "" : "translate-x-px"}`} />
         </button>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <div className="flex items-baseline justify-between gap-3 text-xs font-light text-bone/60 lining-nums">
-            <span className="text-[0.6875rem] uppercase tracking-[0.25em] text-bone/80">{label}</span>
+          <div className="flex items-baseline justify-between gap-3 text-note text-ash lining-nums">
+            <span className="text-ui text-bone/80">{label}</span>
             <span className="tabular-nums">
               {playing || time > 0 ? `${clock(time)} / ` : ""}
               {clock(length)}
@@ -121,17 +121,17 @@ export default function AudioGuide({
         </div>
       </div>
       {failed ? (
-        <p role="status" className="text-xs font-light text-ember">
+        <p role="status" className="text-note text-ember">
           The recording couldn&apos;t be played. {recording.transcript ? "Its words are below." : "Try again in a moment."}
         </p>
       ) : null}
       {recording.transcript ? (
         <details className="group">
-          <summary className="inline-block cursor-pointer py-1 text-[0.6875rem] uppercase tracking-[0.25em] text-bone/60 transition-colors hover:text-gilt">
+          <summary className="inline-block cursor-pointer py-1 text-ui font-medium text-ash transition-colors hover:text-gilt">
             <span className="group-open:hidden">Read it instead</span>
             <span className="hidden group-open:inline">Hide the words</span>
           </summary>
-          <p id={wordsId} className="mt-3 whitespace-pre-line border-l border-gilt/30 pl-4 text-sm font-light leading-relaxed text-bone/75">
+          <p id={wordsId} className="mt-3 whitespace-pre-line border-l border-gilt/30 pl-4 text-copy leading-relaxed text-bone/75">
             {recording.transcript}
           </p>
         </details>

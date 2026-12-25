@@ -33,16 +33,16 @@ export default function ArtworkModal({
       key: artworkId,
       src: custom ? imageUrl(custom.file) : getArtworkCanvas(artworkId).toDataURL("image/jpeg", 0.92),
       title: art.title,
-      kicker: `${art.artist} — ${art.year}`,
+      kicker: `${art.artist}, ${art.year}`,
       medium: art.medium,
       story: art.story,
       actions: (
         <>
           {/* the wall holds museum works shown as examples, not stock for sale */}
-          <span className="text-sm text-bone/70">An example from a museum collection, not for sale.</span>
+          <span className="text-ui text-ash">An example from a museum collection, not for sale.</span>
           <Link
             href={DEMO_PATH}
-            className="nav-link text-[0.8125rem] uppercase tracking-[0.16em] text-[#d9ba8c] transition-colors duration-300 hover:text-bone"
+            className="nav-link text-ui font-medium text-gilt-bright transition-colors duration-300 hover:text-bone"
           >
             Walk the demo museum
           </Link>

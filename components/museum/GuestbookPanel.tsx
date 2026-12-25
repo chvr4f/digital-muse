@@ -8,14 +8,14 @@ import { GUESTBOOK_MAX, GUEST_NAME_MAX } from "@/lib/limits";
 import type { Guestbook } from "./useGuestbook";
 import type { GuestbookEntry, MuseumViewer } from "./types";
 
-const smallButton = "text-[0.625rem] uppercase tracking-[0.3em] transition-colors disabled:opacity-40";
+const smallButton = "text-ui font-medium transition-colors disabled:opacity-40";
 
 /** A member's initial in a gilt ring, or their picture. */
 export function Initial({ name, src, size = "h-8 w-8" }: { name: string; src: string | null; size?: string }) {
   return (
     <span
       aria-hidden
-      className={`flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-full border border-gilt/35 bg-ink font-display text-sm text-gilt`}
+      className={`flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-full border border-gilt/35 bg-ink font-display text-ui text-gilt`}
     >
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
@@ -32,17 +32,17 @@ export function EntryText({ entry }: { entry: GuestbookEntry }) {
   return (
     <>
       <p className="flex items-baseline justify-between gap-3">
-        <span className="truncate text-sm font-light text-bone/90">{entry.author.name}</span>
+        <span className="truncate text-ui font-medium text-bone">{entry.author.name}</span>
         <time
           dateTime={entry.createdAt}
           title={fullDate(entry.createdAt)}
           suppressHydrationWarning
-          className="shrink-0 text-[0.6875rem] font-light text-bone/40"
+          className="shrink-0 text-note text-stone"
         >
           {relativeDate(entry.createdAt)}
         </time>
       </p>
-      <p className="mt-1.5 whitespace-pre-line break-words text-[0.875rem] font-light leading-relaxed text-bone/75">
+      <p className="mt-1.5 whitespace-pre-line break-words text-copy leading-relaxed text-ash">
         {entry.body}
       </p>
     </>
@@ -98,10 +98,10 @@ export default function GuestbookPanel({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center justify-between gap-4 px-6 pt-6">
         <div className="flex min-w-0 items-baseline gap-4">
-          <h2 id={headingId} className="museum-label">
+          <h2 id={headingId} className="font-display text-[1.75rem] leading-tight text-bone">
             Guestbook
           </h2>
-          <span className="text-[0.6875rem] font-light text-bone/45 lining-nums">
+          <span className="text-ui text-ash lining-nums">
             {book.total ? `${book.total} ${book.total === 1 ? "signature" : "signatures"}` : null}
           </span>
         </div>
@@ -110,14 +110,14 @@ export default function GuestbookPanel({
 
       <div className="px-6 pb-5 pt-4">
         {isOwner ? (
-          <p className="text-[0.8125rem] font-light leading-relaxed text-bone/55">
+          <p className="text-ui leading-relaxed text-ash">
             Your visitors sign here.{" "}
             <Link href="/studio/guestbook" className="text-gilt underline decoration-gilt/40 underline-offset-4 hover:text-bone">
               Hide entries in the Studio
             </Link>
           </p>
         ) : closed ? (
-          <p className="text-[0.8125rem] font-light leading-relaxed text-bone/55">Visitors can sign once the museum opens.</p>
+          <p className="text-ui leading-relaxed text-ash">Visitors can sign once the museum opens.</p>
         ) : composing && (viewer || guests) ? (
           <SignForm
             book={book}
@@ -143,7 +143,7 @@ export default function GuestbookPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-bone/10 px-6">
         {book.entries.length === 0 ? (
-          <p className="py-8 text-center font-display text-lg font-light italic text-bone/55">
+          <p className="py-8 font-display text-xl text-ash">
             {closed || isOwner ? "No one has signed yet." : "Be the first to sign the guestbook."}
           </p>
         ) : (
@@ -163,7 +163,7 @@ export default function GuestbookPanel({
                         disabled={done}
                         aria-haspopup="dialog"
                         aria-label={done ? `Entry by ${entry.author.name} reported` : `Report the entry by ${entry.author.name}`}
-                        className={`${smallButton} mt-2 text-bone/30 hover:text-ember`}
+                        className={`${smallButton} mt-2 text-stone hover:text-ember`}
                       >
                         {done ? "Reported" : "Report"}
                       </button>
@@ -232,7 +232,7 @@ function SignForm({
     <form onSubmit={submit} className="flex flex-col gap-3" noValidate>
       {viewerName === null ? (
         <>
-          <p className="text-[0.75rem] font-light leading-relaxed text-bone/55">
+          <p className="text-ui leading-relaxed text-ash">
             Signing as a guest: {artistFirstName} reads it before it goes on the wall.{" "}
             <button
               type="button"
@@ -254,7 +254,7 @@ function SignForm({
             autoComplete="name"
             autoFocus
             placeholder="Your name"
-            className="w-full rounded-sm border border-bone/15 bg-ink/40 px-3 py-2.5 text-[0.9375rem] font-light text-bone placeholder:text-bone/30 focus:border-gilt focus:outline-none"
+            className="field"
           />
           {/* people don't see or reach this; robots fill it in */}
           <div aria-hidden className="absolute -left-[200vw] top-0 h-px w-px overflow-hidden">
@@ -265,8 +265,8 @@ function SignForm({
           </label>
         </>
       ) : (
-        <label htmlFor={`${id}-text`} className="text-[0.6875rem] font-light text-bone/50">
-          Signing as <span className="text-bone/80">{viewerName}</span>
+        <label htmlFor={`${id}-text`} className="text-ui text-ash">
+          Signing as <span className="text-bone">{viewerName}</span>
         </label>
       )}
       <textarea
@@ -279,15 +279,15 @@ function SignForm({
         aria-describedby={`${id}-count`}
         aria-invalid={error ? true : undefined}
         placeholder={`A few words for ${artistFirstName}…`}
-        className="w-full resize-none rounded-sm border border-bone/15 bg-ink/40 px-3 py-2.5 text-[0.9375rem] font-light leading-relaxed text-bone placeholder:text-bone/30 focus:border-gilt focus:outline-none aria-[invalid=true]:border-ember/70"
+        className="field resize-none !leading-relaxed"
       />
       <FormNotice>{error}</FormNotice>
       <div className="flex items-center justify-between gap-4">
-        <span id={`${id}-count`} className="text-[0.6875rem] font-light text-bone/35 lining-nums">
+        <span id={`${id}-count`} className="text-note text-stone lining-nums">
           {text.length}/{GUESTBOOK_MAX} · plain text, no links
         </span>
         <div className="flex items-center gap-4">
-          <button type="button" onClick={onCancel} className={`${smallButton} text-bone/55 hover:text-bone`}>
+          <button type="button" onClick={onCancel} className={`${smallButton} text-ash hover:text-bone`}>
             Cancel
           </button>
           <button type="submit" disabled={sending} className="btn-primary btn-compact disabled:opacity-60">

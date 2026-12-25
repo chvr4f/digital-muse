@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { BILLINGS, PLANS, signupHref, type Billing, type Plan, type PlanSlug } from "@/lib/plans";
+import Icon from "./Icon";
 import PlanFeatureName from "./PlanFeatureName";
 
 const EASE = [0.65, 0, 0.35, 1] as const;
@@ -36,7 +37,7 @@ export default function Pricing() {
         ))}
       </ul>
 
-      <p data-rv className="mx-auto mt-4 max-w-2xl text-balance text-center text-[0.8125rem] leading-snug text-bone/90 md:mt-6 md:text-sm md:short:mt-3">
+      <p data-rv className="mx-auto mt-4 max-w-2xl text-balance text-center text-note leading-snug text-bone/90 md:mt-6 md:text-ui md:short:mt-3">
         Paid plans open soon. Choose one now and you start free on Resident; we&rsquo;ll keep your choice.
       </p>
     </MotionConfig>
@@ -49,7 +50,7 @@ function PlanCard({ plan, billing, open, onOpen }: { plan: Plan; billing: Billin
   return (
     <li
       data-rv
-      className={`flex flex-col rounded-sm border bg-[#0e0e10]/95 px-5 py-3.5 md:p-7 md:short:p-5 ${
+      className={`flex flex-col rounded-sm border bg-[#0e0e10]/95 px-5 py-3.5 md:p-6 md:short:p-5 ${
         plan.featured ? "border-gilt shadow-[0_0_60px_-20px_rgba(201,169,110,0.45)]" : "border-bone/20"
       }`}
     >
@@ -63,10 +64,10 @@ function PlanCard({ plan, billing, open, onOpen }: { plan: Plan; billing: Billin
           className="flex w-full items-baseline justify-between gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gilt"
         >
           <span className="flex items-baseline gap-2.5">
-            <span className={`font-display text-2xl ${plan.featured ? "text-[#d9ba8c]" : "text-bone"}`}>{plan.tier}</span>
-            {plan.featured ? <span className="whitespace-nowrap text-xs text-bone/80">For artists</span> : null}
+            <span className={`font-display text-2xl ${plan.featured ? "text-gilt-bright" : "text-bone"}`}>{plan.tier}</span>
+            {plan.featured ? <span className="whitespace-nowrap text-note text-bone/80">For artists</span> : null}
           </span>
-          <span className="whitespace-nowrap text-sm text-bone/85">
+          <span className="whitespace-nowrap text-ui text-bone/85">
             <span className="font-display text-2xl text-bone lining-nums">{price.amount}</span> {price.cadence}
           </span>
         </button>
@@ -74,9 +75,9 @@ function PlanCard({ plan, billing, open, onOpen }: { plan: Plan; billing: Billin
 
       <div className="hidden md:block">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <h3 className={`font-display text-2xl ${plan.featured ? "text-[#d9ba8c]" : "text-bone"}`}>{plan.tier}</h3>
+          <h3 className={`font-display text-2xl ${plan.featured ? "text-gilt-bright" : "text-bone"}`}>{plan.tier}</h3>
           {plan.featured ? (
-            <span className="whitespace-nowrap rounded-full border border-gilt/60 px-2.5 py-1 text-xs leading-none text-[#d9ba8c]">
+            <span className="whitespace-nowrap rounded-full border border-gilt/60 px-2.5 py-1 text-note leading-none text-gilt-bright">
               For working artists
             </span>
           ) : null}
@@ -92,20 +93,18 @@ function PlanCard({ plan, billing, open, onOpen }: { plan: Plan; billing: Billin
               transition={{ duration: 0.28, ease: EASE }}
             >
               <span className="font-display text-5xl text-bone lining-nums">{price.amount}</span>
-              <span className="ml-2 text-sm text-bone/85">{price.cadence}</span>
+              <span className="ml-2 text-ui text-bone/85">{price.cadence}</span>
             </motion.span>
           </AnimatePresence>
         </p>
       </div>
 
       <div id={bodyId} className={`${open ? "flex" : "hidden"} flex-1 flex-col md:flex`}>
-        <p className="mt-3 hidden text-[0.9375rem] leading-relaxed text-bone/85 md:block lg:min-h-18 lg:short:mt-2 md:low:hidden">{plan.copy}</p>
+        <p className="mt-3 hidden text-copy leading-relaxed text-bone/85 md:block lg:min-h-18 lg:short:mt-2 md:low:hidden">{plan.copy}</p>
         <ul className="mt-3 space-y-1.5 border-t border-bone/15 pt-3 md:mt-5 md:space-y-2 md:pt-5 md:short:mt-4 md:short:pt-4">
           {plan.features.map((feature) => (
-            <li key={feature.name} className="flex items-baseline gap-3 text-[0.9375rem] text-bone/90">
-              <span aria-hidden className="text-[0.5rem] text-gilt">
-                ◆
-              </span>
+            <li key={feature.name} className="flex items-baseline gap-2.5 text-copy text-bone/90">
+              <Icon name="check" className="h-3.5 w-3.5 shrink-0 translate-y-0.5 text-gilt" />
               <PlanFeatureName feature={feature} />
             </li>
           ))}
@@ -113,10 +112,10 @@ function PlanCard({ plan, billing, open, onOpen }: { plan: Plan; billing: Billin
         <div className="mt-auto pt-4 md:pt-7 md:short:pt-5">
           <Link
             href={signupHref(plan.slug, billing)}
-            className={`block rounded-full py-3 text-center text-[0.8125rem] uppercase tracking-[0.16em] transition-all duration-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gilt ${
+            className={`block rounded-full py-3 text-center text-ui font-medium transition-all duration-500 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gilt ${
               plan.featured
                 ? "bg-linear-to-r from-[#ddc294] to-[#b9945c] text-[#0c0b09] hover:brightness-110"
-                : "border border-bone/40 text-bone hover:border-gilt hover:text-[#d9ba8c]"
+                : "border border-bone/40 text-bone hover:border-gilt hover:text-gilt-bright"
             }`}
           >
             {plan.cta}
@@ -143,7 +142,7 @@ function BillingToggle({ billing, onChange }: { billing: Billing; onChange: (bil
             type="button"
             aria-pressed={active}
             onClick={() => onChange(option)}
-            className={`relative isolate rounded-full px-5 py-2 text-sm transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gilt ${
+            className={`relative isolate rounded-full px-5 py-2 text-ui transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gilt ${
               active ? "font-medium text-[#0c0b09]" : "text-bone/85 hover:text-bone"
             }`}
           >

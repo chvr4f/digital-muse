@@ -22,7 +22,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: SECURITY_HEADERS },
       // the scene's files change name or not at all: keep them, and check once a day in case one is replaced
       {
-        source: "/:dir(models|draco|rooms|demo)/:file+",
+        source: "/:dir(models|draco|rooms|demo|stills)/:file+",
         headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
       },
     ];

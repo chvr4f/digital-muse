@@ -1,28 +1,25 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
-import { cormorantFonts } from "@/lib/og";
+import { OG_COLORS, cormorantFonts } from "@/lib/og";
 
-// Placeholder share image (og:image and twitter:image) for every page: the MUSE
-// wordmark on the site's ink-and-gilt palette. Rendered once at build time.
+// Share image (og:image and twitter:image) for every page without one of its own:
+// the landing page's first line in front of its first room. Drawn once, at build time.
 
-export const alt = "Muse — Your Art. Your Digital Museum.";
+export const alt = "Build the museum your work deserves. A statue under a skylight, in a dark hall.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const INK = "#09090b";
-const BONE = "#ece7dd";
-const GILT = "#bd9160";
+const { ink: INK, bone: BONE } = OG_COLORS;
 
-const WORDMARK = "MUSE";
-const TAGLINE = "Your Art.";
-const TAGLINE_ITALIC = "Your Digital Museum.";
-
-const WORDMARK_SIZE = 168;
-// The nav's tracking (0.32em). Letter spacing also trails the last letter, so the
-// wordmark is padded by the same amount on the left to stay centred.
-const WORDMARK_TRACKING = Math.round(WORDMARK_SIZE * 0.32);
+const LINE = "Build the museum";
+const LINE_ITALIC = "your work deserves.";
 
 export default async function Image() {
-  const fonts = await cormorantFonts(WORDMARK + TAGLINE, TAGLINE_ITALIC);
+  const [fonts, view] = await Promise.all([
+    cormorantFonts(`MUSE${LINE}`, LINE_ITALIC),
+    readFile(join(process.cwd(), "public", "stills", "entrance.jpg"), "base64"),
+  ]);
 
   return new ImageResponse(
     (
@@ -31,50 +28,44 @@ export default async function Image() {
           width: "100%",
           height: "100%",
           display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
+          position: "relative",
           backgroundColor: INK,
-          // the .skylight glow from globals.css: warm light from above, a faint gilt floor
-          backgroundImage:
-            "radial-gradient(ellipse 60% 55% at 50% -5%, rgba(255, 228, 175, 0.16), transparent 70%), radial-gradient(ellipse 80% 60% at 50% 110%, rgba(201, 169, 110, 0.08), transparent 70%)",
           fontFamily: "Cormorant",
           color: BONE,
         }}
       >
-        {/* thin gilt frame, like a museum mat */}
+        <img
+          src={`data:image/jpeg;base64,${view}`}
+          alt=""
+          width={1200}
+          height={630}
+          style={{ position: "absolute", top: 0, left: 0, width: 1200, height: 630 }}
+        />
+        {/* the hall goes dark on the left, where the words are */}
         <div
           style={{
             position: "absolute",
-            top: 28,
-            left: 28,
-            right: 28,
-            bottom: 28,
-            border: "2px solid rgba(189, 145, 96, 0.35)",
+            top: 0,
+            left: 0,
+            width: 1200,
+            height: 630,
+            backgroundImage: "linear-gradient(90deg, rgba(9, 9, 11, 0.94) 0%, rgba(9, 9, 11, 0.8) 40%, rgba(9, 9, 11, 0) 66%)",
           }}
         />
+        <div style={{ position: "absolute", top: 60, left: 72, fontSize: 44, letterSpacing: 14 }}>MUSE</div>
         <div
           style={{
-            fontSize: WORDMARK_SIZE,
-            letterSpacing: WORDMARK_TRACKING,
-            paddingLeft: WORDMARK_TRACKING,
-            lineHeight: 1,
+            position: "absolute",
+            left: 72,
+            bottom: 62,
+            display: "flex",
+            flexDirection: "column",
+            fontSize: 92,
+            lineHeight: 1.02,
           }}
         >
-          {WORDMARK}
-        </div>
-        <div
-          style={{
-            width: 280,
-            height: 2,
-            marginTop: 44,
-            marginBottom: 40,
-            backgroundImage: `linear-gradient(90deg, transparent, ${GILT}, transparent)`,
-          }}
-        />
-        <div style={{ display: "flex", fontSize: 50, lineHeight: 1.1 }}>
-          <span>{TAGLINE}</span>
-          <span style={{ fontStyle: "italic", marginLeft: 14, opacity: 0.9 }}>{TAGLINE_ITALIC}</span>
+          <span>{LINE}</span>
+          <span style={{ fontStyle: "italic" }}>{LINE_ITALIC}</span>
         </div>
       </div>
     ),

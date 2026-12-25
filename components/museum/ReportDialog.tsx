@@ -64,8 +64,7 @@ function ReportForm({
     <div className="flex flex-col gap-6 p-7 md:p-9">
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0">
-          <p className="museum-label">Report</p>
-          <h2 className="mt-3 font-display text-2xl font-light leading-snug text-bone">
+          <h2 className="font-display text-[1.75rem] leading-tight text-bone">
             {sent ? "Thank you." : `What's wrong with ${subject.label}?`}
           </h2>
         </div>
@@ -74,7 +73,7 @@ function ReportForm({
 
       {sent ? (
         <>
-          <p className="text-sm font-light leading-relaxed text-bone/70">
+          <p className="text-copy leading-relaxed text-ash">
             We&apos;ll take a look. The artist and the person you reported aren&apos;t told who sent it.
           </p>
           <button type="button" onClick={onClose} className="btn-ghost btn-compact self-start">
@@ -88,7 +87,7 @@ function ReportForm({
             {reasons.map((r) => (
               <label
                 key={r.value}
-                className="flex cursor-pointer items-center gap-3 rounded-sm px-2 py-2 text-[0.9375rem] font-light text-bone/85 transition-colors hover:bg-bone/5"
+                className="flex cursor-pointer items-center gap-3 rounded-sm px-2 py-2 text-copy text-bone/85 transition-colors hover:bg-bone/5"
               >
                 <input
                   type="radio"
@@ -103,13 +102,13 @@ function ReportForm({
             ))}
           </fieldset>
           <label className="flex flex-col gap-2">
-            <span className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/55">More details (optional)</span>
+            <span className="text-ui text-ash">More details (optional)</span>
             <textarea
               value={details}
               onChange={(e) => setDetails(e.target.value)}
               maxLength={500}
               rows={3}
-              className="w-full resize-none rounded-sm border border-bone/15 bg-transparent px-3 py-2.5 text-[0.9375rem] font-light leading-relaxed text-bone placeholder:text-bone/25 focus:border-gilt focus:outline-none"
+              className="w-full resize-none rounded-sm border border-bone/15 bg-transparent px-3 py-2.5 text-copy leading-relaxed text-bone placeholder:text-stone focus:border-gilt focus:outline-none"
             />
           </label>
           <FormNotice>{error}</FormNotice>
@@ -120,7 +119,7 @@ function ReportForm({
             <button
               type="button"
               onClick={onClose}
-              className="text-[0.625rem] uppercase tracking-[0.3em] text-bone/55 transition-colors hover:text-bone"
+              className="text-ui font-medium text-ash transition-colors hover:text-bone"
             >
               Cancel
             </button>

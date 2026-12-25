@@ -13,7 +13,7 @@ export default function Loading() {
       </div>
       <div className="flex flex-col gap-4">
         {[0, 1, 2].map((row) => (
-          <div key={row} className="flex gap-5 rounded-sm border border-bone/10 bg-[#141210]/40 p-5 md:p-6">
+          <div key={row} className="flex gap-5 rounded-md border border-bone/12 bg-plaque p-5 md:p-6">
             <span className="h-20 w-20 shrink-0 rounded-sm bg-bone/6" />
             <span className="flex flex-1 flex-col gap-3">
               <span className="h-2 w-40 rounded-full bg-gilt/15" />

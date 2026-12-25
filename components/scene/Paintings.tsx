@@ -11,6 +11,11 @@ import type { SectionId } from "@/lib/sections";
 import UploadedModel from "./UploadedModel";
 import { PicturePlaceholder, SectionAssets, useImageTexture } from "./SectionAssets";
 
+/** Old masters go nearly black in a dim hall: a picture gives back a little of its own colour, so it reads from across the room. */
+export function pictureLight(texture: THREE.Texture) {
+  return { emissive: "#ffffff", emissiveMap: texture, emissiveIntensity: 0.3 };
+}
+
 /** The picture surface, painted procedurally at runtime. */
 function ProceduralPicture({ id, width, height }: { id: number; width: number; height: number }) {
   const texture = useMemo(() => {
@@ -33,7 +38,7 @@ function ImagePicture({ url, width, height }: { url: string; width: number; heig
   return (
     <mesh position-z={0.052}>
       <planeGeometry args={[width, height]} />
-      <meshStandardMaterial map={texture} roughness={0.72} metalness={0} />
+      <meshStandardMaterial map={texture} roughness={0.72} metalness={0} {...pictureLight(texture)} />
     </mesh>
   );
 }

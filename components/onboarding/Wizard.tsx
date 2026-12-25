@@ -8,6 +8,7 @@ import type { ArtworkItem, MuseumItem, OnboardingData, PlacementItem, RoomItem }
 import { createUploadQueue } from "@/lib/upload";
 import { FormNotice } from "@/components/auth/fields";
 import SignOutButton from "@/components/member/SignOutButton";
+import Icon from "@/components/ui/Icon";
 import { LIMIT_MESSAGE, STEP_COUNT, STEPS } from "./ui";
 import StepName from "./StepName";
 import StepUpload from "./StepUpload";
@@ -122,44 +123,72 @@ export default function Wizard({ data }: { data: OnboardingData }) {
           className="fixed inset-x-0 top-0 z-50 h-0.5 bg-bone/5"
         >
           <div
-            className="h-full bg-linear-to-r from-gilt-deep via-gilt to-[#d9ba8c] transition-[width] duration-700 ease-out"
+            className="h-full bg-linear-to-r from-gilt-deep via-gilt to-gilt-bright transition-[width] duration-700 ease-out"
             style={{ width: `${(step / STEP_COUNT) * 100}%` }}
           />
         </div>
 
         <header
-          className={`z-40 flex h-(--header-h) items-center justify-between gap-6 px-6 md:px-12 ${
-            fullBleed ? "absolute inset-x-0 top-0 bg-linear-to-b from-ink/85 via-ink/45 to-transparent" : "relative"
+          className={`z-40 flex h-(--header-h) shrink-0 items-center justify-between gap-6 px-5 md:px-10 xl:px-12 ${
+            fullBleed ? "absolute inset-x-0 top-0 bg-linear-to-b from-ink/85 via-ink/45 to-transparent" : "sticky top-0 border-b border-bone/10 bg-ink/95"
           }`}
         >
           <Link href="/" className="font-display text-2xl tracking-[0.32em] text-bone">
             MUSE
           </Link>
-          <ol className="hidden items-center gap-3 lg:flex" aria-label="Steps">
-            {STEPS.map((label, i) => (
-              <li
-                key={label}
-                aria-current={i + 1 === step ? "step" : undefined}
-                className={`text-[0.625rem] uppercase tracking-[0.3em] transition-colors ${
-                  i + 1 === step ? "text-gilt" : i + 1 < step ? "text-bone/55" : "text-bone/25"
-                }`}
-              >
-                {label}
-              </li>
-            ))}
+          <ol className="hidden items-center gap-1 lg:flex" aria-label="Steps">
+            {STEPS.map((label, i) => {
+              const n = i + 1;
+              const done = n < step;
+              const inside = (
+                <>
+                  <span
+                    aria-hidden
+                    className={`flex h-6 w-6 items-center justify-center rounded-full text-note font-medium lining-nums ${
+                      n === step ? "bg-gilt text-ink" : done ? "bg-gilt/20 text-gilt" : "bg-bone/8 text-stone"
+                    }`}
+                  >
+                    {done ? <Icon name="check" className="h-3.5 w-3.5" /> : n}
+                  </span>
+                  {label}
+                </>
+              );
+              const shape = "flex min-h-9 items-center gap-2 rounded-full px-2 text-ui font-medium";
+              return (
+                <li key={label} aria-current={n === step ? "step" : undefined}>
+                  {/* back to anything already done; the way forward is each step's own button */}
+                  {done ? (
+                    <button
+                      type="button"
+                      onClick={() => void go(n)}
+                      disabled={busy}
+                      aria-label={`Back to step ${n}: ${label}`}
+                      className={`${shape} text-ash transition-colors hover:text-bone focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-gilt`}
+                    >
+                      {inside}
+                    </button>
+                  ) : (
+                    <span className={`${shape} ${n === step ? "text-bone" : "text-stone"}`}>{inside}</span>
+                  )}
+                </li>
+              );
+            })}
           </ol>
+          <p className="ml-auto text-ui text-ash lining-nums lg:hidden">
+            Step {step} of {STEP_COUNT}
+          </p>
           <SignOutButton />
         </header>
 
         {error ? (
-          <div className="fixed inset-x-0 bottom-6 z-50 flex justify-center px-6">
+          <div className="fixed inset-x-0 bottom-24 z-50 flex justify-center px-5">
             <div className="w-full max-w-md">
               <FormNotice>{error}</FormNotice>
             </div>
           </div>
         ) : null}
 
-        <main className={fullBleed ? "fixed inset-0" : "flex flex-1 justify-center px-6 pb-24 pt-6 md:pt-10"}>
+        <main className={fullBleed ? "fixed inset-0" : "flex flex-1 justify-center px-5 pt-10 md:px-10 md:pt-14"}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={step}
@@ -167,7 +196,7 @@ export default function Wizard({ data }: { data: OnboardingData }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              className={fullBleed ? "h-full w-full" : "w-full max-w-5xl"}
+              className={fullBleed ? "h-full w-full" : "flex w-full max-w-5xl flex-col"}
             >
               {step === 1 && <StepName {...props} />}
               {step === 2 && <StepUpload {...props} />}

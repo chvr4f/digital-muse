@@ -128,7 +128,7 @@ export default function GuestbookList({
           <SectionTitle>
             {waiting.length} {waiting.length === 1 ? "guest waits" : "guests wait"} to be let in
           </SectionTitle>
-          <p className="-mt-3 mb-4 text-sm font-light text-bone/55">
+          <p className="-mt-3 mb-4 text-ui text-ash">
             They signed without an account. Only you see these until you let them in.
           </p>
           <ol className="flex flex-col divide-y divide-bone/10">
@@ -146,7 +146,7 @@ export default function GuestbookList({
                     onClick={() => remove(entry)}
                     disabled={busy.has(entry.id)}
                     aria-label={`Remove the entry by ${entry.author.name}`}
-                    className={`${textButton} text-bone/55`}
+                    className={`${textButton} text-ash`}
                   >
                     Remove
                   </button>
@@ -166,7 +166,7 @@ export default function GuestbookList({
         </section>
       ) : null}
 
-      <p className="text-[0.75rem] uppercase tracking-[0.3em] text-bone/45 lining-nums">
+      <p className="text-ui text-stone lining-nums">
         {total} {total === 1 ? "entry" : "entries"} on the wall
         {hiddenCount ? ` · ${hiddenCount} hidden` : ""}
       </p>
@@ -194,7 +194,7 @@ export default function GuestbookList({
                   onClick={() => setRemoving(entry)}
                   disabled={busy.has(entry.id)}
                   aria-label={`Remove the entry by ${entry.author.name} for good`}
-                  className={`${textButton} text-bone/45`}
+                  className={`${textButton} text-stone`}
                 >
                   Remove
                 </button>

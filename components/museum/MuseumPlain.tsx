@@ -5,11 +5,15 @@ import Link from "next/link";
 import SignInModal from "@/components/auth/SignInModal";
 import ArtworkViewer from "@/components/ui/ArtworkViewer";
 import { takeIntent, returnPath, type MuseumIntent } from "@/lib/intent";
+import Icon from "@/components/ui/Icon";
+import type { RoomStyle } from "@/lib/room";
 import { datesLine } from "@/lib/exhibition";
 import { formatPrice } from "@/lib/money";
-import { signupHref } from "@/lib/plans";
+import { FREE_TIER_LINE, signupHref } from "@/lib/plans";
 import { sizeLine } from "@/lib/units";
 import { EnquireControl, FollowControl, SoldMark } from "./controls";
+import { headerPill } from "@/components/ui/headerStyles";
+import { WALL_TONE, WALL_WORDS } from "@/components/room/tones";
 import EnquiryDialog, { type EnquirySubject } from "./EnquiryDialog";
 import GuestbookPanel from "./GuestbookPanel";
 import Programme from "./Programme";
@@ -20,8 +24,8 @@ import { NoticeLine, passOn, useNotice } from "./useNotice";
 import { useStay } from "./useStay";
 import type { MuseumViewer, PublicGuestbook, PublicMuseum, PublicPiece } from "./types";
 
-const headerPill =
-  "shrink-0 rounded-full border border-bone/20 px-4 py-2 text-[0.625rem] uppercase tracking-[0.3em] text-bone/80 transition-colors hover:border-gilt/60 hover:text-bone";
+const chip =
+  "flex min-h-11 items-center rounded-full bg-bone/7 px-4 text-ui font-medium text-ash transition-colors hover:bg-bone/12 hover:text-bone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gilt lg:min-h-9";
 const END = "end";
 
 const titleOf = (piece: PublicPiece) => piece.title || "Untitled";
@@ -128,27 +132,30 @@ export default function MuseumPlain({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per intent and member
   }, [intent, viewer]);
 
-  const picture = (p: PublicPiece) => (
+  const picture = (p: PublicPiece, style: RoomStyle) => (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={p.thumbUrl ?? p.url}
-      srcSet={p.thumbUrl ? `${p.thumbUrl} 1x, ${p.url} 2x` : undefined}
+      // the longest sides the Studio keeps: 640 for the small one, up to 2400 for the other (lib/upload.ts)
+      srcSet={p.thumbUrl ? `${p.thumbUrl} ${Math.round(640 * Math.min(1, p.aspect))}w, ${p.url} ${Math.round(2000 * Math.min(1, p.aspect))}w` : undefined}
+      sizes={`(min-width: 64rem) ${Math.round(p.aspect * 24)}rem, (min-width: 40rem) ${Math.round(p.aspect * 19)}rem, ${p.aspect > 1.2 ? "90vw" : "48vw"}`}
       alt=""
       width={Math.round(p.aspect * 1000)}
       height={1000}
       loading="lazy"
-      className="block h-auto max-h-[21rem] w-auto max-w-full border-[5px] border-[#181510] shadow-[0_30px_70px_-24px_rgba(0,0,0,0.95)] transition-opacity duration-300 group-hover:opacity-85"
+      style={{ borderColor: WALL_TONE[style].frame }}
+      className="block h-auto w-full border-[5px] shadow-[0_22px_44px_-16px_rgba(0,0,0,0.6)] transition-transform duration-500 group-hover:-translate-y-1 motion-reduce:transform-none"
     />
   );
 
   return (
     <div ref={page} className="min-h-dvh bg-ink text-bone">
-      <header className="flex items-center justify-between gap-4 px-6 py-6 md:px-14 md:py-8">
-        <Link href="/" aria-label="Muse, home" className="font-display text-xl tracking-[0.32em] text-bone/80 transition-colors hover:text-bone">
+      <header className="flex h-(--header-h) items-center justify-between gap-4 border-b border-bone/10 px-5 md:px-10 xl:px-12">
+        <Link href="/" aria-label="Muse, home" className="nav-link font-display text-2xl tracking-[0.32em] text-bone">
           MUSE
         </Link>
         {demo ? (
-          <Link href={signupHref("resident")} className={`${headerPill} !border-gilt/60 !text-gilt hover:!text-bone`}>
+          <Link href={signupHref("resident")} className={headerPill}>
             Start free
           </Link>
         ) : viewer ? (
@@ -163,15 +170,17 @@ export default function MuseumPlain({
       </header>
 
       <main>
-        <div className="mx-auto max-w-[88rem] px-6 pb-16 pt-6 md:px-14 md:pb-24 md:pt-10">
-          <p className="museum-label mb-5">{demo ? "Demo exhibition" : museum.name === artist.name ? "Welcome" : `A museum by ${artist.name}`}</p>
-          <h1 className="headline break-words text-bone" style={{ fontSize: "clamp(2.6rem, 6.5vw, 5.5rem)" }}>
+        <div className="mx-auto max-w-[88rem] px-5 pb-12 pt-10 md:px-10 md:pb-16 md:pt-16 xl:px-12">
+          <h1 className="headline break-words text-bone" style={{ fontSize: "clamp(2.8rem, 7vw, 6rem)" }}>
             {museum.name}
           </h1>
+          {demo || museum.name !== artist.name ? (
+            <p className="mt-3 font-display text-xl text-gilt-bright md:text-2xl">{demo ? "A demo exhibition" : `A museum by ${artist.name}`}</p>
+          ) : null}
           <div className="mt-8 grid gap-10 min-[900px]:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] min-[900px]:gap-20">
             <div>
               {artist.bio ? (
-                <p className="max-w-[40rem] whitespace-pre-line text-[1.0625rem] leading-[1.75] text-bone/90">{artist.bio}</p>
+                <p className="max-w-[40rem] whitespace-pre-line text-base leading-[1.7] text-ash md:text-lg md:leading-[1.65]">{artist.bio}</p>
               ) : null}
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 {demo ? null : museum.takesEnquiries && !viewer?.isOwner && !museum.preview ? (
@@ -202,8 +211,8 @@ export default function MuseumPlain({
               </div>
             </div>
             <div className="flex flex-col gap-6">
-              <div role={why === "broke" ? "status" : undefined} className="border-l border-gilt/40 pl-5">
-                <p className="text-[0.9375rem] font-light leading-relaxed text-bone/75">
+              <div role={why === "broke" ? "status" : undefined} className="rounded-md border border-bone/12 bg-plaque p-5 md:p-6">
+                <p className="text-copy leading-relaxed text-ash">
                   {why === "cannot"
                     ? "This museum has rooms to walk through in 3D. This browser can't draw them, so here is all of it as a page."
                     : why === "broke"
@@ -213,13 +222,13 @@ export default function MuseumPlain({
                         : "The whole museum as a page. You can also step inside, in 3D."}
                 </p>
                 {why === "cannot" ? null : (
-                  <button type="button" onClick={onWalk} className="mt-3 text-[0.6875rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone">
+                  <button type="button" onClick={onWalk} className="btn-primary btn-compact mt-4">
                     {why === "broke" ? "Try the rooms again" : museum.rooms.length ? "Walk the rooms" : "Step inside"}
                   </button>
                 )}
               </div>
               {museum.only && museum.only.moment !== "now" ? (
-                <p className="text-sm font-light text-bone/60">
+                <p className="text-ui text-ash">
                   {museum.only.moment === "past" ? "A past exhibition." : "Not open yet: only you can see it."}{" "}
                   <Link href={`/m/${museum.slug}?as=page`} className="text-gilt underline decoration-gilt/40 underline-offset-4 hover:text-bone">
                     What&apos;s on now
@@ -227,7 +236,7 @@ export default function MuseumPlain({
                 </p>
               ) : null}
               {museum.preview ? (
-                <p className="text-sm font-light text-bone/60">
+                <p className="text-ui text-ash">
                   {museum.hidden ? "Hidden by Muse's moderators after a report: visitors can't open it." : "Private preview: closed to visitors."}{" "}
                   <Link href="/studio" className="text-gilt underline decoration-gilt/40 underline-offset-4 hover:text-bone">
                     {museum.hidden ? "More in the Studio" : "Open it from the Studio"}
@@ -237,26 +246,58 @@ export default function MuseumPlain({
               {museum.only ? null : <Programme slug={museum.slug} coming={museum.coming} past={museum.past} />}
             </div>
           </div>
+          {rooms.length > 1 ? (
+            <nav aria-label="Rooms" className="mt-12">
+              <ul className="flex flex-wrap gap-1.5">
+                {rooms.map((room) => (
+                  <li key={room.id}>
+                    <a href={`#room-${room.id}`} className={chip}>
+                      {room.name}
+                    </a>
+                  </li>
+                ))}
+                {demo ? null : (
+                  <li>
+                    <a href="#guestbook" className={chip}>
+                      Guestbook
+                    </a>
+                  </li>
+                )}
+              </ul>
+            </nav>
+          ) : null}
         </div>
 
         {rooms.length === 0 ? (
-          <p className="border-t border-bone/10 px-6 py-20 text-center font-display text-xl font-light italic text-bone/60">
+          <p className="border-t border-bone/10 px-5 py-24 text-center font-display text-2xl text-ash">
             Nothing is on show today.
           </p>
         ) : null}
         {rooms.map((room, index) => (
-          <section key={room.id} data-place={room.id} aria-labelledby={`room-${room.id}`} className="border-t border-bone/10">
-            <div className="mx-auto max-w-[88rem] px-6 py-14 md:px-14 md:py-20">
-              {rooms.length > 1 ? <p className="museum-label mb-4">Room {index + 1}</p> : null}
-              <h2 id={`room-${room.id}`} className="headline break-words text-3xl text-bone md:text-[2.75rem]">
-                {room.name}
-              </h2>
-              {datesLine(room) ? <p className="mt-3 text-sm font-light text-bone/60">{datesLine(room)}</p> : null}
-              {room.intro ? (
-                <p className="mt-6 max-w-[40rem] whitespace-pre-line text-[0.9375rem] leading-[1.75] text-bone/85">{room.intro}</p>
-              ) : null}
+          <section
+            key={room.id}
+            data-place={room.id}
+            data-style={room.style}
+            aria-labelledby={`room-${room.id}`}
+            className="wall"
+            style={WALL_WORDS[room.style]}
+          >
+            <div className="mx-auto max-w-[88rem] px-5 py-16 md:px-10 md:py-24 xl:px-12">
+              <div className="grid gap-x-16 gap-y-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                <div>
+                  <h2 id={`room-${room.id}`} className="headline scroll-mt-10 break-words text-[2.5rem] text-bone md:text-[3.5rem]">
+                    {room.name}
+                  </h2>
+                  <p className="mt-3 text-ui text-ash lining-nums">
+                    {[rooms.length > 1 ? `Room ${index + 1} of ${rooms.length}` : null, datesLine(room)].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                {room.intro ? (
+                  <p className="max-w-[38rem] whitespace-pre-line text-base leading-[1.7] text-ash lg:justify-self-end lg:pt-2">{room.intro}</p>
+                ) : null}
+              </div>
               {room.pieces.length ? (
-                <ul className="mt-12 flex flex-wrap items-start gap-x-12 gap-y-14 md:gap-x-16">
+                <ul className={`${room.pieces.length < 3 ? "justify-center" : ""} mt-12 flex flex-wrap gap-x-6 gap-y-14 [--row:13rem] sm:gap-x-10 sm:[--row:16rem] md:mt-16 lg:gap-x-14 lg:gap-y-20 lg:[--row:20rem]`}>
                   {[...room.pieces]
                     .sort((a, b) => a.slot - b.slot)
                     .map((p) => {
@@ -264,25 +305,35 @@ export default function MuseumPlain({
                       const price = p.forSale && p.price !== null ? formatPrice(p.price, museum.currency) : null;
                       const line = [p.credit ?? p.year, p.medium, sizeLine(p.widthCm, p.heightCm, museum.units)].filter(Boolean).join(" · ");
                       return (
-                        // as wide as its picture, so a label never runs under its neighbour
-                        <li key={p.id} data-piece={p.id} className="w-min min-w-[13rem] max-w-full">
+                        // pictures in a row are as tall as each other and share its width by their proportions
+                        <li
+                          key={p.id}
+                          data-piece={p.id}
+                          className="min-w-[min(9rem,100%)]"
+                          style={{ flex: `${p.aspect} 1 calc(var(--row) * ${p.aspect})`, maxWidth: `min(100%, calc(var(--row) * ${p.aspect * 1.45}))` }}
+                        >
                           {demo ? (
-                            <button type="button" onClick={() => setOpen(p)} aria-haspopup="dialog" aria-label={`Look closely at “${title}”`} className="group block text-left">
-                              <span className="flex w-max max-w-[calc(100vw-3rem)] items-end sm:h-[21rem]">{picture(p)}</span>
+                            <button type="button" onClick={() => setOpen(p)} aria-haspopup="dialog" aria-label={`Look closely at “${title}”`} className="group block w-full text-left">
+                              {picture(p, room.style)}
                             </button>
                           ) : (
                             <Link href={`/m/${museum.slug}/w/${p.id}`} aria-label={`“${title}”, closer`} className="group block">
-                              <span className="flex w-max max-w-[calc(100vw-3rem)] items-end sm:h-[21rem]">{picture(p)}</span>
+                              {picture(p, room.style)}
                             </Link>
                           )}
-                          <h3 className="mt-5 break-words font-display text-xl font-light leading-snug text-bone">{title}</h3>
-                          {line ? <p className="mt-1.5 text-xs font-light leading-relaxed text-bone/60">{line}</p> : null}
-                          {p.note ? <p className="mt-2.5 text-[0.8125rem] font-light italic leading-relaxed text-bone/75">{p.note}</p> : null}
-                          {p.audio ? <p className="mt-2.5 text-[0.5625rem] uppercase tracking-[0.28em] text-gilt">Audio guide</p> : null}
+                          <h3 className="mt-5 break-words font-display text-[1.375rem] leading-snug text-bone">{title}</h3>
+                          {line ? <p className="mt-1 text-ui text-ash">{line}</p> : null}
+                          {p.note ? <p className="mt-2.5 max-w-[34rem] text-ui italic leading-relaxed text-ash">{p.note}</p> : null}
+                          {p.audio ? (
+                            <p className="mt-2.5 flex items-center gap-2 text-ui text-gilt">
+                              <Icon name="sound" className="h-4 w-4" />
+                              Audio guide
+                            </p>
+                          ) : null}
                           {p.sold || p.forSale ? (
                             <div className="mt-3 flex flex-wrap items-center gap-4">
                               {p.sold ? <SoldMark /> : null}
-                              {price ? <span className="font-display text-lg font-light lining-nums">{price}</span> : null}
+                              {price ? <span className="font-display text-xl lining-nums">{price}</span> : null}
                               {p.forSale ? (
                                 <EnquireControl
                                   museum={museum}
@@ -298,19 +349,19 @@ export default function MuseumPlain({
                     })}
                 </ul>
               ) : (
-                <p className="mt-10 font-display text-lg font-light italic text-bone/55">Nothing hangs here yet.</p>
+                <p className="mt-12 font-display text-xl text-ash">Nothing hangs here yet.</p>
               )}
             </div>
           </section>
         ))}
 
         {demo ? (
-          <section className="flex flex-col items-center gap-5 border-t border-bone/10 px-6 py-20 text-center">
-            <p className="font-display text-3xl font-light">Yours could open tonight.</p>
+          <section className="flex flex-col items-center gap-5 border-t border-bone/10 px-5 py-24 text-center">
+            <h2 className="headline text-4xl md:text-5xl">Yours could open tonight.</h2>
             <Link href={signupHref()} className="btn-primary">
               Start your museum
             </Link>
-            <p className="text-sm text-bone/75">Free for one room and 20 works.</p>
+            <p className="text-ui text-ash">{FREE_TIER_LINE}</p>
           </section>
         ) : (
           <section id="guestbook" data-place={END} aria-labelledby="guestbook-page" className="border-t border-bone/10">
@@ -333,8 +384,8 @@ export default function MuseumPlain({
         )}
       </main>
 
-      <footer className="flex flex-wrap items-center justify-between gap-5 border-t border-bone/10 px-6 py-8 md:px-14">
-        <Link href="/" className="text-[0.625rem] uppercase tracking-[0.3em] text-bone/55 transition-colors hover:text-bone">
+      <footer className="flex flex-wrap items-center justify-between gap-5 border-t border-bone/10 px-5 py-8 md:px-10 xl:px-12">
+        <Link href="/" className="text-ui font-medium text-ash transition-colors hover:text-bone">
           Made with Muse
         </Link>
         {canReport ? (
@@ -343,7 +394,7 @@ export default function MuseumPlain({
             onClick={reportMuseum}
             disabled={reported.has(museum.id)}
             aria-haspopup="dialog"
-            className="text-[0.625rem] uppercase tracking-[0.3em] text-bone/45 transition-colors hover:text-ember disabled:hover:text-bone/45"
+            className="text-ui font-medium text-stone transition-colors hover:text-ember disabled:hover:text-stone"
           >
             {reported.has(museum.id) ? "Reported" : "Report this museum"}
           </button>

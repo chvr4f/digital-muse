@@ -16,7 +16,7 @@ const two = (n: number) => String(n).padStart(2, "0");
 function Strip({ label, ids, byId }: { label: string; ids: string[]; byId: Map<string, StudioArtwork> }) {
   return (
     <div className="flex items-start gap-4">
-      <span className="w-20 shrink-0 pt-2 text-[0.75rem] uppercase tracking-[0.3em] text-bone/45">{label}</span>
+      <span className="w-20 shrink-0 pt-2 text-ui text-stone">{label}</span>
       <ol className="flex min-w-0 flex-wrap gap-1.5" aria-label={`${label}: ${ids.map((id) => byId.get(id)?.title || "Untitled").join(", ")}`}>
         {ids.map((id) => {
           const a = byId.get(id);
@@ -128,27 +128,23 @@ export default function CurateDialog({
   return (
     <Dialog open={open} onClose={close} title={`Curate ${roomName}`} variant="drawer">
       <div className="flex min-h-full flex-col">
-        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-bone/10 bg-[#0e0d0c]/95 px-6 py-4 backdrop-blur md:px-8">
-          <div className="flex min-w-0 flex-col">
-            <p className="museum-label">AI Curator</p>
-            <h2 ref={heading} tabIndex={-1} className="truncate font-display text-2xl font-light text-bone focus:outline-none">
-              {phase === "proposal" ? `${roomName}, ${modeName}` : `Curate ${roomName}`}
-            </h2>
-          </div>
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-bone/10 bg-[#0e0d0c] py-3 pl-5 pr-3 md:pl-8 md:pr-5">
+          <h2 ref={heading} tabIndex={-1} className="min-w-0 truncate font-display text-[1.625rem] leading-tight text-bone focus:outline-none">
+            {phase === "proposal" ? `${roomName}, ${modeName}` : `Curate ${roomName}`}
+          </h2>
           <CloseButton onClick={close} label="Close the curator" />
         </div>
 
         {hung.length + canFill < 2 ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-5 px-8 py-16 text-center">
-            <div className="gilt-rule w-16" />
-            <p className="font-display text-2xl font-light text-bone">Hang at least two pieces first.</p>
-            <p className="max-w-sm text-sm font-light leading-relaxed text-bone/50">
+            <p className="font-display text-2xl text-bone">Hang at least two pieces first.</p>
+            <p className="max-w-sm text-copy leading-relaxed text-stone">
               The curator arranges what&apos;s on these walls and in your library. Upload a few more pieces, then come back.
             </p>
           </div>
         ) : phase !== "proposal" ? (
-          <div className="flex flex-1 flex-col gap-7 px-6 py-8 md:px-8">
-            <p className="text-sm font-light leading-relaxed text-bone/60">
+          <div className="flex flex-1 flex-col gap-7 px-5 py-6 md:px-8">
+            <p className="text-copy leading-relaxed text-ash">
               {fill
                 ? `The curator hangs ${canFill} ${canFill === 1 ? "piece" : "pieces"} from your library${
                     hung.length ? ` with the ${hung.length} already here` : ""
@@ -167,14 +163,14 @@ export default function CurateDialog({
             ) : null}
 
             <fieldset className="flex flex-col gap-3" disabled={phase === "asking"}>
-              <legend className="mb-3 text-[0.75rem] uppercase tracking-[0.35em] text-bone/55">Hang the room</legend>
+              <legend className="mb-3 text-ui font-medium text-bone">Hang the room</legend>
               {CURATE_MODES.map((m) => {
                 const off = m.id === "theme" && !ai;
                 return (
                   <label
                     key={m.id}
-                    className={`flex cursor-pointer items-start gap-4 rounded-sm border p-4 transition-colors has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-gilt ${
-                      mode === m.id ? "border-gilt/60 bg-gilt/[0.06]" : "border-bone/10 hover:border-bone/25"
+                    className={`flex cursor-pointer items-start gap-4 rounded-md border p-4 transition-colors has-[:focus-visible]:ring-1 has-[:focus-visible]:ring-gilt ${
+                      mode === m.id ? "border-gilt bg-gilt/10" : "border-bone/15 hover:border-bone/35"
                     } ${off ? "cursor-not-allowed opacity-45" : ""}`}
                   >
                     <input
@@ -184,11 +180,11 @@ export default function CurateDialog({
                       checked={mode === m.id}
                       disabled={off}
                       onChange={() => setMode(m.id)}
-                      className="mt-1 accent-[#bd9160]"
+                      className="mt-1 accent-[#c69a68]"
                     />
                     <span className="flex flex-col gap-1">
-                      <span className="font-display text-xl font-light text-bone">{m.name}</span>
-                      <span className="text-xs font-light leading-relaxed text-bone/50">
+                      <span className="font-display text-xl text-bone">{m.name}</span>
+                      <span className="text-ui text-ash">
                         {off ? "Needs the AI, which isn't switched on here yet." : m.blurb}
                       </span>
                     </span>
@@ -209,7 +205,7 @@ export default function CurateDialog({
               >
                 {phase === "asking" ? "The curator is walking the room…" : "Propose a hang"}
               </button>
-              <p className="text-[0.75rem] font-light leading-relaxed text-bone/40">
+              <p className="text-note leading-relaxed text-stone">
                 The curator works up to 5 times a day. An outside AI service reads titles, years, tags and colours (not the images) and keeps
                 nothing. {mode === "theme" ? "It also does the grouping." : "The order itself is worked out here."}
               </p>
@@ -231,16 +227,15 @@ export default function CurateDialog({
           </div>
         ) : proposal ? (
           <>
-            <div className="flex flex-1 flex-col gap-8 px-6 py-8 md:px-8">
-              <div className="flex flex-col gap-3 rounded-sm border border-bone/10 bg-[#141210]/60 p-4">
+            <div className="flex flex-1 flex-col gap-7 px-5 py-6 md:px-8">
+              <div className="flex flex-col gap-3 rounded-md border border-bone/12 bg-plaque p-4">
                 {before.length ? <Strip label="Before" ids={before} byId={byId} /> : null}
-                {before.length ? <div className="gilt-rule ml-16 w-10 opacity-60" /> : null}
                 <Strip label="After" ids={proposal.slots.map((s) => s.artwork_id)} byId={byId} />
               </div>
 
-              {proposal.notice ? <p className="text-xs font-light leading-relaxed text-bone/55">{proposal.notice}</p> : null}
+              {proposal.notice ? <p className="text-note leading-relaxed text-ash">{proposal.notice}</p> : null}
               {unchanged ? (
-                <p className="text-xs font-light leading-relaxed text-bone/55">
+                <p className="text-note leading-relaxed text-ash">
                   The room already runs this way, so the order stays; {newNotes ? "the notes are new." : "nothing would change."}
                 </p>
               ) : null}
@@ -252,25 +247,25 @@ export default function CurateDialog({
                   const note = s.note ?? notes[s.artwork_id] ?? null;
                   return (
                     <li key={s.artwork_id} className="grid grid-cols-[2rem_3.5rem_1fr] gap-x-4 border-b border-bone/10 py-4 last:border-b-0">
-                      <span className="pt-1 font-display text-lg font-light text-gilt">{two(i + 1)}</span>
+                      <span className="pt-1 font-display text-lg text-gilt">{two(i + 1)}</span>
                       <span className="h-14 w-14 overflow-hidden rounded-[2px] bg-charcoal">
                         {a ? <Thumb src={a.thumb_url ?? a.image_url} alt="" className="h-full w-full object-cover" /> : null}
                       </span>
                       <span className="flex min-w-0 flex-col gap-1.5">
                         <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                          <span className="truncate text-sm font-light text-bone">{a?.title || "Untitled"}</span>
-                          {a?.year ? <span className="text-xs font-light text-bone/40">{a.year}</span> : null}
-                          <span className="text-[0.75rem] uppercase tracking-[0.25em] text-bone/35">
+                          <span className="truncate text-ui text-bone">{a?.title || "Untitled"}</span>
+                          {a?.year ? <span className="text-note text-stone">{a.year}</span> : null}
+                          <span className="text-ui text-stone">
                             {was === undefined ? "New here" : was === i + 1 ? "Stays" : `Was ${two(was)}`}
                           </span>
                         </span>
                         {s.theme ? (
-                          <span className="self-start rounded-full border border-gilt/35 px-2 py-0.5 text-[0.75rem] uppercase tracking-[0.22em] text-gilt">
+                          <span className="self-start rounded-full bg-gilt/15 px-2.5 py-0.5 text-note font-medium text-gilt-bright">
                             {s.theme}
                           </span>
                         ) : null}
                         {note ? (
-                          <span className={`text-[0.8125rem] font-light italic leading-relaxed ${s.note ? "text-bone/75" : "text-bone/40"}`}>
+                          <span className={`text-note italic leading-relaxed ${s.note ? "text-bone/75" : "text-stone"}`}>
                             {note}
                             {s.note ? null : <span className="not-italic"> (current note, kept)</span>}
                           </span>
@@ -282,10 +277,10 @@ export default function CurateDialog({
               </ol>
             </div>
 
-            <div className="sticky bottom-0 flex flex-col gap-3 border-t border-bone/10 bg-[#0e0d0c]/95 px-6 py-4 backdrop-blur md:px-8">
+            <div className="sticky bottom-0 flex flex-col gap-3 border-t border-bone/10 bg-[#0e0d0c] px-5 py-4 md:px-8">
               {error ? <FormNotice>{error}</FormNotice> : null}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-[0.75rem] font-light text-bone/40">
+                <p className="text-note text-stone">
                   {proposal.left !== null ? `The curator can work ${proposal.left} more ${proposal.left === 1 ? "time" : "times"} today.` : ""}
                 </p>
                 <div className="flex items-center gap-3">

@@ -5,17 +5,29 @@
  */
 export const SECTIONS = [
   { id: "welcome", label: "Welcome" },
-  { id: "space", label: "The Space" },
+  { id: "space", label: "The space" },
   { id: "exhibitions", label: "Exhibitions" },
-  { id: "work", label: "The Work" },
-  { id: "curator", label: "The Curator" },
-  { id: "store", label: "The Store" },
+  { id: "work", label: "The work" },
+  { id: "curator", label: "The curator" },
+  { id: "store", label: "The store" },
   { id: "membership", label: "Membership" },
-  { id: "doors", label: "The Doors Are Open" },
+  { id: "doors", label: "The doors are open" },
 ] as const;
 
 export type SectionId = (typeof SECTIONS)[number]["id"];
 export const SECTION_COUNT = SECTIONS.length;
+
+/**
+ * How a room's panel uses its scroll range, in screens of scroll: it starts `lead`
+ * early, rises in, holds while the camera crosses the room, and dissolves. A long
+ * hold means a quick wheel flick still comes to rest on readable text.
+ */
+export const PANEL = { lead: 0.4, reveal: 0.25, hold: 0.5, leave: 0.25 };
+
+/** Scroll progress (0..1) at the middle of a room's hold, where links stop and the camera has its framed view. */
+export function restingPoint(index: number) {
+  return (index - PANEL.lead + PANEL.reveal + PANEL.hold / 2) / (SECTION_COUNT - 1);
+}
 
 export function sectionIndex(id: string) {
   return SECTIONS.findIndex((s) => s.id === id);

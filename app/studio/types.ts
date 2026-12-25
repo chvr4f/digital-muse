@@ -44,6 +44,16 @@ export const SORTS = [
 export type Sort = (typeof SORTS)[number]["value"];
 export const isSort = (value: string): value is Sort => SORTS.some((s) => s.value === value);
 
+/** What the filters over the library narrow it to (`?show=`). */
+export const SHOWS = [
+  { value: "all", label: "All" },
+  { value: "unhung", label: "Not hung" },
+  { value: "unlabelled", label: "Needs a title or size" },
+  { value: "sale", label: "For sale" },
+] as const;
+export type Show = (typeof SHOWS)[number]["value"];
+export const isShow = (value: string): value is Show => SHOWS.some((s) => s.value === value);
+
 export const ROOM_COLUMNS = "id, name, order_index, style, size, intro, opens_on, closes_on, keep_after" as const;
 export type StudioRoom = Pick<
   Tables["rooms"]["Row"],

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import AudioGuide, { type Recording } from "./AudioGuide";
+import Icon from "./Icon";
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])';
 
@@ -12,7 +13,7 @@ export type ViewerPiece = {
   key: string | number;
   src: string;
   title: string;
-  /** The line above the title, e.g. "Rosa Ortega — 2021". */
+  /** The line under the title, e.g. "Rosa Ortega, 2021". */
   kicker: string;
   medium?: string | null;
   /** The curator's note for the piece in this room, above the artist's story. */
@@ -106,9 +107,9 @@ export default function ArtworkViewer({ piece, onClose }: { piece: ViewerPiece |
           <button
             onClick={onClose}
             aria-label="Close"
-            className="absolute right-6 top-6 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-bone/20 text-bone/70 transition-all duration-300 hover:border-gilt/60 hover:text-gilt md:right-10 md:top-10"
+            className="absolute right-4 top-4 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-bone/8 text-bone transition-colors duration-300 hover:bg-bone/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gilt md:right-8 md:top-8"
           >
-            ✕
+            <Icon name="close" />
           </button>
 
           {/* scrolls when stacked (narrow screens); the inner column centres without clipping the top. A click
@@ -142,27 +143,22 @@ export default function ArtworkViewer({ piece, onClose }: { piece: ViewerPiece |
                 onClick={(e) => e.stopPropagation()}
                 className="w-full max-w-xl min-[900px]:max-h-[80vh] min-[900px]:w-[clamp(320px,30vw,28rem)] min-[900px]:shrink-0 min-[900px]:overflow-y-auto min-[900px]:overscroll-contain"
               >
-                <p className="museum-label mb-5">{piece.kicker}</p>
-                <h3 id={titleId} className="headline break-words text-4xl text-bone md:text-5xl">
+                <h3 id={titleId} className="headline break-words text-[2.5rem] text-bone md:text-[3.25rem]">
                   {piece.title}
                 </h3>
-                {piece.medium ? (
-                  <p className="mt-3 text-xs uppercase tracking-[0.2em] text-bone/70">{piece.medium}</p>
-                ) : null}
-                <div className="gilt-rule my-7 w-20" />
-                {piece.audio ? <AudioGuide recording={piece.audio} title={piece.title} startNow={piece.listening} className="mb-7" /> : null}
+                <p className="mt-3 font-display text-xl text-gilt-bright lining-nums">{piece.kicker}</p>
+                {piece.medium ? <p className="mt-2 text-copy text-ash">{piece.medium}</p> : null}
+                {piece.audio ? <AudioGuide recording={piece.audio} title={piece.title} startNow={piece.listening} className="mt-7" /> : null}
                 {piece.note ? (
-                  <div className="mb-7">
-                    <p className="mb-2 text-xs uppercase tracking-[0.2em] text-bone/70">Curator&apos;s note</p>
-                    <p className="font-display text-lg font-light italic leading-relaxed text-bone/90">{piece.note}</p>
+                  <div className="mt-7">
+                    <p className="mb-1.5 text-ui font-medium text-ash">Curator&apos;s note</p>
+                    <p className="font-display text-xl leading-relaxed text-bone">{piece.note}</p>
                   </div>
                 ) : null}
                 {piece.story ? (
-                  <p className="whitespace-pre-line break-words text-[0.9375rem] leading-[1.75] text-bone/85 md:text-base">
-                    {piece.story}
-                  </p>
+                  <p className="mt-7 whitespace-pre-line break-words text-base leading-[1.75] text-ash">{piece.story}</p>
                 ) : null}
-                {piece.actions ? <div className="mt-9 flex flex-wrap items-center gap-x-5 gap-y-3">{piece.actions}</div> : null}
+                {piece.actions ? <div className="mt-8 flex flex-wrap items-center gap-3">{piece.actions}</div> : null}
               </motion.div>
             </div>
           </div>

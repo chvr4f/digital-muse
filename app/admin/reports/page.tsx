@@ -9,7 +9,7 @@ import { getReportQueue, requireAdmin } from "../data";
 export const metadata: Metadata = { title: "Reports" };
 
 const tab =
-  "-mb-px border-b pb-2 text-[0.625rem] uppercase tracking-[0.3em] transition-colors aria-[current=page]:border-gilt aria-[current=page]:text-gilt";
+  "-mb-px border-b pb-2 text-ui font-medium transition-colors aria-[current=page]:border-gilt aria-[current=page]:text-gilt";
 
 /**
  * Muse's moderators read what visitors reported, one row per reported thing, and
@@ -25,7 +25,6 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
   return (
     <div className="flex flex-col gap-10">
       <PageHeader
-        label="Moderation"
         title="Reports"
         lede={
           open
@@ -38,14 +37,14 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
         <Link
           href="/admin/reports"
           aria-current={open ? "page" : undefined}
-          className={`${tab} border-transparent text-bone/50 hover:text-bone`}
+          className={`${tab} border-transparent text-stone hover:text-bone`}
         >
           Open
         </Link>
         <Link
           href="/admin/reports?show=resolved"
           aria-current={open ? undefined : "page"}
-          className={`${tab} border-transparent text-bone/50 hover:text-bone`}
+          className={`${tab} border-transparent text-stone hover:text-bone`}
         >
           Resolved
         </Link>

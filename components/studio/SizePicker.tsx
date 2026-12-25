@@ -22,7 +22,7 @@ export default function SizePicker({
   return (
     <fieldset disabled={busy} className="flex flex-col gap-2">
       <legend className={`${fieldLabel} mb-2`}>Room size</legend>
-      <div className="flex gap-2">
+      <div className="grid grid-cols-3 gap-2">
         {ROOM_SIZES.map((r) => {
           const full = r.slots.length < hung;
           const on = r.id === value;
@@ -30,8 +30,8 @@ export default function SizePicker({
             <label
               key={r.id}
               title={full ? `${hung} pieces hang here; a ${r.name.toLowerCase()} takes ${r.slots.length}.` : r.blurb}
-              className={`flex items-center gap-3 rounded-sm border px-3 py-2 transition-colors has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gilt ${
-                on ? "border-gilt/60 bg-gilt/[0.06]" : full ? "cursor-not-allowed border-bone/10 opacity-40" : "cursor-pointer border-bone/15 hover:border-bone/35"
+              className={`flex min-h-11 items-center gap-2.5 rounded-md border px-3 py-1.5 transition-colors has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-gilt ${
+                on ? "border-gilt bg-gilt/10" : full ? "cursor-not-allowed border-bone/10 opacity-40" : "cursor-pointer border-bone/20 hover:border-bone/40"
               }`}
             >
               <input
@@ -43,18 +43,18 @@ export default function SizePicker({
                 onChange={() => onChange(r.id)}
                 className="sr-only"
               />
-              <svg viewBox={`0 0 ${deepest} ${deepest}`} className="h-6 w-6 shrink-0" aria-hidden>
+              <svg viewBox={`0 0 ${deepest} ${deepest}`} className="h-6 w-6 shrink-0 max-sm:hidden" aria-hidden>
                 <path
                   d={`M${deepest / 2 - r.doorWidth / 2} ${deepest / 2 + r.depth / 2}H${deepest / 2 - r.width / 2}V${deepest / 2 - r.depth / 2}H${deepest / 2 + r.width / 2}V${deepest / 2 + r.depth / 2}H${deepest / 2 + r.doorWidth / 2}`}
                   fill="none"
                   stroke="currentColor"
                   strokeWidth={1.3}
-                  className={on ? "text-gilt" : "text-bone/50"}
+                  className={on ? "text-gilt" : "text-stone"}
                 />
               </svg>
-              <span className="flex flex-col">
-                <span className={`text-[0.8125rem] font-light ${on ? "text-gilt" : "text-bone/80"}`}>{r.name}</span>
-                <span className="whitespace-nowrap text-[0.75rem] font-light text-bone/45 lining-nums">{r.slots.length} places</span>
+              <span className="flex flex-col leading-tight">
+                <span className={`text-ui font-medium leading-tight ${on ? "text-gilt-bright" : "text-bone"}`}>{r.name}</span>
+                <span className="whitespace-nowrap text-note leading-tight text-stone lining-nums">{r.slots.length} places</span>
               </span>
             </label>
           );

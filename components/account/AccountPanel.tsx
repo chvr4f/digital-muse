@@ -15,9 +15,9 @@ const LOST = "Something went wrong on the way. Check your connection and try aga
 function Row({ label, children, action }: { label: string; children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col gap-3 border-t border-bone/10 py-5 first:border-0 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
-      <div className="flex min-w-0 flex-col gap-1.5">
-        <span className="text-[0.75rem] uppercase tracking-[0.35em] text-bone/45">{label}</span>
-        <span className="break-words text-sm font-light leading-relaxed text-bone/80">{children}</span>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="text-ui font-medium text-bone">{label}</span>
+        <span className="break-words text-ui text-ash">{children}</span>
       </div>
       {action ? <div className="flex shrink-0 items-center gap-5">{action}</div> : null}
     </div>
@@ -144,7 +144,7 @@ export default function AccountPanel({
           }
         >
           {email}
-          {hasPassword ? null : <span className="block text-xs text-bone/50">With your Google account.</span>}
+          {hasPassword ? null : <span className="block text-note text-stone">With your Google account.</span>}
         </Row>
         <Row
           label="Password"
@@ -199,9 +199,9 @@ export default function AccountPanel({
               return result;
             }, "Name saved.");
           }}
-          className="flex flex-col gap-7 p-7 md:p-9"
+          className="flex flex-col gap-5 p-6 md:p-8"
         >
-          <h2 className="font-display text-3xl font-light text-bone">Your name</h2>
+          <h2 className="font-display text-[1.875rem] leading-tight text-bone">Your name</h2>
           <Field
             label="Name"
             name="name"
@@ -226,10 +226,10 @@ export default function AccountPanel({
               `Almost there: we've sent a link to ${email} and one to ${typed.email.trim().toLowerCase()}. Open both, and you'll sign in with the new address.`,
             );
           }}
-          className="flex flex-col gap-7 p-7 md:p-9"
+          className="flex flex-col gap-5 p-6 md:p-8"
         >
-          <h2 className="font-display text-3xl font-light text-bone">A new address</h2>
-          <p className="text-sm font-light leading-relaxed text-bone/60">
+          <h2 className="font-display text-[1.875rem] leading-tight text-bone">A new address</h2>
+          <p className="text-copy leading-relaxed text-ash">
             We&apos;ll send a link to your old address and one to the new one. Nothing changes until you&apos;ve opened both.
           </p>
           <Field label="New email" name="email" type="email" autoComplete="email" inputMode="email" error={errors.email} />
@@ -246,9 +246,9 @@ export default function AccountPanel({
             const typed = values(e);
             void run(() => changePassword(typed), "Password changed. Your other devices have been signed out.");
           }}
-          className="flex flex-col gap-7 p-7 md:p-9"
+          className="flex flex-col gap-5 p-6 md:p-8"
         >
-          <h2 className="font-display text-3xl font-light text-bone">A new password</h2>
+          <h2 className="font-display text-[1.875rem] leading-tight text-bone">A new password</h2>
           <input type="text" name="username" autoComplete="username" value={email} readOnly hidden />
           <Field label="Current password" name="current" type="password" autoComplete="current-password" error={errors.current} />
           <Field
@@ -267,7 +267,7 @@ export default function AccountPanel({
               setSheet(null);
               void sendLink();
             }}
-            className="self-start text-xs font-light text-bone/55 underline decoration-bone/20 underline-offset-4 transition-colors hover:text-gilt"
+            className="self-start text-note text-ash underline decoration-bone/20 underline-offset-4 transition-colors hover:text-gilt"
           >
             Forgotten it? Email me a link
           </button>
@@ -283,10 +283,10 @@ export default function AccountPanel({
             // on success the server sends the browser on to /login
             void run(() => deleteAccount(typed));
           }}
-          className="flex flex-col gap-7 p-7 md:p-9"
+          className="flex flex-col gap-5 p-6 md:p-8"
         >
-          <h2 className="font-display text-3xl font-light text-bone">Close your account?</h2>
-          <div className="flex flex-col gap-3 text-sm font-light leading-relaxed text-bone/60">
+          <h2 className="font-display text-[1.875rem] leading-tight text-bone">Close your account?</h2>
+          <div className="flex flex-col gap-3 text-copy leading-relaxed text-ash">
             <p>
               {artist
                 ? "Your museum closes at once. Your pieces, rooms, guestbook and followers are deleted, and nobody can bring them back, us included."
@@ -320,7 +320,7 @@ export default function AccountPanel({
             <button
               type="submit"
               disabled={busy}
-              className="btn-compact inline-flex items-center rounded-full border border-ember/60 bg-ember/10 uppercase text-ember transition-colors hover:bg-ember/20 disabled:opacity-60"
+              className="btn-danger btn-compact disabled:opacity-60"
             >
               {busy ? "Closing…" : "Close it for good"}
             </button>

@@ -7,9 +7,9 @@ export default function Loading() {
         <div className="h-10 w-full max-w-sm rounded-sm bg-bone/8" />
         <div className="h-3 w-full max-w-md rounded-full bg-bone/6" />
       </div>
-      <div className="h-32 rounded-sm border border-gilt/15 bg-[#141210]/40" />
+      <div className="h-32 rounded-md border border-gilt/15 bg-plaque" />
       {[0, 1, 2].map((panel) => (
-        <div key={panel} className="flex flex-col gap-6 rounded-sm border border-bone/10 bg-[#141210]/40 p-6 md:p-8">
+        <div key={panel} className="flex flex-col gap-6 rounded-md border border-bone/12 bg-plaque p-6 md:p-8">
           <div className="h-6 w-40 rounded-sm bg-bone/8" />
           {[0, 1].map((row) => (
             <div key={row} className="flex items-center gap-3">

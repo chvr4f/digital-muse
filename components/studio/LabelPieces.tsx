@@ -90,7 +90,7 @@ function LabelForm({
           {...extra}
         />
         {errors[key] ? (
-          <p id={`${id}-error`} className="text-xs font-light text-ember">
+          <p id={`${id}-error`} className="text-note text-ember">
             {errors[key]}
           </p>
         ) : null}
@@ -100,8 +100,8 @@ function LabelForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-1 flex-col">
-      <div className="flex flex-1 flex-col gap-7 px-6 py-7 md:px-8">
-        <div className="flex justify-center rounded-sm bg-charcoal p-4">
+      <div className="flex flex-1 flex-col gap-6 px-5 py-6 md:px-8">
+        <div className="flex justify-center rounded-md bg-charcoal p-5">
           <Thumb
             src={piece.thumb_url ?? piece.image_url}
             alt={draft.title.trim() || "The piece to label"}
@@ -113,34 +113,34 @@ function LabelForm({
         {ai ? (
           <div className="flex flex-col gap-1.5">
             <LabelSuggest artworkId={piece.id} pieceName={name} onUse={takeSuggestion} />
-            <p className="text-xs font-light text-bone/45">{SUGGEST_PRIVACY} What you use goes into the form.</p>
+            <p className="text-note text-stone">{SUGGEST_PRIVACY} What you use goes into the form.</p>
           </div>
         ) : null}
 
         {field("title", "Title", { placeholder: "Untitled", maxLength: 200, autoFocus: !ai })}
-        <div className="grid grid-cols-[6rem_1fr] gap-6">
+        <div className="grid grid-cols-[6.5rem_1fr] gap-4">
           {field("year", "Year", { placeholder: "2024", inputMode: "numeric", maxLength: 4 })}
           {field("medium", "Medium", { placeholder: "Oil on linen", maxLength: 120 })}
         </div>
         <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-6">
+          <div className="grid grid-cols-2 gap-4">
             {field("width_cm", `Width (${units})`, { placeholder: units === "in" ? "31.5" : "80", inputMode: "decimal" })}
             {field("height_cm", `Height (${units})`, { placeholder: units === "in" ? "23.6" : "60", inputMode: "decimal" })}
           </div>
-          <p className="text-xs font-light text-bone/55">Add the size and the piece hangs at its real scale.</p>
+          <p className="text-note text-ash">Add the size and the piece hangs at its real scale.</p>
         </div>
         {tags.length ? (
-          <p className="text-xs font-light text-bone/55">
+          <p className="text-note text-ash">
             <span className={`${fieldLabel} mr-3`}>Tags</span>
             {tags.join(", ")}
           </p>
         ) : null}
       </div>
 
-      <div className="sticky bottom-0 flex flex-col gap-4 border-t border-bone/10 bg-[#0e0d0c]/95 px-6 py-4 backdrop-blur md:px-8">
+      <div className="sticky bottom-0 flex flex-col gap-4 border-t border-bone/10 bg-[#0e0d0c] px-5 py-4 md:px-8">
         {formError ? <FormNotice>{formError}</FormNotice> : null}
         <div className="flex items-center justify-between gap-3">
-          <button type="button" onClick={() => onDone(null)} disabled={saving} className={`${textButton} text-bone/60`}>
+          <button type="button" onClick={() => onDone(null)} disabled={saving} className={`${textButton} text-ash`}>
             {last ? "Skip" : "Skip this one"}
           </button>
           <button type="submit" disabled={saving} className="btn-primary btn-compact disabled:opacity-60">
@@ -188,18 +188,12 @@ export default function LabelPieces({
 
   return (
     <div className="flex min-h-full flex-col">
-      <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-bone/10 bg-[#0e0d0c]/95 px-6 py-4 backdrop-blur md:px-8">
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="museum-label">
-            Label your pieces
-            {pieces.length > 1 ? (
-              <span className="text-bone/55 lining-nums">
-                {" "}
-                · {at + 1} of {pieces.length}
-              </span>
-            ) : null}
+      <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-bone/10 bg-[#0e0d0c] py-3 pl-5 pr-3 md:pl-8 md:pr-5">
+        <div className="min-w-0">
+          <h2 className="font-display text-[1.625rem] leading-tight text-bone">Label your pieces</h2>
+          <p className="text-note text-ash lining-nums">
+            {pieces.length > 1 ? `${at + 1} of ${pieces.length}. ` : ""}It&apos;s what visitors read beside the work.
           </p>
-          <h2 className="font-display text-2xl font-light text-bone">What visitors read beside it</h2>
         </div>
         <CloseButton onClick={() => onClose(saved)} label="Close: label the rest later" />
       </div>

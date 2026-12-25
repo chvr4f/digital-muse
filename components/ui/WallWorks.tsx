@@ -20,11 +20,8 @@ export default function WallWorks() {
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Works on this wall" variant="drawer" className="overscroll-contain">
         <div data-lenis-prevent className="flex flex-col">
-          <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-bone/10 bg-[#0e0d0c] px-6 py-5">
-            <div>
-              <p className="museum-label">The Work</p>
-              <h2 className="mt-2 font-display text-2xl font-light text-bone">On this wall</h2>
-            </div>
+          <div className="sticky top-0 z-10 flex items-center justify-between gap-4 border-b border-bone/10 bg-[#0e0d0c] px-6 py-5">
+            <h2 className="font-display text-[1.75rem] leading-tight text-bone">On this wall</h2>
             <CloseButton onClick={() => setOpen(false)} />
           </div>
           <ul className="flex flex-col gap-1 p-4">
@@ -43,11 +40,11 @@ export default function WallWorks() {
                   >
                     <span className="h-16 w-16 shrink-0 overflow-hidden rounded-[2px] bg-charcoal">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={imageUrl(work.file)} alt="" loading="lazy" className="h-full w-full object-cover" />
+                      <img src={imageUrl(work.file)} alt="" loading="lazy" className="h-full w-full object-contain p-1" />
                     </span>
                     <span className="min-w-0">
                       <span className="block font-display text-lg leading-snug text-bone">{work.title}</span>
-                      <span className="block text-sm text-bone/70">{[work.artist, work.year].filter(Boolean).join(", ")}</span>
+                      <span className="block text-ui text-ash">{[work.artist, work.year].filter(Boolean).join(", ")}</span>
                     </span>
                   </button>
                 </li>

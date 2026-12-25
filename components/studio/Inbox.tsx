@@ -109,29 +109,29 @@ export default function Inbox({
                     <Initial name={e.name} src={null} size="h-9 w-9" />
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className={`text-sm transition-colors group-hover:text-bone ${e.status === "new" ? "text-bone" : "font-light text-bone/75"}`}>
+                        <span className={`text-ui transition-colors group-hover:text-bone ${e.status === "new" ? "text-bone" : "text-bone/75"}`}>
                           {e.name}
                         </span>
                         {e.status === "new" ? <Badge tone="open">New</Badge> : e.status === "answered" ? <Badge tone="muted">Answered</Badge> : null}
                       </span>
-                      <span className="mt-1 block text-[0.8125rem] font-light text-bone/55">
+                      <span className="mt-1 block text-note text-ash">
                         {e.about}
                       </span>
-                      {isOpen ? null : <span className="mt-1 block truncate text-[0.8125rem] font-light text-bone/40">{e.message}</span>}
+                      {isOpen ? null : <span className="mt-1 block truncate text-note text-stone">{e.message}</span>}
                     </span>
                     <time
                       dateTime={e.created_at}
                       title={fullDate(e.created_at)}
                       suppressHydrationWarning
-                      className="shrink-0 pt-0.5 text-[0.75rem] font-light text-bone/40"
+                      className="shrink-0 pt-0.5 text-note text-stone"
                     >
                       {relativeDate(e.created_at)}
                     </time>
                   </button>
                 </h2>
                 <div id={`letter-${e.id}`} hidden={!isOpen} className="pb-7 sm:pl-13">
-                  <p className="max-w-2xl whitespace-pre-line break-words text-[0.9375rem] font-light leading-relaxed text-bone/85">{e.message}</p>
-                  <p className="mt-4 text-[0.8125rem] font-light text-bone/50">
+                  <p className="max-w-2xl whitespace-pre-line break-words text-copy leading-relaxed text-bone/85">{e.message}</p>
+                  <p className="mt-4 text-note text-stone">
                     From <span className="select-all break-all text-bone/75">{e.email}</span>
                     {e.aside ? <> · {e.aside}</> : null}
                   </p>
@@ -163,7 +163,7 @@ export default function Inbox({
           })}
         </ol>
       ) : (
-        <p className="border-t border-bone/10 pt-5 text-sm font-light text-bone/50">
+        <p className="border-t border-bone/10 pt-5 text-ui text-stone">
           {archive ? "Nothing left in the archive." : "All answered. The inbox is empty."}
         </p>
       )}

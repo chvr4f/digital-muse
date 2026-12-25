@@ -35,7 +35,7 @@ export default function VisitorsChart({ columns, what, unit }: { columns: Column
   return (
     <figure className="flex flex-col gap-4">
       <div className="grid grid-cols-[auto_1fr] gap-x-3">
-        <div aria-hidden className="relative h-48 w-6 text-right text-[0.75rem] text-bone/40 tabular-nums lining-nums">
+        <div aria-hidden className="relative h-48 w-6 text-right text-note text-stone tabular-nums lining-nums">
           {lines.map((n) => (
             <span key={n} className="absolute right-0 translate-y-1/2 leading-none" style={{ bottom: `${(n / top) * 100}%` }}>
               {n}
@@ -77,7 +77,7 @@ export default function VisitorsChart({ columns, what, unit }: { columns: Column
           {columns[peak].value && at === null ? (
             <span
               aria-hidden
-              className="absolute mb-1 -translate-x-1/2 bg-[#12100e] px-1 text-xs leading-none text-bone/80 lining-nums"
+              className="absolute mb-1 -translate-x-1/2 bg-[#12100e] px-1 text-note leading-none text-bone/80 lining-nums"
               style={{ left: `${centre(peak)}%`, bottom: `${(columns[peak].value / top) * 100}%` }}
             >
               {columns[peak].value}
@@ -94,15 +94,15 @@ export default function VisitorsChart({ columns, what, unit }: { columns: Column
                 bottom: `calc(${(picked.value / top) * 100}% + 0.5rem)`,
               }}
             >
-              <strong className="text-sm font-medium text-bone lining-nums">
+              <strong className="text-ui font-medium text-bone lining-nums">
                 {picked.value} {picked.value === 1 ? "visitor" : "visitors"}
               </strong>
-              <span className="text-xs font-light text-bone/60 lining-nums">{picked.name}</span>
+              <span className="text-note text-ash lining-nums">{picked.name}</span>
             </span>
           ) : null}
         </div>
         <span />
-        <div aria-hidden className="relative mt-2 h-4 text-[0.75rem] text-bone/40 lining-nums">
+        <div aria-hidden className="relative mt-2 h-4 text-note text-stone lining-nums">
           {marks.map((i) => (
             <span
               key={i}
@@ -117,8 +117,8 @@ export default function VisitorsChart({ columns, what, unit }: { columns: Column
       <p aria-live="polite" className="sr-only">
         {picked ? `${picked.name}: ${picked.value}` : ""}
       </p>
-      <details className="group text-sm font-light text-bone/60">
-        <summary className="inline-block cursor-pointer py-2 text-[0.75rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone">
+      <details className="group text-ui text-ash">
+        <summary className="inline-block cursor-pointer py-2 text-ui font-medium text-gilt transition-colors hover:text-bone">
           <span className="group-open:hidden">Show as a table</span>
           <span className="hidden group-open:inline">Hide the table</span>
         </summary>
@@ -134,7 +134,7 @@ export default function VisitorsChart({ columns, what, unit }: { columns: Column
             <tbody>
               {[...columns].reverse().map((c) => (
                 <tr key={c.key} className="border-b border-bone/8">
-                  <th scope="row" className="py-2 font-light">
+                  <th scope="row" className="py-2">
                     {c.name}
                   </th>
                   <td className="py-2 text-right tabular-nums text-bone/85">{c.value}</td>

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEv
 import { AnimatePresence, motion } from "framer-motion";
 import { addArtwork } from "@/app/onboarding/actions";
 import { deleteArtworks } from "@/app/studio/actions";
-import { SORTS, type Sort, type StudioArtwork, type StudioMember } from "@/app/studio/types";
+import { SHOWS, SORTS, type Show, type Sort, type StudioArtwork, type StudioMember } from "@/app/studio/types";
 import type { Currency } from "@/lib/money";
 import { artworkLimitMessage } from "@/lib/plans";
 import { needsSize, needsTitle } from "@/lib/readiness";
@@ -16,17 +16,20 @@ import Confirm from "./Confirm";
 import LabelPieces from "./LabelPieces";
 import Dialog from "@/components/ui/Dialog";
 import AdmireMark from "@/components/museum/AdmireMark";
+import Icon from "@/components/ui/Icon";
 import { useUpgrade } from "./Upgrade";
 import { Badge, EmptyState, PageHeader, ProgressLine, Thumb, fieldLabel, inputClass, selectClass, textButton } from "./ui";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif";
 type View = "grid" | "list";
 
+
 export type LibraryInitial = {
   q: string;
   tag: string;
   view: View;
   sort: Sort;
+  show: Show;
   edit: string | null;
   upload: boolean;
   /** Open the label step for the pieces visitors see without a title or size (from the checklist). */
@@ -46,13 +49,18 @@ const ORDER: Record<Sort, (a: StudioArtwork, b: StudioArtwork) => number> = {
 
 const admireText = (n: number) => `${n} ${n === 1 ? "admire" : "admires"}`;
 
+const chip = (on: boolean) =>
+  `flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-ui font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gilt lg:min-h-9 ${
+    on ? "bg-bone text-ink" : "bg-bone/6 text-ash hover:bg-bone/11 hover:text-bone"
+  }`;
+
 const isImage = (file: File) => file.type.startsWith("image/") || /\.(heic|heif|avif)$/i.test(file.name);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const hasDetails = (a: StudioArtwork) => Boolean(a.year || a.medium);
 
 function meta(a: StudioArtwork) {
-  return [a.year, a.medium].filter(Boolean).join(" · ") || "No details yet";
+  return [a.year, a.medium].filter(Boolean).join(", ") || "No details yet";
 }
 
 /** Under this many pieces a search box and filters are only in the way: everything is on screen. */
@@ -85,9 +93,9 @@ function fromUpload(a: Awaited<ReturnType<typeof addArtwork>> & { ok: true }): S
     created_at: new Date().toISOString(),
     admire_count: 0,
     is_hidden: false,
-  audio_url: null,
-  audio_seconds: null,
-  transcript: null,
+    audio_url: null,
+    audio_seconds: null,
+    transcript: null,
   };
 }
 
@@ -118,6 +126,7 @@ export default function ArtworkLibrary({
   const [tag, setTag] = useState(initial.tag);
   const [view, setView] = useState<View>(initial.view);
   const [sort, setSort] = useState<Sort>(initial.sort);
+  const [show, setShow] = useState<Show>(initial.show);
   const [editing, setEditing] = useState<string | null>(
     initial.edit && artworks.some((a) => a.id === initial.edit) ? initial.edit : null,
   );
@@ -184,11 +193,12 @@ export default function ArtworkLibrary({
     if (tag) params.set("tag", tag);
     if (view === "list") params.set("view", "list");
     if (sort !== "newest") params.set("sort", sort);
+    if (show !== "all") params.set("show", show);
     if (editing) params.set("edit", editing);
     const search = params.toString();
     // null state, as the docs show: passing Next's own state makes the router skip the sync and restore the old URL later
     window.history.replaceState(null, "", search ? `?${search}` : window.location.pathname);
-  }, [q, tag, view, sort, editing]);
+  }, [q, tag, view, sort, show, editing]);
 
   const allTags = useMemo(() => {
     const counts = new Map<string, number>();
@@ -196,10 +206,21 @@ export default function ArtworkLibrary({
     return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t]) => t);
   }, [list]);
 
+  const fits: Record<Show, (a: StudioArtwork) => boolean> = {
+    all: () => true,
+    unhung: (a) => !hungIn[a.id]?.length,
+    unlabelled,
+    sale: (a) => a.for_sale && !a.sold_at,
+  };
+  // only the filters that would leave something out, and something in (the one in use always stays)
+  const shows = SHOWS.map(({ value: id, label }) => ({ id, label, n: list.filter(fits[id]).length })).filter(
+    ({ id, n }) => id === "all" || id === show || (n > 0 && n < list.length),
+  );
   const needle = q.trim().toLowerCase();
   const shown = list
     .filter(
       (a) =>
+        fits[show](a) &&
         (!tag || a.tags.includes(tag)) &&
         (!needle || [a.title, a.medium, a.year?.toString(), ...a.tags].some((v) => v?.toLowerCase().includes(needle))),
     )
@@ -320,14 +341,19 @@ export default function ArtworkLibrary({
       onDragOver={(e) => isFileDrag(e) && e.preventDefault()}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
-      className="relative flex flex-col gap-8"
+      className="relative flex flex-col gap-7"
     >
       <PageHeader
-        label="Studio · Artworks"
         title="Artworks"
-        lede={`${plural(list.length, "piece")} in your collection${limit === null ? "" : `, of ${limit} on your plan`}. Drag images anywhere on this page to add more.`}
+        lede={
+          <>
+            {`${plural(list.length, "piece")} in your collection${limit === null ? "" : `, of ${limit} on your plan`}. `}
+            <span className="max-md:hidden">Drag images anywhere on this page to add more.</span>
+          </>
+        }
         actions={
           <button type="button" onClick={chooseFiles} className="btn-primary btn-compact">
+            <Icon name="upload" className="h-4 w-4" />
             Upload
           </button>
         }
@@ -345,9 +371,9 @@ export default function ArtworkLibrary({
       />
 
       {showDrop && list.length > 0 ? (
-        <div className="flex flex-col items-center gap-4 rounded-sm border border-dashed border-gilt/40 bg-gilt/[0.03] px-6 py-10 text-center">
-          <p className="font-display text-2xl font-light text-bone">Drag your pieces here</p>
-          <p className="text-xs font-light text-bone/50">JPEG, PNG, WebP or HEIC · resized to 2400 px in your browser</p>
+        <div className="flex flex-col items-center gap-4 rounded-md border border-dashed border-gilt/50 bg-gilt/[0.05] px-6 py-10 text-center">
+          <p className="font-display text-2xl text-bone">Drag your pieces here</p>
+          <p className="text-note text-stone">JPEG, PNG, WebP or HEIC, resized to 2400 px in your browser</p>
           <div className="flex items-center gap-5">
             <button type="button" onClick={chooseFiles} className="btn-ghost btn-compact">
               Choose files
@@ -386,78 +412,80 @@ export default function ArtworkLibrary({
       ) : (
         <>
           {/* toolbar */}
-          <div className="flex flex-col gap-5 border-b border-bone/10 pb-5 md:flex-row md:items-end md:justify-between">
-            <div className="flex flex-1 flex-wrap items-end gap-6">
-              {list.length >= FILTERS_FROM || q || tag ? (
-                <>
-                  <label className="flex min-w-52 flex-1 flex-col gap-1 md:max-w-xs">
-                    <span className={fieldLabel}>Search</span>
-                    <input
-                      type="search"
-                      value={q}
-                      onChange={(e) => setQ(e.target.value)}
-                      placeholder="Title, medium, tag, year"
-                      className={inputClass}
-                    />
-                  </label>
-                  <label className="flex min-w-40 flex-col gap-1">
-                    <span className={fieldLabel}>Tag</span>
-                    <select
-                      value={tag}
-                      onChange={(e) => setTag(e.target.value)}
-                      disabled={!allTags.length && !tag}
-                      className={selectClass}
-                    >
-                      <option value="" className="bg-ink">
-                        {allTags.length ? "All tags" : "No tags yet"}
-                      </option>
-                      {allTags.map((t) => (
-                        <option key={t} value={t} className="bg-ink">
-                          {t}
-                        </option>
-                      ))}
-                      {tag && !allTags.includes(tag) ? (
-                        <option value={tag} className="bg-ink">
-                          {tag}
-                        </option>
-                      ) : null}
-                    </select>
-                  </label>
-                  <label className="flex min-w-40 flex-col gap-1">
-                    <span className={fieldLabel}>Sort</span>
-                    <select
-                      value={sort}
-                      onChange={(e) => setSort(e.target.value as Sort)}
-                      className={selectClass}
-                    >
-                      {SORTS.map((s) => (
-                        <option key={s.value} value={s.value} className="bg-ink">
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </>
-              ) : null}
-            </div>
-            <div className="flex items-center gap-6">
-              <button type="button" onClick={() => (selecting ? clearSelection() : setSelectMode(true))} className={textButton}>
-                {selecting ? "Done" : "Select"}
-              </button>
-              <div role="group" aria-label="Layout" className="flex rounded-full border border-bone/15 p-1">
-                {(["grid", "list"] as const).map((v) => (
-                  <button
-                    key={v}
-                    type="button"
-                    aria-pressed={view === v}
-                    onClick={() => setView(v)}
-                    className={`rounded-full px-4 py-1.5 text-[0.75rem] uppercase tracking-[0.3em] transition-colors ${
-                      view === v ? "bg-bone/10 text-bone" : "text-bone/45 hover:text-bone"
-                    }`}
+          <div className="flex flex-col gap-5">
+            {list.length >= FILTERS_FROM || q || tag ? (
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                <label className="col-span-2 flex flex-col gap-2 md:col-span-1">
+                  <span className={fieldLabel}>Search</span>
+                  <input
+                    type="search"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder="Title, medium, tag, year"
+                    className={inputClass}
+                  />
+                </label>
+                <label className="flex min-w-0 flex-col gap-2">
+                  <span className={fieldLabel}>Tag</span>
+                  <select
+                    value={tag}
+                    onChange={(e) => setTag(e.target.value)}
+                    disabled={!allTags.length && !tag}
+                    className={selectClass}
                   >
-                    {v === "grid" ? "Grid" : "List"}
-                  </button>
-                ))}
+                    <option value="">{allTags.length ? "All tags" : "No tags yet"}</option>
+                    {allTags.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                    {tag && !allTags.includes(tag) ? <option value={tag}>{tag}</option> : null}
+                  </select>
+                </label>
+                <label className="flex min-w-0 flex-col gap-2">
+                  <span className={fieldLabel}>Sort</span>
+                  <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className={selectClass}>
+                    {SORTS.map((s) => (
+                      <option key={s.value} value={s.value}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+              {shows.length > 1 ? (
+                <div role="group" aria-label="Show" className="-mx-5 flex max-w-[100vw] gap-1.5 overflow-x-auto px-5 [scrollbar-width:none] md:mx-0 md:px-0">
+                  {shows.map(({ id, label, n }) => (
+                    <button key={id} type="button" aria-pressed={show === id} onClick={() => setShow(id)} className={chip(show === id)}>
+                      {label}
+                      <span className={`font-normal lining-nums ${show === id ? "text-ink/70" : "text-stone"}`}>{n}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <span />
+              )}
+              <div className="ml-auto flex items-center gap-5">
+                <button type="button" onClick={() => (selecting ? clearSelection() : setSelectMode(true))} className={textButton}>
+                  {selecting ? "Done" : "Select"}
+                </button>
+                <div role="group" aria-label="Layout" className="flex rounded-full bg-bone/6 p-1">
+                  {(["grid", "list"] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      aria-pressed={view === v}
+                      onClick={() => setView(v)}
+                      className={`rounded-full px-4 py-1.5 text-ui font-medium transition-colors focus-visible:outline-2 focus-visible:outline-gilt max-lg:py-2.5 ${
+                        view === v ? "bg-bone/14 text-bone" : "text-ash hover:text-bone"
+                      }`}
+                    >
+                      {v === "grid" ? "Grid" : "List"}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>
@@ -471,132 +499,141 @@ export default function ArtworkLibrary({
                   onClick={() => {
                     setQ("");
                     setTag("");
+                    setShow("all");
                   }}
                   className="btn-ghost btn-compact"
                 >
-                  Clear search
+                  Show everything
                 </button>
               }
             >
               No pieces match {needle ? `“${q.trim()}”` : "that"}
-              {tag ? ` tagged ${tag}` : ""}.
+              {tag ? ` tagged ${tag}` : ""}
+              {show === "all" ? "" : ` under “${SHOWS.find((s) => s.value === show)?.label}”`}.
             </EmptyState>
           ) : view === "grid" ? (
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            <ul className="flex flex-wrap gap-x-4 gap-y-7 [--row:9rem] after:grow-[999] after:content-[''] sm:[--row:11rem] lg:[--row:13.5rem]">
               <AnimatePresence initial={false}>
                 {items.map((item) => (
-                  <motion.li key={item.key} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                    <div className="relative aspect-square overflow-hidden rounded-sm border border-bone/10 bg-charcoal">
+                  <motion.li
+                    key={item.key}
+                    layout
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="w-[var(--row)] min-w-36"
+                  >
+                    <div className="relative h-[var(--row)] overflow-hidden rounded-[3px] bg-charcoal">
                       {item.preview ? (
                         <Thumb src={item.preview} alt="" className={`h-full w-full object-cover ${item.status === "error" ? "opacity-40" : "opacity-70"}`} />
                       ) : (
                         <div className="h-full w-full bg-bone/5 motion-safe:animate-pulse" />
                       )}
-                      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-linear-to-t from-ink/95 to-transparent px-3 pb-3 pt-8">
+                      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 bg-linear-to-t from-ink via-ink/85 to-transparent px-3 pb-3 pt-10">
                         {item.status === "error" ? (
-                            <>
-                            <p className="text-[0.75rem] font-light leading-snug text-ember">{item.error}</p>
+                          <>
+                            <p className="text-note text-ember">{item.error}</p>
                             <div className="flex gap-4">
                               {item.error !== limitText ? (
                                 <button type="button" onClick={() => queue.retry(item.key)} className={textButton}>
                                   Retry
                                 </button>
                               ) : null}
-                              <button type="button" onClick={() => queue.dismiss(item.key)} className={`${textButton} text-bone/60`}>
+                              <button type="button" onClick={() => queue.dismiss(item.key)} className={`${textButton} text-ash`}>
                                 Remove
                               </button>
                             </div>
-                            </>
+                          </>
                         ) : (
-                            <>
-                            <p className="text-[0.75rem] uppercase tracking-[0.25em] text-bone/55">{uploadLabel(item)}</p>
+                          <>
+                            <p className="text-note font-medium text-bone lining-nums">{uploadLabel(item)}</p>
                             <ProgressLine value={item.status === "saving" ? 1 : item.progress} />
-                            </>
+                          </>
                         )}
                       </div>
                     </div>
-                    <p className="mt-3 truncate text-xs font-light text-bone/50">{item.name}</p>
+                    <p className="mt-2.5 truncate text-note text-stone">{item.name}</p>
                   </motion.li>
                 ))}
-                {shown.map((a) => (
-                  <motion.li
-                    key={a.id}
-                    layout
-                    initial={{ opacity: 0, scale: 0.97 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.97 }}
-                    className="group relative"
-                  >
-                    <button type="button" onClick={() => setEditing(a.id)} className="block w-full text-left">
-                      <span
-                        className={`relative block aspect-square overflow-hidden rounded-sm border bg-charcoal transition-colors ${
-                          selected.has(a.id) ? "border-gilt" : "border-bone/10 group-hover:border-bone/30"
-                        }`}
+                {shown.map((a) => {
+                  // a very long or very tall picture is cropped a little here, so its caption keeps a readable width
+                  const aspect = a.image_width && a.image_height ? Math.min(2.4, Math.max(0.68, a.image_width / a.image_height)) : 1;
+                  return (
+                    <motion.li
+                      key={a.id}
+                      layout="position"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      className="group relative min-w-0"
+                      style={{ flexGrow: aspect, flexBasis: `calc(var(--row) * ${aspect.toFixed(3)})` }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setEditing(a.id)}
+                        className="block w-full rounded-[3px] text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gilt"
                       >
-                        <Thumb
-                          src={a.thumb_url ?? a.image_url}
-                          alt=""
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                        />
-                        {a.sold_at ? (
-                          <Badge tone="ember" className="absolute bottom-2 right-2 bg-ink/80">
-                            Sold
-                          </Badge>
-                        ) : a.for_sale ? (
-                          <Badge className="absolute bottom-2 right-2 bg-ink/70">For sale</Badge>
-                        ) : null}
-                        {a.is_hidden ? (
-                          <Badge tone="ember" className="absolute right-2 top-2 bg-ink/80">
-                            Hidden
-                          </Badge>
-                        ) : null}
-                      </span>
-                      <span className="mt-3 flex items-start justify-between gap-2">
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-light text-bone/90">{a.title || "Untitled"}</span>
-                          <span className="block truncate text-xs font-light text-bone/45">
-                            {meta(a)}
-                            {hasDetails(a) ? null : (
-                                <>
-                                {" · "}
-                                {/* the whole card opens the drawer; this says what it is for */}
-                                <span className="text-gilt underline decoration-gilt/40 underline-offset-2 transition-colors group-hover:text-bone">
-                                  Add details
-                                </span>
-                                </>
-                            )}
-                          </span>
+                        <span
+                          className={`relative block overflow-hidden rounded-[3px] bg-charcoal ${
+                            selected.has(a.id) ? "outline-2 outline-offset-2 outline-gilt" : ""
+                          }`}
+                          style={{ aspectRatio: aspect.toFixed(3) }}
+                        >
+                          <Thumb
+                            src={a.thumb_url ?? a.image_url}
+                            alt=""
+                            className="h-full w-full object-cover transition-[filter] duration-300 group-hover:brightness-110"
+                          />
+                          {a.sold_at ? (
+                            <Badge tone="ember" className="absolute bottom-2 right-2 bg-ink/90">
+                              Sold
+                            </Badge>
+                          ) : a.for_sale ? (
+                            <Badge className="absolute bottom-2 right-2 bg-ink/90">For sale</Badge>
+                          ) : null}
+                          {a.is_hidden ? (
+                            <Badge tone="ember" className="absolute right-2 top-2 bg-ink/90">
+                              Hidden
+                            </Badge>
+                          ) : null}
                         </span>
-                        <span className="flex shrink-0 items-center gap-2.5">
+                        <span className="mt-2.5 flex items-baseline justify-between gap-3">
+                          <span className="min-w-0 truncate text-ui font-medium text-bone">{a.title || "Untitled"}</span>
                           {a.admire_count > 0 ? (
-                            <span title={admireText(a.admire_count)} className="flex items-center gap-1 text-[0.75rem] text-gilt/85 lining-nums">
+                            <span title={admireText(a.admire_count)} className="flex shrink-0 items-center gap-1 text-note text-gilt lining-nums">
                               <AdmireMark filled className="h-2.5 w-2.5" />
                               <span aria-hidden>{a.admire_count}</span>
                               <span className="sr-only">{admireText(a.admire_count)}</span>
                             </span>
                           ) : null}
-                          <span
-                            title={hungNote(a)}
-                            className={`mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${hungIn[a.id]?.length ? "bg-gilt" : "border border-bone/30"}`}
-                          />
-                          <span className="sr-only">{hungNote(a)}</span>
                         </span>
-                      </span>
-                    </button>
-                    <div className="absolute left-2 top-2">{checkbox(a, selecting)}</div>
-                  </motion.li>
-                ))}
+                        <span className="block truncate text-note text-stone">
+                          {hasDetails(a) ? (
+                            meta(a)
+                          ) : (
+                            // the whole card opens the drawer; this says what it is for
+                            <span className="text-gilt underline decoration-gilt/40 underline-offset-2 transition-colors group-hover:text-bone">
+                              Add details
+                            </span>
+                          )}
+                        </span>
+                        <span className={hungIn[a.id]?.length ? "sr-only" : "block truncate text-note text-stone"}>{hungNote(a)}</span>
+                      </button>
+                      <div className="absolute left-2 top-2">{checkbox(a, selecting)}</div>
+                    </motion.li>
+                  );
+                })}
               </AnimatePresence>
             </ul>
           ) : (
             <ul className="flex flex-col">
               {items.map((item) => (
                 <li key={item.key} className="flex items-center gap-4 border-b border-bone/10 py-3">
-                  <span className="h-14 w-14 shrink-0 overflow-hidden rounded-sm bg-charcoal">
+                  <span className="h-14 w-14 shrink-0 overflow-hidden rounded-[3px] bg-charcoal">
                     {item.preview ? <Thumb src={item.preview} alt="" className="h-full w-full object-cover opacity-70" /> : null}
                   </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-light text-bone/60">{item.name}</span>
-                  <span className={`text-xs font-light ${item.status === "error" ? "text-ember" : "text-bone/50"}`}>
+                  <span className="min-w-0 flex-1 truncate text-ui text-ash">{item.name}</span>
+                  <span className={`text-note ${item.status === "error" ? "text-ember" : "text-stone"}`}>
                     {item.status === "error" ? item.error : uploadLabel(item)}
                   </span>
                 </li>
@@ -609,26 +646,26 @@ export default function ArtworkLibrary({
                   }`}
                 >
                   {checkbox(a, true)}
-                  <span className="h-14 w-14 overflow-hidden rounded-sm bg-charcoal">
+                  <span className="h-14 w-14 overflow-hidden rounded-[3px] bg-charcoal">
                     <Thumb src={a.thumb_url ?? a.image_url} alt="" className="h-full w-full object-cover" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-light text-bone/90">{a.title || "Untitled"}</span>
-                    <span className="block truncate text-xs font-light text-bone/45">
+                    <span className="block truncate text-ui font-medium text-bone">{a.title || "Untitled"}</span>
+                    <span className="block truncate text-note text-stone">
                       {meta(a)}
                       {a.is_hidden ? <span className="text-ember"> · Hidden by the moderators</span> : null}
                       {a.sold_at ? " · Sold" : a.for_sale ? " · For sale" : ""}
                       {a.admire_count > 0 ? <span className="md:hidden"> · {admireText(a.admire_count)}</span> : null}
                     </span>
                   </span>
-                  <span className="hidden text-xs font-light text-bone/55 md:block">{sizeLine(a.width_cm, a.height_cm, units) ?? "—"}</span>
+                  <span className="hidden text-note text-ash md:block">{sizeLine(a.width_cm, a.height_cm, units) ?? "—"}</span>
                   <span className="hidden min-w-0 md:block">
-                    <span className="block truncate text-xs font-light text-bone/55">{a.tags.join(", ") || "—"}</span>
-                    <span className="block truncate text-[0.75rem] font-light text-bone/35">{hungNote(a)}</span>
+                    <span className="block truncate text-note text-ash">{a.tags.join(", ") || "—"}</span>
+                    <span className="block truncate text-note text-stone">{hungNote(a)}</span>
                   </span>
                   <span
                     title={admireText(a.admire_count)}
-                    className={`hidden items-center gap-1.5 text-xs lining-nums md:flex ${a.admire_count ? "text-gilt/85" : "text-bone/30"}`}
+                    className={`hidden items-center gap-1.5 text-note lining-nums md:flex ${a.admire_count ? "text-gilt/85" : "text-stone"}`}
                   >
                     <AdmireMark filled={a.admire_count > 0} className="h-2.5 w-2.5" />
                     <span aria-hidden>{a.admire_count}</span>
@@ -652,20 +689,20 @@ export default function ArtworkLibrary({
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
-            className="fixed inset-x-0 bottom-6 z-40 flex justify-center px-4 lg:pl-72"
+            className="fixed inset-x-0 bottom-20 z-40 lg:bottom-6 flex justify-center px-4 lg:pl-64"
           >
-            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 rounded-full border border-bone/15 bg-ink/85 px-6 py-3 shadow-[0_20px_50px_-20px_rgba(0,0,0,0.9)] backdrop-blur-md">
-              <span className="text-[0.75rem] uppercase tracking-[0.3em] text-bone">{selected.size} selected</span>
+            <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 rounded-3xl border border-bone/18 bg-ledge px-6 py-3 shadow-[0_20px_50px_-16px_rgba(0,0,0,0.9)]">
+              <span className="text-ui text-bone">{selected.size} selected</span>
               <button type="button" onClick={toggleAllShown} className={textButton}>
                 {allShownSelected ? "Unselect shown" : `Select all ${shown.length}`}
               </button>
-              <button type="button" onClick={clearSelection} className={`${textButton} text-bone/60`}>
+              <button type="button" onClick={clearSelection} className={`${textButton} text-ash`}>
                 Clear
               </button>
               <button
                 type="button"
                 onClick={() => setConfirm([...selected])}
-                className="rounded-full border border-ember/50 px-4 py-1.5 text-[0.75rem] uppercase tracking-[0.3em] text-ember transition-colors hover:bg-ember/10"
+                className="rounded-full border border-ember/50 px-4 py-1.5 text-ui font-medium text-ember transition-colors hover:bg-ember/10"
               >
                 Delete
               </button>
@@ -734,10 +771,10 @@ export default function ArtworkLibrary({
 
       {/* dropping files anywhere on the page */}
       {dragging ? (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-ink/70 backdrop-blur-sm lg:pl-72">
-          <div className="rounded-sm border border-dashed border-gilt px-16 py-12 text-center">
-            <p className="font-display text-3xl font-light text-bone">Let go to upload.</p>
-            <p className="mt-2 text-xs font-light text-bone/55">
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-ink/70 backdrop-blur-sm lg:pl-64">
+          <div className="rounded-md border-2 border-dashed border-gilt px-16 py-12 text-center">
+            <p className="font-display text-3xl text-bone">Let go to upload.</p>
+            <p className="mt-2 text-note text-ash">
               {limit === null ? "No limit on your plan." : `Room for ${plural(room, "more piece")}.`}
             </p>
           </div>

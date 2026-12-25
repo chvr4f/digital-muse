@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import PlaceholderPage, { Lede } from "@/components/ui/PlaceholderPage";
+import Image from "next/image";
+import { textLink } from "@/components/auth/fields";
+import { PageBody, PageTitle } from "@/components/ui/PageBody";
 import { CC0, IMAGE_CREDITS, MODEL_CREDITS, type Credit } from "@/lib/credits";
 import { DEMO_CREDITS } from "@/lib/demo";
 import {
@@ -18,9 +20,8 @@ export const metadata: Metadata = {
   description: "The sculpture and paintings in the Muse museum, with their sources and licenses.",
 };
 
-type Entry = { file: string; title: string; byline?: ReactNode; credit: Credit };
-
-const LINK = "underline decoration-bone/25 underline-offset-4 transition-colors duration-300 hover:text-bone hover:decoration-gilt";
+/** `picture` is a path under `public/`. */
+type Entry = { file: string; title: string; byline?: ReactNode; credit: Credit; picture?: string; aspect: number };
 
 /** Every model the scene shows, once each, in the order a visitor meets them. */
 function modelEntries(): Entry[] {
@@ -40,9 +41,9 @@ function modelEntries(): Entry[] {
       title: credit.title ?? file,
       byline: author && (
         <>
-          3D model by{" "}
+          Model by{" "}
           {author.url ? (
-            <a href={author.url} className={LINK}>
+            <a href={author.url} className={textLink}>
               {author.name}
             </a>
           ) : (
@@ -51,6 +52,8 @@ function modelEntries(): Entry[] {
         </>
       ),
       credit,
+      picture: credit.portrait,
+      aspect: 0.8,
     };
   });
 }
@@ -63,74 +66,109 @@ function paintingEntries(): Entry[] {
     seen.add(image.file);
     const credit = IMAGE_CREDITS[image.file] ?? {};
     const byline = [image.artist, image.year].filter(Boolean).join(", ") || image.medium;
-    return [{ file: image.file, title: credit.title ?? image.title ?? image.file, byline, credit }];
+    return [{ file: image.file, title: credit.title ?? image.title ?? image.file, byline, credit, picture: image.file, aspect: image.aspect }];
   });
 }
 
 /** The works in the demo exhibition, all from one open collection. */
-const demoEntries: Entry[] = DEMO_CREDITS.map(({ source, ...work }) => ({ ...work, credit: { source, license: CC0 } }));
+const demoEntries: Entry[] = DEMO_CREDITS.map(({ source, ...work }) => ({ ...work, picture: work.file, credit: { source, license: CC0 } }));
 
-function CreditList({ heading, entries }: { heading: string; entries: Entry[] }) {
+/** Where a work comes from and under which license, in one line. */
+function Source({ credit }: { credit: Credit }) {
+  if (!credit.license) return <>Source and license to be added</>;
+  return credit.license.url ? (
+    <a href={credit.license.url} className="underline decoration-bone/20 underline-offset-4 transition-colors hover:text-bone">
+      {credit.license.name}
+    </a>
+  ) : (
+    <>{credit.license.name}</>
+  );
+}
+
+function Caption({ entry: { title, byline, credit } }: { entry: Entry }) {
   return (
-    <section className="mt-16 w-full">
-      <h2 className="museum-label mb-4">{heading}</h2>
-      <ul className="divide-y divide-bone/10 border-y border-bone/10">
-        {entries.map(({ file, title, byline, credit }) => (
-          <li key={file} className="py-5">
-            <p className="font-display text-xl leading-snug text-bone md:text-2xl">
-              {credit.source ? (
-                <a href={credit.source} className={LINK}>
-                  {title}
-                </a>
-              ) : (
-                title
-              )}
-            </p>
-            {byline && <p className="mt-1 text-sm font-light text-bone/60">{byline}</p>}
-            <p className="mt-2 text-[0.625rem] uppercase tracking-[0.25em] text-bone/45">
-              {credit.license ? (
-                credit.license.url ? (
-                  <a href={credit.license.url} className={LINK}>
-                    {credit.license.name}
-                  </a>
-                ) : (
-                  credit.license.name
-                )
-              ) : (
-                "Source and license to be added"
-              )}
-            </p>
-          </li>
-        ))}
-      </ul>
+    <figcaption className="mt-3">
+      <p className="text-ui font-medium leading-snug text-bone">
+        {credit.source ? (
+          <a href={credit.source} className="underline-offset-4 transition-colors hover:text-gilt-bright hover:underline">
+            {title}
+          </a>
+        ) : (
+          title
+        )}
+      </p>
+      {byline ? <p className="mt-1 text-note text-ash">{byline}</p> : null}
+      <p className="mt-1 text-note text-stone">
+        <Source credit={credit} />
+      </p>
+    </figcaption>
+  );
+}
+
+function Wing({ title, note, children }: { title: string; note: string; children: ReactNode }) {
+  const id = title.toLowerCase().replaceAll(" ", "-");
+  return (
+    <section aria-labelledby={id} className="mt-14 md:mt-20">
+      <div className="mb-6 flex flex-col gap-1 border-t border-bone/10 pt-6 md:flex-row md:items-baseline md:justify-between md:gap-8">
+        <h2 id={id} className="font-display text-[1.75rem] leading-tight text-bone md:text-[2rem]">
+          {title}
+        </h2>
+        <p className="text-ui text-ash">{note}</p>
+      </div>
+      {children}
     </section>
+  );
+}
+
+/** Pictures in rows of one height, each as wide as its own proportions ask: nothing is cropped. */
+function Rows({ entries }: { entries: Entry[] }) {
+  return (
+    <ul className="flex flex-wrap gap-x-5 gap-y-9 [--row:9.5rem] sm:[--row:12rem] lg:[--row:14rem]">
+      {entries.map((entry) => (
+        <li key={entry.file} style={{ flex: `${entry.aspect} 1 calc(var(--row) * ${entry.aspect})`, maxWidth: `calc(var(--row) * ${entry.aspect * 1.6})` }}>
+          <figure>
+            {entry.picture ? (
+              <span className="relative block w-full bg-charcoal" style={{ aspectRatio: entry.aspect }}>
+                <Image src={`/${entry.picture}`} alt="" fill sizes="(min-width: 64rem) 24rem, (min-width: 40rem) 45vw, 90vw" />
+              </span>
+            ) : null}
+            <Caption entry={entry} />
+          </figure>
+        </li>
+      ))}
+    </ul>
   );
 }
 
 export default function CreditsPage() {
   return (
-    <PlaceholderPage
-      label="Credits"
-      title={
-        <>
-          The collection,
-          <br />
-          <span className="italic">with thanks.</span>
-        </>
-      }
-    >
-      <Lede>
-        The paintings in these halls are public-domain works from museum collections. The sculpture is 3D
-        scans and models shared by museums and artists. Each piece is listed here with its source and
-        license.
-      </Lede>
-      <CreditList heading="Sculpture" entries={modelEntries()} />
-      <CreditList heading="Paintings" entries={paintingEntries()} />
-      <CreditList heading="The demo exhibition, from The Met's Open Access collection" entries={demoEntries} />
-      <p className="mt-12 max-w-md text-xs font-light leading-relaxed text-bone/45">
-        The 3D models were compressed for the web (Draco geometry, WebP textures) and are otherwise
-        unchanged.
-      </p>
-    </PlaceholderPage>
+    <PageBody>
+      <PageTitle
+        title="The collection, with thanks"
+        lede="The paintings in these halls are public-domain works from museum collections. The sculpture is 3D scans and models shared by museums and artists. Each piece is here with its source and license."
+      />
+      <Wing title="Sculpture" note="Compressed for the web, otherwise unchanged">
+        <ul className="grid grid-cols-2 gap-x-5 gap-y-9 sm:grid-cols-3 lg:grid-cols-5">
+          {modelEntries().map((entry) => (
+            <li key={entry.file}>
+              <figure>
+                <span className="relative block aspect-[4/5] overflow-hidden rounded-md bg-plaque">
+                  {entry.picture ? (
+                    <Image src={`/${entry.picture}`} alt="" fill sizes="(min-width: 64rem) 14rem, (min-width: 40rem) 30vw, 45vw" className="object-cover" />
+                  ) : null}
+                </span>
+                <Caption entry={entry} />
+              </figure>
+            </li>
+          ))}
+        </ul>
+      </Wing>
+      <Wing title="Paintings" note="On the walls of the landing page">
+        <Rows entries={paintingEntries()} />
+      </Wing>
+      <Wing title="The demo exhibition" note="From The Met's Open Access collection">
+        <Rows entries={demoEntries} />
+      </Wing>
+    </PageBody>
   );
 }

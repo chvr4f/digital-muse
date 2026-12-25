@@ -18,7 +18,6 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/studio
   return (
     <div className="flex flex-col gap-10">
       <PageHeader
-        label="Studio · Enquiries"
         title={archive ? "Archive" : "Enquiries"}
         lede={
           archive

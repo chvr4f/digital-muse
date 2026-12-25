@@ -18,11 +18,11 @@ export function AdmireCount({ count }: { count: number }) {
   return (
     <span
       className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-1.5 ${
-        count ? "border-gilt/25 text-gilt" : "border-bone/10 text-bone/45"
+        count ? "border-gilt/25 text-gilt" : "border-bone/10 text-stone"
       }`}
     >
       <AdmireMark filled={count > 0} />
-      <span className="text-[0.5625rem] uppercase tracking-[0.28em] lining-nums">
+      <span className="text-ui lining-nums">
         {count ? `${count} ${count === 1 ? "admire" : "admires"}` : "No admires yet"}
       </span>
     </span>

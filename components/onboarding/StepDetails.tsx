@@ -4,7 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { updateArtworkDetails } from "@/app/onboarding/actions";
 import type { ArtworkItem } from "@/app/onboarding/types";
 import LabelSuggest, { SUGGEST_PRIVACY, type SuggestField } from "@/components/ai/LabelSuggest";
-import { StepActions, StepHeader, Thumb } from "./ui";
+import { backButton, StepActions, StepHeader, Thumb } from "./ui";
 import type { StepProps } from "./Wizard";
 
 type Field = "title" | "year" | "medium" | "width_cm" | "height_cm";
@@ -20,9 +20,6 @@ function parse(field: Field, raw: string): string | number | null | undefined {
   if (!Number.isFinite(n)) return undefined;
   return field === "year" ? Math.trunc(n) : n;
 }
-
-const inputClass =
-  "w-full min-w-0 rounded-none border-0 border-b border-bone/15 bg-transparent px-0 py-1.5 text-[0.875rem] font-light text-bone transition-colors placeholder:text-bone/25 hover:border-bone/30 focus:border-gilt focus:outline-none aria-[invalid=true]:border-ember/70";
 
 /** One artwork's quick details; each field saves when you leave it. */
 function DetailRow({ artwork, ai, onSaved }: { artwork: ArtworkItem; ai: boolean; onSaved: (a: ArtworkItem) => void }) {
@@ -76,37 +73,37 @@ function DetailRow({ artwork, ai, onSaved }: { artwork: ArtworkItem; ai: boolean
     },
     "aria-label": `${label} of ${artwork.title || "this piece"}`,
     "aria-invalid": (state.status === "error" && state.field === field) || undefined,
-    className: inputClass,
+    className: "field min-w-0",
   });
 
   return (
-    <li className="grid grid-cols-[4.5rem_1fr] gap-x-5 gap-y-3 border-b border-bone/10 py-5 md:grid-cols-[4.5rem_2fr_0.7fr_1.4fr_1.5fr] md:items-center md:gap-x-6">
-      <div className="row-span-4 aspect-square overflow-hidden rounded-sm bg-charcoal md:row-span-1">
-        <Thumb src={artwork.thumb_url ?? artwork.image_url} alt="" className="h-full w-full object-cover" />
+    <li className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 gap-y-3 border-b border-bone/10 py-5 md:grid-cols-[6rem_minmax(0,2fr)_5.5rem_minmax(0,1.4fr)_minmax(0,1.5fr)] md:items-center">
+      <div className="row-span-4 aspect-square overflow-hidden rounded-md bg-charcoal md:row-span-1">
+        <Thumb src={artwork.thumb_url ?? artwork.image_url} alt="" className="h-full w-full object-contain p-1.5" />
       </div>
       <label className="flex flex-col gap-1">
-        <span className="text-[0.5625rem] uppercase tracking-[0.3em] text-bone/40 md:hidden">Title</span>
+        <span className="text-ui text-ash md:hidden">Title</span>
         <input {...bind("title", "Title")} placeholder="Untitled" maxLength={200} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-[0.5625rem] uppercase tracking-[0.3em] text-bone/40 md:hidden">Year</span>
+        <span className="text-ui text-ash md:hidden">Year</span>
         <input {...bind("year", "Year")} placeholder="2024" inputMode="numeric" maxLength={4} />
       </label>
       <label className="flex flex-col gap-1">
-        <span className="text-[0.5625rem] uppercase tracking-[0.3em] text-bone/40 md:hidden">Medium</span>
+        <span className="text-ui text-ash md:hidden">Medium</span>
         <input {...bind("medium", "Medium")} placeholder="Oil on linen" maxLength={120} />
       </label>
       <div className="flex flex-col gap-1">
-        <span className="text-[0.5625rem] uppercase tracking-[0.3em] text-bone/40 md:hidden">Size (cm)</span>
-        <div className="flex items-end gap-2">
+        <span className="text-ui text-ash md:hidden">Size (cm)</span>
+        <div className="flex items-center gap-2">
           <input {...bind("width_cm", "Width in centimetres")} placeholder="W" inputMode="decimal" />
-          <span className="pb-1.5 text-xs text-bone/35">×</span>
+          <span className="text-ui text-stone">×</span>
           <input {...bind("height_cm", "Height in centimetres")} placeholder="H" inputMode="decimal" />
-          <span className="pb-1.5 text-xs text-bone/35">cm</span>
+          <span className="text-ui text-stone">cm</span>
         </div>
       </div>
       {artwork.tags?.length ? (
-        <p className="col-start-2 text-[0.6875rem] font-light text-bone/45 md:col-span-4">
+        <p className="col-start-2 text-note text-stone md:col-span-4">
           <span className="sr-only">Tags: </span>
           {artwork.tags.join(" · ")}
         </p>
@@ -122,8 +119,8 @@ function DetailRow({ artwork, ai, onSaved }: { artwork: ArtworkItem; ai: boolean
       ) : null}
       <p
         aria-live="polite"
-        className={`col-start-2 min-h-4 text-[0.6875rem] font-light md:col-span-4 ${
-          state.status === "error" ? "text-ember" : "text-bone/40"
+        className={`col-start-2 min-h-4 text-note md:col-span-4 ${
+          state.status === "error" ? "text-ember" : "text-stone"
         }`}
       >
         {state.status === "saving" ? "Saving…" : state.status === "saved" ? "Saved" : state.status === "error" ? state.message : ""}
@@ -138,31 +135,24 @@ export default function StepDetails({ data, artworks, setArtworks, queue, go, bu
   const stillUploading = items.filter((it) => it.status !== "error").length;
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-1 flex-col">
       <StepHeader
-        step={3}
-        title={
-          <>
-            A few words
-            <br />
-            <span className="italic">for the wall labels.</span>
-          </>
-        }
+        title="A few words for the wall labels."
         lede={
           <>
-            Title, year, medium and size. Each field saves as you leave it; a real size also hangs the piece at its true scale.
+            Title, year, medium and size, now or later in the Studio. Each field saves as you leave it, and a real size hangs the piece at its true scale.
             {data.ai ? (
               <>
                 {" "}
-                Stuck for words? <span className="text-bone/70">Suggest</span> offers a title, medium and tags to use or discard. {SUGGEST_PRIVACY}
+                Stuck for words? <span className="text-bone">Suggest</span> offers a title, medium and tags to use or discard. {SUGGEST_PRIVACY}
               </>
             ) : null}
           </>
         }
       />
 
-      <div className="mt-12 w-full">
-        <div className="hidden grid-cols-[4.5rem_2fr_0.7fr_1.4fr_1.5fr] gap-x-6 border-b border-bone/15 pb-3 text-[0.5625rem] uppercase tracking-[0.3em] text-bone/45 md:grid">
+      <div className="mb-10 mt-10 w-full">
+        <div className="hidden grid-cols-[6rem_minmax(0,2fr)_5.5rem_minmax(0,1.4fr)_minmax(0,1.5fr)] gap-x-4 border-b border-bone/15 pb-3 text-ui font-medium text-ash md:grid">
           <span />
           <span>Title</span>
           <span>Year</span>
@@ -176,21 +166,18 @@ export default function StepDetails({ data, artworks, setArtworks, queue, go, bu
             ))}
           </ul>
         ) : (
-          <p className="py-10 text-center text-sm font-light text-bone/50">Your walls are empty. Upload your first piece.</p>
+          <p className="py-10 text-copy text-ash">Your walls are empty. Upload your first piece.</p>
         )}
         {stillUploading ? (
-          <p className="pt-5 text-xs font-light text-bone/45">
+          <p className="pt-5 text-ui text-ash">
             {stillUploading} more {stillUploading === 1 ? "piece is" : "pieces are"} still uploading; {stillUploading === 1 ? "it" : "they"}&apos;ll appear here.
           </p>
         ) : null}
       </div>
 
       <StepActions>
-        <button type="button" onClick={() => go(2)} disabled={busy} className="btn-ghost">
+        <button type="button" onClick={() => go(2)} disabled={busy} className={backButton}>
           Back
-        </button>
-        <button type="button" onClick={() => go(4)} disabled={busy} className="btn-ghost">
-          Skip, I&apos;ll do it later
         </button>
         <button type="button" onClick={() => go(4)} disabled={busy} className="btn-primary">
           Continue

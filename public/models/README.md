@@ -61,3 +61,5 @@ done
 Compress each model once: running it again on an already compressed file
 re-quantizes the geometry and loses a little precision each time. Check the
 result with `npx -y @gltf-transform/cli@4 inspect public/models/my-statue.glb`.
+- `thumbs/` holds the small picture of each sculpture shown on the credits page
+  (`portrait` in `lib/credits.ts`). If you replace a model, replace its picture.

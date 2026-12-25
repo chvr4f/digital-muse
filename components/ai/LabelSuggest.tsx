@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { suggestArtworkLabel } from "@/app/ai/actions";
+import Icon from "@/components/ui/Icon";
 import type { LabelSuggestion } from "@/lib/ai/label";
 import { textButton } from "@/components/studio/ui";
 
@@ -113,8 +114,8 @@ export default function LabelSuggest({
     value ? (
       <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-1.5">
         <div className="flex min-w-0 items-baseline gap-3">
-          <span className="w-20 shrink-0 text-[0.75rem] uppercase tracking-[0.3em] text-bone/40">{label}</span>
-          <span className={field === "title" ? "font-display text-lg font-light italic text-bone" : "text-sm font-light text-bone/85"}>
+          <span className="w-20 shrink-0 text-ui text-stone">{label}</span>
+          <span className={field === "title" ? "font-display text-lg italic text-bone" : "text-ui text-bone/85"}>
             {value}
           </span>
         </div>
@@ -126,7 +127,7 @@ export default function LabelSuggest({
             type="button"
             onClick={() => settle(field, `${label} discarded.`)}
             disabled={using !== null}
-            className={`${textButton} text-bone/45`}
+            className={`${textButton} text-stone`}
             aria-label={`Discard the suggested ${label.toLowerCase()}`}
           >
             Discard
@@ -148,11 +149,11 @@ export default function LabelSuggest({
             className={`${textButton} inline-flex items-baseline gap-2 text-left ${status === "asking" ? "animate-pulse" : ""}`}
             aria-label={status === "asking" ? `Reading ${pieceName}…` : `Suggest a title, medium and tags for ${pieceName}`}
           >
-            <span aria-hidden className="text-[0.75rem] leading-none">✦</span>
+            <Icon name="spark" className="h-4.5 w-4.5 self-center" />
             {status === "asking" ? "Reading the piece…" : compact ? "Suggest" : "Suggest a title, medium and tags"}
           </button>
         ) : null}
-        <p aria-live="polite" className={`text-[0.75rem] font-light ${message?.error ? "text-ember" : "text-bone/40"}`}>
+        <p aria-live="polite" className={`text-note ${message?.error ? "text-ember" : "text-stone"}`}>
           {message?.text ?? ""}
         </p>
       </div>
@@ -163,11 +164,11 @@ export default function LabelSuggest({
           tabIndex={-1}
           role="group"
           aria-label={`Suggestions for ${pieceName}`}
-          className="flex flex-col gap-4 rounded-sm border border-gilt/25 bg-gilt/[0.04] p-4 focus:outline-none md:p-5"
+          className="flex flex-col gap-4 rounded-md border border-gilt/30 bg-gilt/[0.05] p-4 focus:outline-none md:p-5"
         >
           <div className="flex items-baseline justify-between gap-4">
-            <p className="museum-label">Suggested from the image</p>
-            <button type="button" onClick={close} disabled={using !== null} className={`${textButton} text-bone/45`}>
+            <p className="text-ui font-medium text-bone">Suggested from the image</p>
+            <button type="button" onClick={close} disabled={using !== null} className={`${textButton} text-stone`}>
               Discard all
             </button>
           </div>
@@ -178,17 +179,17 @@ export default function LabelSuggest({
           {suggestion.tags.length ? (
             <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-                <span className="w-20 shrink-0 text-[0.75rem] uppercase tracking-[0.3em] text-bone/40">Tags</span>
+                <span className="w-20 shrink-0 text-ui text-stone">Tags</span>
                 {suggestion.tags.map((tag) => (
-                  <span key={tag} className="inline-flex items-center gap-1.5 rounded-full border border-gilt/30 py-0.5 pl-3 pr-1.5 text-xs font-light text-bone/80">
+                  <span key={tag} className="inline-flex items-center gap-1.5 rounded-full bg-bone/10 py-0.5 pl-3 pr-1 text-note text-bone">
                     {tag}
                     <button
                       type="button"
                       onClick={() => dropTag(tag)}
                       aria-label={`Leave out the tag ${tag}`}
-                      className="flex h-4 w-4 items-center justify-center rounded-full text-bone/50 hover:text-ember"
+                      className="flex h-6 w-6 items-center justify-center rounded-full text-ash hover:bg-bone/10 hover:text-ember"
                     >
-                      ×
+                      <Icon name="close" className="h-3.5 w-3.5" />
                     </button>
                   </span>
                 ))}
@@ -207,7 +208,7 @@ export default function LabelSuggest({
                   type="button"
                   onClick={() => settle("tags", "Tags discarded.")}
                   disabled={using !== null}
-                  className={`${textButton} text-bone/45`}
+                  className={`${textButton} text-stone`}
                   aria-label="Discard the suggested tags"
                 >
                   Discard
@@ -217,7 +218,7 @@ export default function LabelSuggest({
           ) : null}
 
           {left !== null ? (
-            <p className="text-[0.75rem] font-light text-bone/35">
+            <p className="text-note text-stone">
               {left} {left === 1 ? "suggestion" : "suggestions"} left today.
             </p>
           ) : null}

@@ -18,17 +18,16 @@ export default function JoinForm({ next, footer }: { next?: string; footer?: Rea
   if (state.status === "check-email" && state.email) {
     return (
       <div className="flex w-full flex-col gap-6 text-left">
-        <p className="museum-label">Check your inbox</p>
-        <p className="font-display text-3xl font-light leading-snug text-bone">
-          We sent a link to <span className="italic text-gilt">{state.email}</span>.
+                <p className="font-display text-[1.75rem] leading-snug text-bone">
+          We sent a link to <span className="break-words text-gilt-bright">{state.email}</span>.
         </p>
-        <p className="text-sm font-light leading-relaxed text-bone/60">
+        <p className="text-copy leading-relaxed text-ash">
           Open it to confirm your address{next?.startsWith("/m/") ? " and you'll be back in this museum, signed in" : ""}.
         </p>
         {process.env.NODE_ENV === "development" ? (
-          <p className="text-xs font-light text-bone/45">
+          <p className="text-note text-stone">
             Local development: the email is in Mailpit at{" "}
-            <a href="http://127.0.0.1:54324" target="_blank" rel="noreferrer" className="nav-link text-bone/70">
+            <a href="http://127.0.0.1:54324" target="_blank" rel="noreferrer" className="nav-link text-ash">
               127.0.0.1:54324
             </a>
             .
@@ -40,8 +39,8 @@ export default function JoinForm({ next, footer }: { next?: string; footer?: Rea
   }
 
   return (
-    <div className="flex w-full flex-col gap-8 text-left">
-      <form action={action} className="flex flex-col gap-7" noValidate>
+    <div className="flex w-full flex-col gap-6 text-left">
+      <form action={action} className="flex flex-col gap-5" noValidate>
         {next ? <input type="hidden" name="next" value={next} /> : null}
         <Field
           label="Your name"
@@ -74,7 +73,7 @@ export default function JoinForm({ next, footer }: { next?: string; footer?: Rea
           error={state.fields?.password}
         />
         <FormNotice>{state.message}</FormNotice>
-        <button type="submit" disabled={pending} className="btn-primary justify-center disabled:opacity-70">
+        <button type="submit" disabled={pending} className="btn-primary mt-1 disabled:opacity-70">
           {pending ? "Joining…" : "Join"}
         </button>
       </form>

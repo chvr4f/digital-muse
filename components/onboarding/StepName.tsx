@@ -11,6 +11,28 @@ import type { StepProps } from "./Wizard";
 
 type Status = SlugStatus;
 
+/** The museum's front, with the name over the door as it's typed. */
+function Doorway({ name }: { name: string }) {
+  return (
+    <div
+      aria-hidden
+      className="relative flex aspect-[16/10] w-full flex-col items-center overflow-hidden rounded-md bg-[radial-gradient(ellipse_60%_55%_at_50%_30%,rgb(255_224_176/0.2),transparent),linear-gradient(180deg,#1a1613,#2c251e_60%,#241e18)] max-lg:order-first max-lg:hidden"
+    >
+      <p
+        className={`headline mt-[13%] max-w-[86%] break-words px-4 text-center transition-colors duration-500 [text-shadow:0_2px_0_rgb(0_0_0/0.45)] ${
+          name ? "text-gilt-bright" : "text-bone/25"
+        }`}
+        style={{ fontSize: name.length > 34 ? "1.5rem" : name.length > 18 ? "2rem" : "2.75rem" }}
+      >
+        {name || "Atelier Noir"}
+      </p>
+      {/* the opening, and the light that falls out of it */}
+      <div className="absolute bottom-[11%] h-[46%] w-[25%] border-x-[5px] border-t-[5px] border-[#5a4630] bg-[linear-gradient(180deg,#f0d9ae,#a77c46)] shadow-[0_0_60px_8px_rgb(255_214_150/0.18)]" />
+      <div className="absolute inset-x-0 bottom-0 h-[11%] border-t border-black/50 bg-[radial-gradient(ellipse_30%_120%_at_50%_0,rgb(255_214_150/0.4),transparent),#12100e]" />
+    </div>
+  );
+}
+
 export default function StepName({ museum, setMuseum, go, data }: StepProps) {
   const [name, setName] = useState(museum?.name ?? "");
   const [slug, setSlug] = useState(museum?.slug ?? "");
@@ -56,7 +78,7 @@ export default function StepName({ museum, setMuseum, go, data }: StepProps) {
   };
 
   const tone =
-    status === "available" ? "text-gilt" : status === "taken" || status === "invalid" || status === "error" ? "text-ember" : "text-bone/45";
+    status === "available" ? "text-gilt-bright" : status === "taken" || status === "invalid" || status === "error" ? "text-ember" : "text-stone";
   const statusText =
     status === "checking"
       ? "Checking the address…"
@@ -68,22 +90,16 @@ export default function StepName({ museum, setMuseum, go, data }: StepProps) {
   const blocked = saving || status === "checking" || status === "taken" || status === "invalid" || !slug;
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col items-center">
+    <form onSubmit={submit} noValidate className="flex flex-1 flex-col">
       <StepHeader
-        step={1}
-        title={
-          <>
-            {data.firstName ? `${data.firstName}, what` : "What"} is your
-            <br />
-            <span className="italic">museum called?</span>
-          </>
-        }
+        title={data.firstName ? `${data.firstName}, what is your museum called?` : "What is your museum called?"}
         lede="The name sits over the door. You can change it later from your studio."
       />
 
-      <div className="mt-12 flex w-full max-w-xl flex-col gap-10 text-left">
-        <div className="flex flex-col gap-3">
-          <label htmlFor="museum-name" className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/55">
+      <div className="my-10 grid flex-1 items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)] lg:gap-16">
+      <div className="flex w-full flex-col gap-7">
+        <div className="flex flex-col gap-2">
+          <label htmlFor="museum-name" className="text-ui font-medium text-bone">
             Museum name
           </label>
           <input
@@ -96,20 +112,20 @@ export default function StepName({ museum, setMuseum, go, data }: StepProps) {
             placeholder="Atelier Noir"
             aria-invalid={fieldError?.field === "name" || undefined}
             aria-describedby={fieldError?.field === "name" ? "museum-name-error" : undefined}
-            className="font-display w-full rounded-none border-0 border-b border-bone/20 bg-transparent px-0 py-2 text-4xl font-light text-bone transition-colors placeholder:text-bone/20 hover:border-bone/35 focus:border-gilt focus:outline-none md:text-5xl"
+            className="field font-display !text-[1.75rem] !leading-tight"
           />
           {fieldError?.field === "name" ? (
-            <p id="museum-name-error" className="text-xs font-light text-ember">
+            <p id="museum-name-error" className="text-note text-ember">
               {fieldError.message}
             </p>
           ) : null}
         </div>
 
-        <div className="flex flex-col gap-3">
-          <label htmlFor="museum-slug" className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/55">
+        <div className="flex flex-col gap-2">
+          <label htmlFor="museum-slug" className="text-ui font-medium text-bone">
             Its address
           </label>
-          <div className="flex items-baseline border-b border-bone/20 transition-colors focus-within:border-gilt hover:border-bone/35">
+          <div className="field flex items-center !py-0 focus-within:border-gilt focus-within:shadow-[0_0_0_3px_rgba(198,154,104,0.22)]">
             <input
               id="museum-slug"
               value={slug}
@@ -119,11 +135,11 @@ export default function StepName({ museum, setMuseum, go, data }: StepProps) {
               placeholder="atelier-noir"
               aria-describedby="museum-slug-status"
               aria-invalid={status === "taken" || status === "invalid" || undefined}
-              className="min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 py-2.5 text-[0.9375rem] font-light text-bone placeholder:text-bone/25 focus:outline-none"
+              className="min-w-0 flex-1 border-0 bg-transparent py-2.5 text-bone placeholder:text-stone focus:outline-none"
             />
-            <span className="shrink-0 pl-1 text-[0.9375rem] font-light text-bone/40">.muse.app</span>
+            <span className="shrink-0 pl-1 text-ash">.muse.app</span>
           </div>
-          <p id="museum-slug-status" aria-live="polite" className={`text-xs font-light ${tone}`}>
+          <p id="museum-slug-status" aria-live="polite" className={`text-note ${tone}`}>
             {status === "available" && slug ? (
               <>
                 <span className="text-bone/80">{museumDomain(slug)}</span> · {statusText}
@@ -134,8 +150,10 @@ export default function StepName({ museum, setMuseum, go, data }: StepProps) {
           </p>
         </div>
       </div>
+      <Doorway name={name.trim()} />
+      </div>
 
-      <StepActions note={error ? <div className="w-full max-w-md"><FormNotice>{error}</FormNotice></div> : null}>
+      <StepActions note={error ? <FormNotice>{error}</FormNotice> : null}>
         <button type="submit" disabled={blocked} className="btn-primary disabled:cursor-not-allowed disabled:opacity-50">
           {saving ? "Saving…" : "Continue"}
         </button>

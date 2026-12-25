@@ -22,16 +22,29 @@ export default function SiteFooter({
   className = "",
 }: {
   note?: string;
-  /** On the landing page itself, Pricing is a room on the walk. */
+  /** On the landing page itself, Pricing is a room on the walk, and the bar stays centred under it. */
   landing?: boolean;
   className?: string;
 }) {
   return (
-    <footer className={`flex flex-col items-center gap-4 text-center text-sm ${className}`}>
+    <footer
+      className={
+        landing
+          ? `flex flex-col items-center gap-4 text-center text-ui ${className}`
+          : `flex flex-col-reverse gap-6 border-t border-bone/10 px-5 py-8 text-ui md:px-10 lg:flex-row lg:items-center lg:justify-between xl:px-12 ${className}`
+      }
+    >
+      {landing ? null : <p className="text-stone">{note}</p>}
       <nav aria-label="Footer">
-        <ul className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2.5">
+        <ul
+          className={
+            landing
+              ? "flex flex-wrap items-center justify-center gap-x-7 gap-y-2.5"
+              : "grid grid-cols-2 gap-x-7 gap-y-1 sm:flex sm:flex-wrap sm:gap-y-2.5"
+          }
+        >
           {LINKS.map(({ href, label }) => (
-            <li key={href}>
+            <li key={href} className={landing ? "" : "max-sm:flex max-sm:min-h-11 max-sm:items-center"}>
               {landing && href === "/pricing" ? (
                 <SectionLink section="membership" className={link}>
                   {label}
@@ -45,7 +58,7 @@ export default function SiteFooter({
           ))}
         </ul>
       </nav>
-      <p className="text-bone/65">{note}</p>
+      {landing ? <p className="text-ash">{note}</p> : null}
     </footer>
   );
 }

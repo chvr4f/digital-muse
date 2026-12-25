@@ -6,25 +6,11 @@ import type { Notice } from "@/lib/notices";
 import { FormNotice } from "@/components/auth/fields";
 import NoticeList from "@/components/member/NoticeList";
 import { CloseButton } from "@/components/ui/Dialog";
+import Icon from "@/components/ui/Icon";
 
 const GAP = 8;
 const MARGIN = 12;
 const WIDTH = 352;
-
-function BellIcon() {
-  return (
-    <svg aria-hidden viewBox="0 0 16 16" className="h-4 w-4">
-      <path
-        d="M8 1.8a4.2 4.2 0 0 0-4.2 4.2v2.6L2.6 11h10.8l-1.2-2.4V6A4.2 4.2 0 0 0 8 1.8Z"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.1"
-        strokeLinejoin="round"
-      />
-      <path d="M6.4 12.8a1.6 1.6 0 0 0 3.2 0" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 /**
  * The bell: how many notifications are unread, and a panel with the latest ones.
@@ -120,15 +106,15 @@ export default function NotificationBell({ unread, onSeen }: { unread: number; o
         aria-controls={panelId}
         aria-expanded={open}
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
-        className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gilt focus-visible:ring-offset-2 focus-visible:ring-offset-ink ${
-          open || unread ? "border-gilt/50 text-gilt" : "border-bone/15 text-bone/65 hover:border-gilt/50 hover:text-gilt"
+        className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gilt ${
+          open ? "bg-bone/9 text-bone" : "text-ash hover:bg-bone/6 hover:text-bone"
         }`}
       >
-        <BellIcon />
+        <Icon name="bell" />
         {unread ? (
           <span
             aria-hidden
-            className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-gilt px-1 text-[0.6875rem] font-medium text-ink lining-nums"
+            className="absolute right-0.5 top-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-gilt px-1 text-[0.6875rem] font-semibold leading-none text-ink lining-nums"
           >
             {unread > 9 ? "9+" : unread}
           </span>
@@ -142,10 +128,10 @@ export default function NotificationBell({ unread, onSeen }: { unread: number; o
         role="dialog"
         aria-label="Notifications"
         tabIndex={-1}
-        className="fixed inset-auto m-0 outline-none flex-col overflow-hidden rounded-sm border border-bone/12 bg-[#141210] p-0 text-bone shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] open:flex"
+        className="fixed inset-auto m-0 outline-none flex-col overflow-hidden rounded-sm border border-bone/12 bg-plaque p-0 text-bone shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] open:flex"
       >
-        <div className="flex items-center justify-between gap-4 border-b border-bone/10 px-5 py-4">
-          <p className="museum-label">Notifications</p>
+        <div className="flex items-center justify-between gap-4 border-b border-bone/10 py-2.5 pl-5 pr-3">
+          <p className="font-display text-xl leading-none text-bone">Notifications</p>
           <CloseButton onClick={close} label="Close notifications" />
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5">
@@ -173,9 +159,8 @@ export default function NotificationBell({ unread, onSeen }: { unread: number; o
             <NoticeList notices={notices} onNavigate={close} />
           ) : (
             <div className="flex flex-col items-center gap-3 px-2 py-10 text-center">
-              <div className="gilt-rule w-12" />
-              <p className="font-display text-xl font-light text-bone">Nothing yet.</p>
-              <p className="max-w-[16rem] text-[0.8125rem] font-light leading-relaxed text-bone/50">
+              <p className="font-display text-xl text-bone">Nothing yet.</p>
+              <p className="max-w-[16rem] text-note leading-relaxed text-stone">
                 New followers, guestbook signatures and admires of your work arrive here.
               </p>
             </div>

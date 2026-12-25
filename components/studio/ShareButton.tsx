@@ -67,10 +67,7 @@ export default function ShareButton({
       <Dialog open={open} onClose={() => setOpen(false)} title="Share your museum">
         <div className="flex flex-col gap-8 p-7 md:p-9">
           <div className="flex items-start justify-between gap-6">
-            <div className="flex flex-col gap-3">
-              <p className="museum-label">Share</p>
-              <h2 className="font-display text-3xl font-light text-bone">{museumDomain(slug)}</h2>
-            </div>
+            <h2 className="min-w-0 break-words font-display text-3xl leading-tight text-bone">{museumDomain(slug)}</h2>
             <CloseButton onClick={() => setOpen(false)} />
           </div>
 
@@ -84,7 +81,7 @@ export default function ShareButton({
 
           <div className="grid items-center gap-6 sm:grid-cols-[1fr_auto]">
             <div className="flex min-w-0 flex-col gap-3">
-              <a href={url} target="_blank" rel="noreferrer" className="nav-link break-all text-sm font-light text-bone/70 hover:text-bone">
+              <a href={url} target="_blank" rel="noreferrer" className="nav-link break-all text-ui text-ash hover:text-bone">
                 {url}
               </a>
               <button type="button" onClick={copy} className={`self-start ${textButton}`}>
@@ -101,11 +98,11 @@ export default function ShareButton({
                 className={`w-32 overflow-hidden rounded-sm transition-opacity [&>svg]:h-auto [&>svg]:w-full ${isOpen ? "" : "opacity-60"}`}
                 dangerouslySetInnerHTML={{ __html: qr }}
               />
-              <figcaption className="text-[0.75rem] uppercase tracking-[0.3em] text-bone/45">Scan to visit</figcaption>
+              <figcaption className="text-ui text-stone">Scan to visit</figcaption>
             </figure>
           </div>
           {error ? <FormNotice>{error}</FormNotice> : null}
-          <p className="border-t border-bone/10 pt-6 text-sm font-light leading-relaxed text-bone/55">
+          <p className="border-t border-bone/10 pt-6 text-copy leading-relaxed text-ash">
             Printing something?{" "}
             <Link
               href="/studio/share"

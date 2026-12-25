@@ -38,9 +38,9 @@ export default function ContactForm({ name, email, topic }: { name: string; emai
 
   if (sentTo) {
     return (
-      <div role="status" className="flex flex-col items-center gap-6 text-center">
-        <p className="font-display text-2xl font-light text-bone">Your letter is on the desk.</p>
-        <p className="max-w-md text-sm font-light leading-relaxed text-bone/70">
+      <div role="status" className="flex flex-col items-start gap-5">
+        <p className="font-display text-[1.75rem] leading-tight text-bone">Your letter is on the desk.</p>
+        <p className="max-w-md text-copy leading-relaxed text-ash">
           A person reads it and answers at <span className="break-all text-bone">{sentTo}</span>.
         </p>
         <Link href="/" className="btn-ghost">
@@ -60,27 +60,27 @@ export default function ContactForm({ name, email, topic }: { name: string; emai
   });
   const problem = (field: string) =>
     errors[field] ? (
-      <p id={`${id}-${field}-error`} className="text-xs font-light text-ember">
+      <p id={`${id}-${field}-error`} className="text-note text-ember">
         {errors[field]}
       </p>
     ) : null;
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-7 text-left" noValidate>
+    <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-topic`} className={fieldLabel}>
           What it&apos;s about
         </label>
         <select defaultValue={topic} className={selectClass} {...described("topic")}>
           {CONTACT_TOPICS.map((t) => (
-            <option key={t.id} value={t.id} className="bg-ink">
+            <option key={t.id} value={t.id}>
               {t.label}
             </option>
           ))}
         </select>
         {problem("topic")}
       </div>
-      <div className="grid gap-7 sm:grid-cols-2">
+      <div className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <label htmlFor={`${id}-name`} className={fieldLabel}>
             Your name
@@ -111,7 +111,7 @@ export default function ContactForm({ name, email, topic }: { name: string; emai
         </label>
       </div>
       <FormNotice>{error}</FormNotice>
-      <button type="submit" disabled={sending} className="btn-primary self-center disabled:opacity-60">
+      <button type="submit" disabled={sending} className="btn-primary self-start disabled:opacity-60 max-sm:w-full">
         {sending ? "Sending…" : "Send"}
       </button>
     </form>

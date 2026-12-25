@@ -1,10 +1,11 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import {
+  PANEL,
   SECTIONS,
   SECTION_COUNT,
   nearestSection,
@@ -22,14 +23,8 @@ import WallWorks from "@/components/ui/WallWorks";
 
 gsap.registerPlugin(ScrollTrigger);
 
-/**
- * Each panel's share of its own scroll range: rise in, hold fully shown while
- * the camera crosses the room, dissolve. A long hold means a quick wheel flick
- * still comes to rest on readable text.
- */
-const REVEAL = 0.25;
-const HOLD = 0.5;
-const LEAVE = 0.25;
+const { reveal: REVEAL, hold: HOLD, leave: LEAVE } = PANEL;
+const TURN = `${PANEL.lead * 100}%`;
 /** The hero stays fully shown for this share of its range before dissolving. */
 const HERO_HOLD = 0.35;
 
@@ -40,7 +35,20 @@ type Side = "left" | "right" | "foot" | "all" | "ring";
  * its words darkened on one side. All but the hero start out of sight; from then
  * on ScrollTrigger sets their opacity.
  */
-function Panel({ id, side, className = "", children }: { id: SectionId; side?: Side; className?: string; children: ReactNode }) {
+function Panel({
+  id,
+  side,
+  words = 36,
+  className = "",
+  children,
+}: {
+  id: SectionId;
+  side?: Side;
+  /** How much of an upright screen the words take up from the foot, in percent: the shade ends just above them. */
+  words?: number;
+  className?: string;
+  children: ReactNode;
+}) {
   const index = sectionIndex(id);
   return (
     <section
@@ -49,7 +57,7 @@ function Panel({ id, side, className = "", children }: { id: SectionId; side?: S
       aria-labelledby={`${id}-heading`}
       className={`pointer-events-none fixed inset-x-0 top-(--header-h) bottom-0 isolate z-20 flex ${index > 0 ? "opacity-0" : ""} ${className}`}
     >
-      {side ? <div aria-hidden data-shade data-side={side} className="wall-shade" /> : null}
+      {side ? <div aria-hidden data-shade data-side={side} className="wall-shade" style={{ "--words": `${words}%` } as CSSProperties} /> : null}
       {children}
     </section>
   );
@@ -60,13 +68,14 @@ function PanelHeading({ id, as: Tag = "h2", className = "" }: { id: SectionId; a
   const { label, title, italic } = sectionCopy(id);
   return (
     <>
-      <p data-rv className="museum-label mb-4 md:mb-5">
+      <p data-rv data-label className="mb-2.5 font-display text-[1.375rem] leading-tight text-gilt-bright md:mb-3 md:text-2xl">
         {label}
       </p>
       <Tag data-rv id={`${id}-heading`} tabIndex={-1} className={`headline text-bone outline-none ${className}`}>
         {title.map((line, i) => (
           <span key={line} className={`${title.length > 1 ? "block" : ""} ${i === italic ? "italic" : ""}`}>
-            {line}
+            {/* the space keeps the lines apart for screen readers and search engines */}
+            {line}{" "}
           </span>
         ))}
       </Tag>
@@ -77,13 +86,12 @@ function PanelHeading({ id, as: Tag = "h2", className = "" }: { id: SectionId; a
 const ROOM_HEADING = "text-[clamp(2.1rem,8.4vw,3.4rem)] wide:text-[clamp(2.4rem,4.2vw,4.4rem)]";
 
 /** A room told in words: on upright screens at the foot of the screen, on wide ones beside the room's pieces. */
-function RoomPanel({ id, side, children }: { id: SectionId; side: "left" | "right"; children?: ReactNode }) {
+function RoomPanel({ id, side, words, children }: { id: SectionId; side: "left" | "right"; words?: number; children?: ReactNode }) {
   return (
-    <Panel id={id} side={side} className={`items-end wide:items-center ${side === "right" ? "wide:justify-end" : ""}`}>
+    <Panel id={id} side={side} words={words} className={`items-end wide:items-center ${side === "right" ? "wide:justify-end" : ""}`}>
       <div className="w-full max-w-2xl px-6 pb-10 md:px-[9vw] md:pb-16 wide:w-[min(46vw,44rem)] wide:max-w-none wide:px-0 wide:pb-0 wide:data-[side=left]:ml-[9vw] wide:data-[side=right]:mr-[7vw]" data-side={side}>
         <PanelHeading id={id} className={ROOM_HEADING} />
-        <div data-rv className="gilt-rule my-5 w-24 md:my-7" />
-        <p data-rv className="landing-copy max-w-[34rem]">
+        <p data-rv className="landing-copy mt-4 max-w-[34rem] md:mt-6">
           {sectionCopy(id).body}
         </p>
         {children}
@@ -145,8 +153,8 @@ export default function Overlay() {
         const tl = gsap.timeline({
           scrollTrigger: {
             trigger: spacer,
-            start: "top 40%",
-            end: isLast ? "bottom bottom" : "bottom 40%",
+            start: `top ${TURN}`,
+            end: isLast ? "bottom bottom" : `bottom ${TURN}`,
             scrub: true,
           },
         });
@@ -252,7 +260,7 @@ export default function Overlay() {
       </div>
 
       {/* ——— 0 · hero, at the museum doors (CameraRig keeps the statue beside or above the words) ——— */}
-      <Panel id="welcome" side="left" className="items-end justify-center wide:items-center wide:justify-start">
+      <Panel id="welcome" side="left" words={48} className="items-end justify-center wide:items-center wide:justify-start">
         <div className="flex w-full max-w-xl flex-col items-center px-6 pb-6 text-center md:pb-14 wide:w-[46vw] wide:max-w-none wide:items-start wide:pb-0 wide:pl-[9vw] wide:pr-0 wide:text-left">
           <PanelHeading
             id="welcome"
@@ -262,7 +270,7 @@ export default function Overlay() {
           <p data-rv className="landing-copy mt-5 max-w-[32rem] md:mt-7 md:short:mt-5">
             {sectionCopy("welcome").body}
           </p>
-          <div data-rv className="pointer-events-auto mt-6 flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center sm:gap-4 md:mt-9 md:short:mt-7 md:flat:mt-4 wide:flex-wrap">
+          <div data-rv className="pointer-events-auto mt-6 flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center sm:gap-4 flat:gap-2 md:mt-9 md:short:mt-7 md:flat:mt-4 wide:flex-wrap">
             <Link href={signupHref()} className="btn-primary justify-center whitespace-nowrap">
               {CTA.start}
             </Link>
@@ -270,13 +278,13 @@ export default function Overlay() {
               {CTA.demo}
             </Link>
           </div>
-          <p data-rv className="mt-4 text-[0.8125rem] text-bone/85 md:mt-5 md:text-[0.9375rem] md:flat:mt-3">
+          <p data-rv className="mt-4 text-note text-bone/85 md:mt-5 md:text-copy md:flat:mt-3">
             {FREE_TIER_LINE}
           </p>
           {/* tall screens only: on short ones the buttons need the room */}
           <div data-rv className="mt-12 hidden items-center gap-4 wide:flex wide:short:hidden">
             <div className="scroll-line" />
-            <span className="text-sm text-bone/75">Scroll to enter</span>
+            <span className="text-ui text-bone/75">Scroll to enter</span>
           </div>
         </div>
       </Panel>
@@ -288,8 +296,8 @@ export default function Overlay() {
       <RoomPanel id="exhibitions" side="left" />
 
       {/* ——— 3 · the work (interactive wall) ——— */}
-      <RoomPanel id="work" side="left">
-        <p data-rv className="mt-4 text-[0.9375rem] text-[#d9ba8c] md:mt-5 md:flat:mt-3">
+      <RoomPanel id="work" side="left" words={46}>
+        <p data-rv className="mt-4 text-copy text-gilt-bright md:mt-5 md:flat:mt-3">
           <span className="pointer-coarse:hidden">Click a piece on the wall to step closer.</span>
           <span className="hidden pointer-coarse:inline">Swipe across the wall, and tap a piece to step closer.</span>
         </p>
@@ -300,10 +308,9 @@ export default function Overlay() {
 
       {/* ——— 4 · the AI curator (its cards hang above the words) ——— */}
       <Panel id="curator" side="foot" className="items-end justify-center">
-        <div className="max-w-3xl px-6 pb-10 text-center md:pb-[8vh]">
+        <div className="max-w-3xl px-6 pb-10 text-center md:pb-[8vh] md:short:pb-[5vh] [&_[data-label]]:short:hidden">
           <PanelHeading id="curator" className={ROOM_HEADING} />
-          <div data-rv className="gilt-rule mx-auto my-5 w-24 md:my-6" />
-          <p data-rv className="landing-copy mx-auto max-w-[38rem]">
+          <p data-rv className="landing-copy mx-auto mt-4 max-w-[38rem] md:mt-5" style={{ textWrap: "balance" }}>
             {sectionCopy("curator").body}
           </p>
         </div>
@@ -315,7 +322,7 @@ export default function Overlay() {
       {/* ——— 6 · membership ——— */}
       <Panel id="membership" side="all" className="items-center-safe justify-center overflow-y-auto">
         <div className="w-full max-w-5xl px-5 py-3 md:px-10">
-          <div className="mb-3 text-center md:mb-6 md:short:mb-3 [&_.museum-label]:mb-3 [&_.museum-label]:short:mb-2 [&_.museum-label]:max-md:hidden [&_.museum-label]:low:hidden">
+          <div className="mb-3 text-center md:mb-6 md:short:mb-3 [&_[data-label]]:mb-1.5 [&_[data-label]]:max-md:hidden [&_[data-label]]:low:hidden">
             <PanelHeading id="membership" className="text-[clamp(1.9rem,4vw,3.4rem)]" />
           </div>
           <Pricing />
@@ -330,10 +337,10 @@ export default function Overlay() {
             <Link href={signupHref()} className="btn-primary">
               {CTA.start}
             </Link>
-            <p className="text-[0.8125rem] text-bone/90 md:text-[0.9375rem]">{FREE_TIER_LINE}</p>
+            <p className="text-note text-bone/90 md:text-copy">{FREE_TIER_LINE}</p>
             <Link
               href="/contact"
-              className="nav-link mt-1 text-[0.9375rem] text-bone underline flat:hidden decoration-bone/40 underline-offset-4 hover:decoration-gilt"
+              className="nav-link mt-1 text-copy text-bone underline flat:hidden decoration-bone/40 underline-offset-4 hover:decoration-gilt"
             >
               {CTA.curator}
             </Link>

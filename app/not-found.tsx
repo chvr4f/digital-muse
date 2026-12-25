@@ -8,7 +8,6 @@ export const metadata: Metadata = { title: "Page not found" };
 export default function NotFound() {
   return (
     <QuietPage
-      label="Page not found"
       title="Nothing hangs here."
       actions={
         <>

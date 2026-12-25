@@ -134,7 +134,7 @@ export default function RoomCanvas({
         <div className="h-px w-24 overflow-hidden bg-bone/10">
           <div className="h-full w-1/2 bg-gilt motion-safe:animate-pulse" />
         </div>
-        <p className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/55">Lighting the room…</p>
+        <p className="text-ui text-ash">Lighting the room…</p>
       </div>
 
       {controls && (
@@ -143,13 +143,13 @@ export default function RoomCanvas({
             <button
               type="button"
               onClick={toggleTour}
-              className="shrink-0 text-[0.625rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone"
+              className="shrink-0 text-ui font-medium text-gilt transition-colors hover:text-bone"
             >
               {touring ? "Pause tour" : "Guided tour"}
             </button>
             <label className="flex flex-1 items-center gap-3">
               <span className="sr-only">Where you stand in the room</span>
-              <span aria-hidden className="hidden text-[0.625rem] uppercase tracking-[0.3em] text-bone/45 sm:inline">
+              <span aria-hidden className="hidden text-ui text-stone sm:inline">
                 Door
               </span>
               <input
@@ -163,7 +163,7 @@ export default function RoomCanvas({
                 }}
                 className="h-px flex-1 cursor-pointer appearance-none bg-bone/20 accent-gilt focus:outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-gilt/70"
               />
-              <span aria-hidden className="hidden text-[0.625rem] uppercase tracking-[0.3em] text-bone/45 sm:inline">
+              <span aria-hidden className="hidden text-ui text-stone sm:inline">
                 Back
               </span>
             </label>

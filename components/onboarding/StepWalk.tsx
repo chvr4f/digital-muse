@@ -3,7 +3,6 @@
 import { isRoomStyle, roomShape } from "@/lib/room";
 import Room3D from "@/components/room/Room3D";
 import type { RoomPictureData } from "@/components/room/RoomScene";
-import { STEP_COUNT, STEPS } from "./ui";
 import type { StepProps } from "./Wizard";
 
 export default function StepWalk({ museum, artworks, rooms, placements, go, busy }: StepProps) {
@@ -34,25 +33,22 @@ export default function StepWalk({ museum, artworks, rooms, placements, go, busy
       <Room3D style={style} size={roomShape(room?.size).id} pictures={pictures} label={`${museum?.name ?? "Your museum"}, ${room?.name ?? "first room"}`} />
 
       {/* title, under the header */}
-      <div className="pointer-events-none absolute left-6 top-(--header-h) max-w-sm md:left-12">
-        <p className="museum-label mb-3">
-          Step 6 of {STEP_COUNT} · {STEPS[5]}
-        </p>
+      <div className="pointer-events-none absolute left-5 top-(--header-h) max-w-sm pt-4 md:left-10 xl:left-12">
         <h1 className="headline text-scrim text-bone" style={{ fontSize: "clamp(1.8rem, 3.4vw, 2.8rem)" }}>
           Take the first walk.
         </h1>
-        <p className="text-scrim mt-3 text-[0.8125rem] font-light leading-relaxed text-bone/70">
+        <p className="text-scrim mt-3 text-copy leading-relaxed text-bone/90">
           {museum?.name}, as your visitors will see it. Drag to look around; scroll or use the arrow keys to walk.
         </p>
       </div>
 
-      <div className="absolute inset-x-6 bottom-24 flex items-center justify-between gap-3 sm:inset-x-auto sm:right-6 lg:bottom-auto lg:right-12 lg:top-(--header-h)">
+      <div className="absolute inset-x-5 bottom-24 flex items-center justify-between gap-3 sm:inset-x-auto sm:right-6 lg:bottom-auto lg:right-10 lg:top-(--header-h) lg:pt-4 xl:right-12">
         {/* the full ghost button doesn't fit beside the main one on a phone */}
         <button
           type="button"
           onClick={() => go(5)}
           disabled={busy}
-          className="text-scrim px-2 py-3 text-[0.6875rem] uppercase tracking-[0.3em] text-bone/75 transition-colors hover:text-bone sm:hidden"
+          className="text-scrim px-2 py-3 text-ui font-medium text-bone/75 transition-colors hover:text-bone sm:hidden"
         >
           Back
         </button>

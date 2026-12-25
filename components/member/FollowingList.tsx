@@ -8,7 +8,7 @@ import { FormNotice } from "@/components/auth/fields";
 import { Initial } from "@/components/museum/GuestbookPanel";
 
 const smallButton =
-  "text-[0.625rem] uppercase tracking-[0.3em] transition-colors disabled:cursor-wait disabled:opacity-40";
+  "text-ui font-medium transition-colors disabled:cursor-wait disabled:opacity-40";
 
 /**
  * The museums a member follows. Unfollowing keeps the row (dimmed, with "Follow
@@ -51,10 +51,10 @@ export default function FollowingList({ initial }: { initial: FollowedMuseum[] }
               <div className={`flex min-w-0 items-center gap-4 transition-opacity ${row.following ? "" : "opacity-45"}`}>
                 <Initial name={name} src={row.avatarUrl} size="h-10 w-10" />
                 <div className="min-w-0">
-                  <p className="truncate font-display text-xl font-light text-bone">
+                  <p className="truncate font-display text-xl text-bone">
                     {row.museum?.name ?? "A museum closed for now"}
                   </p>
-                  <p className="truncate text-xs font-light text-bone/50 lining-nums">
+                  <p className="truncate text-note text-stone lining-nums">
                     {row.artist ? `${row.artist} · ` : ""}
                     {row.museum
                       ? `${row.museum.followers} ${row.museum.followers === 1 ? "follower" : "followers"}`
@@ -72,7 +72,7 @@ export default function FollowingList({ initial }: { initial: FollowedMuseum[] }
                   type="button"
                   onClick={() => void toggle(row.artistId, !row.following)}
                   disabled={busy === row.artistId}
-                  className={`${smallButton} ${row.following ? "text-bone/50 hover:text-ember" : "text-gilt hover:text-bone"}`}
+                  className={`${smallButton} ${row.following ? "text-stone hover:text-ember" : "text-gilt hover:text-bone"}`}
                 >
                   {row.following ? "Unfollow" : "Follow again"}
                   <span className="sr-only"> {name}</span>

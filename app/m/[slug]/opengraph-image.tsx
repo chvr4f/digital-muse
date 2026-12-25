@@ -29,7 +29,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   const byline = museum.name === museum.artist.name ? "Walk through in 3D" : `by ${museum.artist.name}`;
 
   const [fonts, backdrop] = await Promise.all([
-    cormorantFonts(`A MUSEUM ON MUSE${museum.name}${domain}${facts}MUSE`, byline),
+    cormorantFonts(`${museum.name}${domain}${facts}MUSE`, byline),
     readFile(join(process.cwd(), "public", "rooms", `${museum.style}.jpg`), "base64").catch(() => null),
   ]);
   // long names step down so they stay on two lines
@@ -70,16 +70,6 @@ export default async function Image({ params }: { params: Promise<{ slug: string
         />
         <div
           style={{
-            position: "absolute",
-            top: 28,
-            left: 28,
-            right: 28,
-            bottom: 28,
-            border: "2px solid rgba(189, 145, 96, 0.35)",
-          }}
-        />
-        <div
-          style={{
             position: "relative",
             display: "flex",
             flexDirection: "column",
@@ -89,19 +79,9 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             height: "100%",
           }}
         >
-          <div style={{ fontSize: 22, letterSpacing: 7, color: GILT }}>A MUSEUM ON MUSE</div>
-          <div style={{ fontSize: nameSize, lineHeight: 1.02, marginTop: 26 }}>{museum.name}</div>
+          <div style={{ fontSize: nameSize, lineHeight: 1.02 }}>{museum.name}</div>
           <div style={{ fontSize: 40, fontStyle: "italic", marginTop: 18, opacity: 0.85 }}>{byline}</div>
-          <div
-            style={{
-              width: 200,
-              height: 2,
-              marginTop: 40,
-              marginBottom: 30,
-              backgroundImage: `linear-gradient(90deg, ${GILT}, transparent)`,
-            }}
-          />
-          <div style={{ display: "flex", fontSize: 26, opacity: 0.7 }}>
+          <div style={{ display: "flex", fontSize: 30, marginTop: 44, opacity: 0.8 }}>
             <span>{domain}</span>
             <span style={{ marginLeft: 22, color: GILT }}>{facts}</span>
           </div>

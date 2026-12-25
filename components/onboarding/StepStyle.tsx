@@ -4,7 +4,8 @@ import { useState, type KeyboardEvent } from "react";
 import { saveRoomStyle } from "@/app/onboarding/actions";
 import { ROOM_STYLES, isRoomStyle, type RoomStyle } from "@/lib/room";
 import { FormNotice } from "@/components/auth/fields";
-import { StepActions, StepHeader, Thumb } from "./ui";
+import Icon from "@/components/ui/Icon";
+import { backButton, StepActions, StepHeader, Thumb } from "./ui";
 import type { StepProps } from "./Wizard";
 
 export default function StepStyle({ museum, setMuseum, go, busy }: StepProps) {
@@ -37,16 +38,9 @@ export default function StepStyle({ museum, setMuseum, go, busy }: StepProps) {
   };
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-1 flex-col">
       <StepHeader
-        step={4}
-        title={
-          <>
-            Choose
-            <br />
-            <span className="italic">the room.</span>
-          </>
-        }
+        title="Choose the room."
         lede="The walls, floor and light your work will hang in. You can change it whenever you like."
       />
 
@@ -54,7 +48,7 @@ export default function StepStyle({ museum, setMuseum, go, busy }: StepProps) {
         role="radiogroup"
         aria-label="Room style"
         onKeyDown={onKeyDown}
-        className="mt-12 grid w-full gap-5 sm:grid-cols-2"
+        className="mb-10 mt-10 grid w-full gap-5 sm:grid-cols-2"
       >
         {ROOM_STYLES.map((style) => {
           const selected = style.id === choice;
@@ -72,8 +66,8 @@ export default function StepStyle({ museum, setMuseum, go, busy }: StepProps) {
                   setChoice(style.id);
                 }
               }}
-              className={`group cursor-pointer overflow-hidden rounded-sm border bg-[#141210]/70 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gilt ${
-                selected ? "border-gilt/80 shadow-[0_12px_40px_-12px_rgba(189,145,96,0.45)]" : "border-bone/10 hover:border-bone/30"
+              className={`group cursor-pointer overflow-hidden rounded-md bg-plaque text-left outline-2 transition-[outline-color] duration-200 focus-visible:outline-gilt-bright ${
+                selected ? "outline-gilt" : "outline-bone/12 hover:outline-bone/35"
               }`}
             >
               <div className="relative aspect-[3/2] overflow-hidden bg-charcoal">
@@ -83,24 +77,22 @@ export default function StepStyle({ museum, setMuseum, go, busy }: StepProps) {
                   className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
                 />
                 {selected ? (
-                  <span className="absolute right-3 top-3 rounded-full border border-gilt/70 bg-ink/70 px-3 py-1 text-[0.5625rem] uppercase tracking-[0.3em] text-gilt">
-                    Chosen
+                  <span aria-hidden className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-gilt text-ink">
+                    <Icon name="check" className="h-4 w-4" />
                   </span>
                 ) : null}
               </div>
-              <div className="flex flex-col gap-2 px-5 py-4">
-                <p className={`text-[0.6875rem] uppercase tracking-[0.32em] ${selected ? "text-gilt" : "text-bone/80"}`}>
-                  {style.name}
-                </p>
-                <p className="text-[0.8125rem] font-light leading-relaxed text-bone/55">{style.blurb}</p>
+              <div className="flex flex-col gap-1 px-5 py-4">
+                <p className="font-display text-2xl leading-tight text-bone">{style.name}</p>
+                <p className="text-ui leading-relaxed text-ash">{style.blurb}</p>
               </div>
             </div>
           );
         })}
       </div>
 
-      <StepActions note={error ? <div className="w-full max-w-md"><FormNotice>{error}</FormNotice></div> : null}>
-        <button type="button" onClick={() => go(3)} disabled={busy || saving} className="btn-ghost">
+      <StepActions note={error ? <FormNotice>{error}</FormNotice> : null}>
+        <button type="button" onClick={() => go(3)} disabled={busy || saving} className={backButton}>
           Back
         </button>
         <button type="button" onClick={save} disabled={busy || saving} className="btn-primary disabled:opacity-60">

@@ -39,13 +39,13 @@ export default function SectionDots() {
                 className="group relative flex h-7 w-7 items-center justify-center outline-none"
               >
                 {/* out of the link's box and click-through, so the hidden names don't cover the paintings behind */}
-                <span className="pointer-events-none absolute right-full whitespace-nowrap rounded-sm bg-ink/90 px-2.5 py-1 text-xs text-bone opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
+                <span className="pointer-events-none absolute right-full whitespace-nowrap rounded-sm bg-ink/90 px-2.5 py-1 text-note text-bone opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100">
                   {section.label}
                 </span>
                 <span
                   className={`block rounded-full transition-all duration-500 group-focus-visible:ring-2 group-focus-visible:ring-gilt group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-ink ${
                     current
-                      ? "h-2.5 w-2.5 bg-gilt shadow-[0_0_12px_rgba(189,145,96,0.6)]"
+                      ? "h-2.5 w-2.5 bg-gilt shadow-[0_0_12px_rgba(198,154,104,0.6)]"
                       : "h-1.5 w-1.5 bg-bone/60 group-hover:bg-bone"
                   }`}
                 />

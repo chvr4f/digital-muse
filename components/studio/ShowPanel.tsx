@@ -9,6 +9,7 @@ import { INTRO_MAX } from "@/lib/limits";
 import { planIncludes, type PlanSlug } from "@/lib/plans";
 import { useUnsaved } from "@/lib/useUnsaved";
 import { FormNotice } from "@/components/auth/fields";
+import Icon from "@/components/ui/Icon";
 import FeatureButton from "./FeatureButton";
 import { SectionTitle, Switch, fieldLabel, inputClass, textButton } from "./ui";
 
@@ -28,7 +29,7 @@ export default function ShowPanel({
   onSaved: (room: StudioRoom) => void;
 }) {
   return (
-    <section aria-labelledby="room-show" className="rounded-sm border border-bone/10 bg-[#141210]/50 p-5 md:p-6">
+    <section aria-labelledby="room-show" className="rounded-md border border-bone/12 bg-plaque p-5 md:p-7">
       <SectionTitle>
         <span id="room-show">By the door</span>
       </SectionTitle>
@@ -106,16 +107,17 @@ function Introduction({
           </button>
           {!ai ? null : planIncludes(plan, "curator") ? (
             <button type="button" onClick={draft} disabled={busy !== null || hung < 2} className={textButton}>
-              <span aria-hidden>✦ </span>
+              <Icon name="spark" className="mr-1.5 inline h-4 w-4 align-[-0.2em]" />
               {busy === "drafting" ? "Reading the walls…" : "Draft it for me"}
             </button>
           ) : (
             <FeatureButton feature="ai-curator" plan={plan} className={textButton}>
-              <span aria-hidden>✦ </span>Draft it for me
+              <Icon name="spark" className="mr-1.5 inline h-4 w-4 align-[-0.2em]" />
+              Draft it for me
             </FeatureButton>
           )}
         </div>
-        <span id={`${id}-count`} className="text-[0.75rem] text-bone/35 lining-nums">
+        <span id={`${id}-count`} className="text-note text-stone lining-nums">
           {text.length} / {INTRO_MAX}
         </span>
       </div>
@@ -123,7 +125,7 @@ function Introduction({
         {notice?.tone === "error" ? (
           <FormNotice>{notice.text}</FormNotice>
         ) : notice ? (
-          <p className="text-xs font-light text-bone/55">{notice.text}</p>
+          <p className="text-note text-ash">{notice.text}</p>
         ) : null}
       </div>
     </form>
@@ -174,7 +176,7 @@ function Dates({ room, onSaved }: { room: StudioRoom; onSaved: (room: StudioRoom
         className={`${inputClass} [color-scheme:dark]`}
       />
       {errors[key] ? (
-        <p id={`${id}-${key}-error`} className="text-xs font-light text-ember">
+        <p id={`${id}-${key}-error`} className="text-note text-ember">
           {errors[key]}
         </p>
       ) : null}
@@ -183,11 +185,11 @@ function Dates({ room, onSaved }: { room: StudioRoom; onSaved: (room: StudioRoom
 
   return (
     <form onSubmit={save} className="flex flex-col gap-5" noValidate>
-      <div className="grid grid-cols-2 gap-6">
+      <div className="grid grid-cols-2 gap-4">
         {field("opens_on", "Opens", opensOn, setOpensOn)}
         {field("closes_on", "Closes", closesOn, setClosesOn)}
       </div>
-      <p id={`${id}-dates-hint`} className="text-xs font-light leading-relaxed text-bone/50">
+      <p id={`${id}-dates-hint`} className="text-note text-ash">
         Leave both empty and the room is always on show. Until it opens, visitors see its name and date, not its pieces;
         your followers hear about it on the day.
       </p>
@@ -205,7 +207,7 @@ function Dates({ room, onSaved }: { room: StudioRoom; onSaved: (room: StudioRoom
           {notice?.tone === "error" ? (
             <FormNotice>{notice.text}</FormNotice>
           ) : notice ? (
-            <p className="text-xs font-light text-bone/55">{notice.text}</p>
+            <p className="text-note text-ash">{notice.text}</p>
           ) : null}
         </div>
       </div>

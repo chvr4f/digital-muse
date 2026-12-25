@@ -75,8 +75,8 @@ export default function ShareKit({
             <OpenSwitch published={published} gaps={gaps} />
             <ListedSwitch on={listed} />
             <div className="flex flex-col gap-3">
-              <h2 className="font-display text-3xl font-light text-bone">{museumDomain(slug)}</h2>
-              <a href={url} target="_blank" rel="noreferrer" className="nav-link self-start break-all text-sm font-light text-bone/70 hover:text-bone">
+              <h2 className="font-display text-3xl text-bone">{museumDomain(slug)}</h2>
+              <a href={url} target="_blank" rel="noreferrer" className="nav-link self-start break-all text-ui text-ash hover:text-bone">
                 {url}
               </a>
             </div>
@@ -89,7 +89,7 @@ export default function ShareKit({
               className="w-44 overflow-hidden rounded-sm [&>svg]:h-auto [&>svg]:w-full"
               dangerouslySetInnerHTML={{ __html: qr }}
             />
-            <p className="flex items-center gap-5 text-[0.75rem] uppercase tracking-[0.3em] text-bone/45">
+            <p className="flex items-center gap-5 text-ui text-stone">
               Save as
               <button type="button" onClick={() => save(new Blob([paperQr(url)], { type: "image/svg+xml" }), `${slug}-qr.svg`)} aria-label="Save the QR code as SVG" className={textButton}>
                 SVG
@@ -98,7 +98,7 @@ export default function ShareKit({
                 PNG
               </button>
             </p>
-            <p role="status" className="text-xs font-light text-ember empty:hidden">
+            <p role="status" className="text-note text-ember empty:hidden">
               {failed ? "Couldn't draw the PNG. The SVG prints just as well." : ""}
             </p>
           </div>
@@ -134,24 +134,24 @@ export default function ShareKit({
             },
           ].map((s) => (
             <div key={s.sheet} className="flex flex-col gap-4 rounded-sm border border-bone/10 p-6">
-              <h3 className="font-display text-2xl font-light text-bone">{s.title}</h3>
-              <p className="text-sm font-light leading-relaxed text-bone/55">{s.text}</p>
+              <h3 className="font-display text-2xl text-bone">{s.title}</h3>
+              <p className="text-copy leading-relaxed text-ash">{s.text}</p>
               <Link href={`/studio/share/print?sheet=${s.sheet}&room=${room}`} className="btn-ghost btn-compact mt-auto self-start">
                 {s.sheet === "poster" ? "Open the poster" : "Open the labels"}
               </Link>
             </div>
           ))}
         </div>
-        {published ? null : <p className="mt-5 text-xs font-light text-bone/50">Open the museum before you hang these: the codes lead to it.</p>}
+        {published ? null : <p className="mt-5 text-note text-stone">Open the museum before you hang these: the codes lead to it.</p>}
       </Panel>
 
       <Panel>
         <SectionTitle>On your own site</SectionTitle>
-        <p className="max-w-xl text-sm font-light leading-relaxed text-bone/55">
+        <p className="max-w-xl text-copy leading-relaxed text-ash">
           Paste this where the museum should go: a page on your site, a blog post, a portfolio. Most site builders take it in an
           “embed” or “HTML” block. {published ? "" : "It shows once the museum is open."}
         </p>
-        <pre tabIndex={0} aria-label="Embed code" className="mt-5 overflow-x-auto whitespace-pre-wrap break-all rounded-sm border border-bone/10 bg-ink/60 p-4 text-xs leading-relaxed text-bone/75">
+        <pre tabIndex={0} aria-label="Embed code" className="mt-5 overflow-x-auto whitespace-pre-wrap break-all rounded-sm border border-bone/10 bg-ink/60 p-4 text-note leading-relaxed text-bone/75">
           <code>{embed}</code>
         </pre>
         <CopyLink url={embed} className="btn-ghost btn-compact mt-5">

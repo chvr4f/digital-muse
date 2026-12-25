@@ -28,4 +28,4 @@ export async function cormorantFonts(roman: string, italic: string) {
   ].filter((font) => !!font);
 }
 
-export const OG_COLORS = { ink: "#09090b", bone: "#ece7dd", gilt: "#bd9160" } as const;
+export const OG_COLORS = { ink: "#09090b", bone: "#ece7dd", gilt: "#c69a68" } as const;

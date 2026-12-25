@@ -35,15 +35,15 @@ export default function AdmireButton({
       onClick={onToggle}
       aria-pressed={admired}
       aria-label={`Admire ${title}, ${count} ${count === 1 ? "admire" : "admires"}`}
-      className={`relative inline-flex shrink-0 items-center gap-2 overflow-hidden rounded-full border px-3.5 py-1.5 text-gilt transition-colors duration-300 ${
-        admired ? "border-gilt/70 bg-gilt/10" : "border-gilt/30 hover:border-gilt/70"
+      className={`relative inline-flex shrink-0 items-center gap-2 overflow-hidden rounded-full border px-4 py-[0.5625rem] text-gilt-bright transition-colors duration-300 ${
+        admired ? "border-gilt/70 bg-gilt/14" : "border-gilt/40 hover:border-gilt/80"
       }`}
     >
       <AdmireMark key={burst} filled={admired} className={burst ? "admire-pop" : ""} />
-      <span aria-hidden className="text-[0.5625rem] uppercase tracking-[0.28em]">
+      <span aria-hidden className="text-ui font-medium leading-5">
         {admired ? "Admired" : "Admire"}
       </span>
-      <span aria-hidden className="text-[0.6875rem] text-bone/70 lining-nums">
+      <span aria-hidden className="text-note text-ash lining-nums">
         {compact.format(count)}
       </span>
       {burst ? <span key={`sheen-${burst}`} aria-hidden className="admire-sheen" /> : null}

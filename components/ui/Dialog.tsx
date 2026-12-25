@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import Icon from "./Icon";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -63,7 +64,7 @@ export default function Dialog({
   }, [open]);
 
   const placement = {
-    center: "m-auto w-[calc(100%-2rem)] max-w-lg rounded-sm border border-gilt/25 bg-[#121110]",
+    center: "m-auto w-[calc(100%-2rem)] max-w-lg rounded-md border border-bone/14 bg-plaque",
     drawer: "my-0 ml-auto mr-0 h-dvh max-h-dvh w-full max-w-xl border-l border-bone/10 bg-[#0e0d0c]",
     left: "my-0 ml-0 mr-auto h-dvh max-h-dvh w-[min(20rem,86vw)] border-r border-bone/10 bg-[#0e0d0c]",
     full: "m-0 h-dvh max-h-none w-screen max-w-none bg-ink",
@@ -97,9 +98,9 @@ export function CloseButton({ onClick, label = "Close" }: { onClick: () => void;
       type="button"
       onClick={onClick}
       aria-label={label}
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border lg:h-9 lg:w-9 border-bone/20 text-bone/70 transition-colors hover:border-gilt/60 hover:text-bone focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gilt focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ash transition-colors hover:bg-bone/8 hover:text-bone focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gilt lg:h-10 lg:w-10"
     >
-      <span aria-hidden>✕</span>
+      <Icon name="close" />
     </button>
   );
 }

@@ -6,6 +6,7 @@ import { useFrame } from "@react-three/fiber";
 import { ARTWORKS, getArtworkCanvas } from "@/lib/artworks";
 import { MEMBERSHIP_MODELS, PAINTING_IMAGES, STORE_MODELS, imageUrl, type CustomModel } from "@/lib/customModels";
 import { Plinth } from "./Museum";
+import { pictureLight } from "./Paintings";
 import UploadedModel from "./UploadedModel";
 import { PicturePlaceholder, SectionAssets, useImageTexture } from "./SectionAssets";
 
@@ -85,7 +86,7 @@ function PrintSurface({ map, width, height }: PrintSize & { map: THREE.Texture }
   return (
     <mesh position-z={0.03}>
       <planeGeometry args={[width, height]} />
-      <meshStandardMaterial map={map} roughness={0.85} />
+      <meshStandardMaterial map={map} roughness={0.85} {...pictureLight(map)} />
     </mesh>
   );
 }

@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   metadataBase: SITE_URL,
   title: {
     default: "Muse — Your Art. Your Digital Museum.",
-    template: "%s — Muse",
+    template: "%s · Muse",
   },
   description:
     "Upload your work, hang it in a 3D museum of your own, and share one link. Free for one room and 20 works, for artists, studios and estates.",

@@ -23,7 +23,7 @@ export function NoticeLine({ notice }: { notice: Notice | null }) {
     <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-5 z-[60] flex justify-center px-4 md:top-8">
       {notice ? (
         <p
-          className={`pointer-events-auto max-w-md rounded-sm border bg-ink/90 px-5 py-3 text-center text-[0.8125rem] font-light leading-relaxed text-bone/85 backdrop-blur-md ${
+          className={`pointer-events-auto max-w-md rounded-sm border bg-ink/90 px-5 py-3 text-center text-note leading-relaxed text-bone/85 backdrop-blur-md ${
             notice.ok ? "border-gilt/35" : "border-ember/30"
           }`}
         >

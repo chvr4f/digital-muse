@@ -3,7 +3,7 @@ import { isPlanSlug } from "@/lib/plans";
 import StudioShell from "@/components/studio/StudioShell";
 import { countArtworks, countNewEnquiries, countUnreadNotifications, countWaitingEntries, getStudio } from "./data";
 
-export const metadata: Metadata = { title: { default: "Studio", template: "%s · Studio — Muse" }, robots: { index: false } };
+export const metadata: Metadata = { title: { default: "Studio", template: "%s · Studio · Muse" }, robots: { index: false } };
 
 /** Signed-in members with a finished museum. Everyone else finishes onboarding first. */
 export default async function StudioLayout({ children }: LayoutProps<"/studio">) {

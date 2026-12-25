@@ -30,7 +30,7 @@ export default function Trouble({
   return (
     <QuietPage
       inside={inside}
-      label="Something went wrong"
+      lit={false}
       title={title}
       actions={
         <>
@@ -45,7 +45,7 @@ export default function Trouble({
       }
     >
       <p role="alert">{message}</p>
-      {digest ? <p className="mt-4 text-xs text-bone/50">Reference {digest}</p> : null}
+      {digest ? <p className="mt-4 text-note text-stone">Reference {digest}</p> : null}
     </QuietPage>
   );
 }

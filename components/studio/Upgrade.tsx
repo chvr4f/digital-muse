@@ -32,31 +32,31 @@ export function UpgradeProvider({ children, requested }: { children: ReactNode; 
             <div className="flex items-start justify-between gap-6">
               <div className="flex flex-col gap-3">
                 <Badge className="self-start">{reason.included ? "On its way" : `${plan.tier} plan`}</Badge>
-                <h2 className="font-display text-3xl font-light text-bone">{reason.title}</h2>
+                <h2 className="font-display text-3xl text-bone">{reason.title}</h2>
               </div>
               <CloseButton onClick={close} />
             </div>
-            <p className="text-sm font-light leading-relaxed text-bone/65">{reason.blurb}</p>
+            <p className="text-copy leading-relaxed text-ash">{reason.blurb}</p>
             {reason.included ? (
-              <p className="text-sm font-light leading-relaxed text-bone/65">
+              <p className="text-copy leading-relaxed text-ash">
                 It&apos;s part of your plan and opens here as soon as it&apos;s ready.
               </p>
             ) : (
               <>
                 <div className="flex items-baseline gap-3 border-t border-bone/10 pt-6">
-                  <span className="font-display text-4xl font-light text-bone">{plan.price.monthly.amount}</span>
-                  <span className="text-xs font-light text-bone/50">{plan.price.monthly.cadence}</span>
+                  <span className="font-display text-4xl text-bone">{plan.price.monthly.amount}</span>
+                  <span className="text-note text-stone">{plan.price.monthly.cadence}</span>
                 </div>
                 <ul className="flex flex-col gap-2">
                   {plan.features.map((f) => (
-                    <li key={f.name} className="flex items-center gap-3 text-sm font-light text-bone/70">
+                    <li key={f.name} className="flex items-center gap-3 text-ui text-ash">
                       <span aria-hidden className="h-px w-4 bg-gilt/70" />
                       <PlanFeatureName feature={f} />
                     </li>
                   ))}
                 </ul>
                 {requested === reason.plan ? (
-                  <p className="text-xs font-light text-bone/45">
+                  <p className="text-note text-stone">
                     You chose {plan.tier} when you joined. Billing opens soon; until then the plans page has the details.
                   </p>
                 ) : null}

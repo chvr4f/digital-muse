@@ -14,7 +14,6 @@ export default async function FollowingPage() {
   return (
     <div className="flex flex-col gap-10">
       <PageHeader
-        label="Studio · Following"
         title="Following"
         lede="The museums you follow and the works you admire. You hear when a new room opens."
         actions={

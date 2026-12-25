@@ -8,7 +8,7 @@ import type RoomCanvasType from "./RoomCanvas";
 
 const Opening = () => (
   <div className="flex h-full w-full items-center justify-center bg-ink">
-    <p className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/55 motion-safe:animate-pulse">Opening the room…</p>
+    <p className="text-ui text-ash motion-safe:animate-pulse">Opening the room…</p>
   </div>
 );
 const RoomCanvas = dynamic(() => import("./RoomCanvas"), { ssr: false, loading: Opening });
@@ -18,8 +18,8 @@ export function Drawn({ instead, children }: { instead?: ReactNode; children: Re
   const webgl = useWebgl();
   const words = (
     <div role="note" className="flex h-full w-full flex-col items-center justify-center gap-3 bg-ink px-8 text-center">
-      <p className="font-display text-xl font-light text-bone/85">The 3D view can&apos;t open here.</p>
-      <p className="max-w-sm text-[0.8125rem] font-light leading-relaxed text-bone/60">
+      <p className="font-display text-xl text-bone/85">The 3D view can&apos;t open here.</p>
+      <p className="max-w-sm text-note leading-relaxed text-ash">
         {instead ?? "This browser can't draw it just now. Everything you hang is saved all the same; visitors on other devices walk through it as usual."}
       </p>
     </div>

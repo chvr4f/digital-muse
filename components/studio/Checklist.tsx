@@ -5,21 +5,10 @@ import { useState, useTransition } from "react";
 import { dismissNudge } from "@/app/studio/actions";
 import type { Readiness } from "@/lib/readiness";
 import { FormNotice } from "@/components/auth/fields";
+import Icon from "@/components/ui/Icon";
 import { useOpenDoors } from "./OpenDoors";
 import { ProgressLine, textButton } from "./ui";
 import { useMuseumOpen } from "./useMuseumOpen";
-
-function Mark({ done }: { done: boolean }) {
-  return done ? (
-    <span aria-hidden className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gilt/90 text-ink">
-      <svg viewBox="0 0 12 12" className="h-2.5 w-2.5">
-        <path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </span>
-  ) : (
-    <span aria-hidden className="mt-0.5 h-5 w-5 shrink-0 rounded-full border border-bone/30" />
-  );
-}
 
 /**
  * "Before the doors open": what the museum still needs, with progress, ending in
@@ -42,61 +31,62 @@ export default function Checklist({ readiness, published }: { readiness: Readine
     });
   };
 
+  const left = readiness.items.filter((item) => !item.done);
+  const done = readiness.items.filter((item) => item.done);
+
   return (
-    <section
-      aria-labelledby="checklist-title"
-      className="-mt-4 flex flex-col gap-6 rounded-sm border border-gilt/25 bg-[#141210]/60 p-6 backdrop-blur-md md:p-8"
-    >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-2">
-          <p className="museum-label">{published ? "Open to visitors" : "Before the doors open"}</p>
-          <h2 id="checklist-title" className="font-display text-3xl font-light text-bone">
-            {ready ? "Ready for visitors." : published ? "What visitors still miss" : "Get your museum ready"}
-          </h2>
-        </div>
-        <div className="flex min-w-40 flex-col gap-2 sm:items-end">
-          <p className="text-[0.8125rem] font-light text-bone/70 lining-nums">
+    <section aria-labelledby="checklist-title" className="flex flex-col gap-5 rounded-md border border-gilt/30 bg-gilt/[0.05] p-5 md:p-7">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <h2 id="checklist-title" className="font-display text-[1.75rem] leading-tight text-bone">
+          {ready ? "Ready for visitors." : published ? "What visitors still miss" : "Before the doors open"}
+        </h2>
+        <div className="flex w-full flex-col gap-2 sm:w-44">
+          <p className="text-note text-ash lining-nums sm:text-right">
             {readiness.done} of {readiness.total} done
           </p>
           <ProgressLine value={readiness.done / readiness.total} />
         </div>
       </div>
 
-      <ol className="flex flex-col">
-        {readiness.items.map((item) => (
-          <li key={item.id} className="flex flex-col gap-3 border-t border-bone/10 py-4 sm:flex-row sm:items-center sm:gap-6">
-            <div className="flex min-w-0 flex-1 items-start gap-4">
-              <Mark done={item.done} />
-              <div className="flex min-w-0 flex-col gap-1">
-                <p className={`text-[0.9375rem] font-light ${item.done ? "text-bone/60" : "text-bone"}`}>
-                  <span className="sr-only">{item.done ? "Done: " : "To do: "}</span>
+      {left.length ? (
+        <ol className="flex flex-col divide-y divide-bone/10 border-y border-bone/10">
+          {left.map((item) => (
+            <li key={item.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+              <div className="min-w-0">
+                <p className="text-base font-medium text-bone">
+                  <span className="sr-only">To do: </span>
                   {item.title}
                 </p>
-                <p className="text-[0.8125rem] font-light leading-relaxed text-bone/55">{item.detail}</p>
+                <p className="mt-0.5 max-w-2xl text-ui text-ash">{item.detail}</p>
               </div>
-            </div>
-            {item.done ? null : (
-              <Link href={item.href} className="btn-ghost btn-compact shrink-0 self-start max-sm:ml-9 sm:self-center">
+              <Link href={item.href} className="btn-ghost btn-compact shrink-0 self-start sm:self-center">
                 {item.cta}
                 <span className="sr-only">: {item.title}</span>
               </Link>
-            )}
-          </li>
-        ))}
-      </ol>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      {done.length ? (
+        <ul className="flex flex-wrap gap-x-6 gap-y-2">
+          {done.map((item) => (
+            <li key={item.id} className="flex items-center gap-2 text-ui text-stone">
+              <Icon name="check" className="h-4 w-4 text-gilt" />
+              <span className="sr-only">Done: </span>
+              {item.title}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
-      <div className="flex flex-col gap-4 border-t border-bone/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
-        {isOpen ? (
-          <p className="text-[0.8125rem] font-light leading-relaxed text-bone/55">
-            Your museum is open. Each step you finish shows to the next visitor.
-          </p>
-        ) : (
-          <p className="text-[0.8125rem] font-light leading-relaxed text-bone/55">
-            {ready
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-ui text-ash">
+          {isOpen
+            ? "Your museum is open. Each step you finish shows to the next visitor."
+            : ready
               ? "Everything is in place. Open the doors when you're ready."
               : "Only you can see your museum until you open it. You can open now and finish later."}
-          </p>
-        )}
+        </p>
         {isOpen ? (
           <button type="button" onClick={hide} className={`${textButton} shrink-0 self-start sm:self-center`}>
             Hide this list

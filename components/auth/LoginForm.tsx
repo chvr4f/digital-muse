@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useActionState, type ReactNode } from "react";
 import { signIn, type AuthState } from "@/app/auth/actions";
 import { signupHref } from "@/lib/plans";
-import { Field, FormNotice, OrRule } from "./fields";
+import { Field, FormNotice, OrRule, textLink } from "./fields";
 import GoogleButton from "./GoogleButton";
 import ResendButton from "./ResendButton";
 
@@ -13,8 +13,8 @@ export default function LoginForm({ next, footer }: { next?: string; footer?: Re
   const [state, action, pending] = useActionState<AuthState, FormData>(signIn, {});
 
   return (
-    <div className="flex w-full flex-col gap-8 text-left">
-      <form action={action} className="flex flex-col gap-7" noValidate>
+    <div className="flex w-full flex-col gap-6 text-left">
+      <form action={action} className="flex flex-col gap-5" noValidate>
         {next ? <input type="hidden" name="next" value={next} /> : null}
         <Field
           label="Email"
@@ -37,14 +37,14 @@ export default function LoginForm({ next, footer }: { next?: string; footer?: Re
           />
           <Link
             href="/forgot"
-            className="self-end py-1 text-xs font-light text-bone/55 underline decoration-bone/20 underline-offset-4 transition-colors hover:text-gilt"
+            className="self-start py-1 text-ui text-ash underline decoration-bone/25 underline-offset-4 transition-colors hover:text-bone"
           >
             Forgotten your password?
           </Link>
         </div>
         <FormNotice>{state.message}</FormNotice>
-        <button type="submit" disabled={pending} className="btn-primary justify-center disabled:opacity-70">
-          {pending ? "Opening the doors…" : "Enter"}
+        <button type="submit" disabled={pending} className="btn-primary mt-1 disabled:opacity-70">
+          {pending ? "Opening the doors…" : "Sign in"}
         </button>
       </form>
       {state.canResend && state.email ? <ResendButton email={state.email} next={next} /> : null}
@@ -53,13 +53,13 @@ export default function LoginForm({ next, footer }: { next?: string; footer?: Re
       <GoogleButton next={next} />
 
       {footer ?? (
-        <p className="text-center text-[0.8125rem] font-light leading-relaxed text-bone/55">
+        <p className="text-ui leading-relaxed text-ash">
           New here?{" "}
-          <Link href={signupHref("resident")} className="nav-link text-bone transition-colors hover:text-gilt">
+          <Link href={signupHref("resident")} className={textLink}>
             Start your museum
           </Link>{" "}
           or{" "}
-          <Link href="/join" className="nav-link text-bone transition-colors hover:text-gilt">
+          <Link href="/join" className={textLink}>
             join as a collector
           </Link>
         </p>

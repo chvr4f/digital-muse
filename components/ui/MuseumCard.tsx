@@ -1,29 +1,32 @@
 import Link from "next/link";
 import { dayName } from "@/lib/exhibition";
 import type { Showing } from "@/lib/museums";
+import OnWall from "./OnWall";
 
-/** One museum that's open: a piece from its walls, its name, whose it is and what's on. */
-export default function MuseumCard({ museum }: { museum: Showing }) {
+/** One museum that's open: a piece on its wall, its name, whose it is and what's on. `wide`: the first of a short list. */
+export default function MuseumCard({ museum, wide = false }: { museum: Showing; wide?: boolean }) {
   const works = `${museum.works} ${museum.works === 1 ? "work" : "works"}`;
   const rooms = museum.rooms > 1 ? `${museum.rooms} rooms` : museum.exhibition;
   return (
-    <Link href={`/m/${museum.slug}`} className="group flex h-full flex-col focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gilt">
-      <span className="block aspect-[4/3] overflow-hidden rounded-sm border border-bone/10 bg-charcoal transition-colors duration-500 group-hover:border-gilt/40">
-        {museum.coverUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={museum.coverUrl}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
-          />
-        ) : null}
+    <Link
+      href={`/m/${museum.slug}`}
+      className={`group flex h-full overflow-hidden rounded-md border border-bone/12 bg-plaque transition-colors duration-300 hover:border-gilt/45 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gilt ${
+        wide ? "flex-col md:flex-row" : "flex-col"
+      }`}
+    >
+      <span className={`block shrink-0 ${wide ? "aspect-[3/2] md:w-[62%]" : "aspect-[4/3]"}`}>
+        <OnWall src={museum.coverUrl} eager={wide} />
       </span>
-      <span className="mt-5 font-display text-2xl font-light leading-tight text-bone transition-colors group-hover:text-gilt">{museum.name}</span>
-      {museum.artist !== museum.name ? <span className="mt-1 text-sm font-light text-bone/65">{museum.artist}</span> : null}
-      <span className="mt-2 text-[0.8125rem] font-light text-bone/50 lining-nums">
-        {[rooms, works, museum.closesOn ? `until ${dayName(museum.closesOn)}` : null].filter(Boolean).join(" · ")}
+      <span className={`flex flex-1 flex-col ${wide ? "p-6 md:justify-center md:p-9" : "p-5"}`}>
+        <span
+          className={`font-display leading-tight text-bone transition-colors group-hover:text-gilt-bright ${wide ? "text-3xl md:text-[2.5rem]" : "text-2xl"}`}
+        >
+          {museum.name}
+        </span>
+        {museum.artist !== museum.name ? <span className="mt-1 text-copy text-ash">{museum.artist}</span> : null}
+        <span className={`text-ui text-stone lining-nums ${wide ? "mt-5" : "mt-auto pt-3"}`}>
+          {[rooms, works, museum.closesOn ? `until ${dayName(museum.closesOn)}` : null].filter(Boolean).join(" · ")}
+        </span>
       </span>
     </Link>
   );

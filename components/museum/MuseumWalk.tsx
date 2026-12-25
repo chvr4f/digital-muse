@@ -27,6 +27,7 @@ import { Walk, WalkRig, visitPath, type WalkPath } from "@/components/room/walk"
 import ArtworkViewer, { type ViewerPiece } from "@/components/ui/ArtworkViewer";
 import { PlayMark } from "@/components/ui/AudioGuide";
 import Dialog, { CloseButton } from "@/components/ui/Dialog";
+import Icon from "@/components/ui/Icon";
 import { Thumb } from "@/components/onboarding/ui";
 import SignInModal from "@/components/auth/SignInModal";
 import { signupHref } from "@/lib/plans";
@@ -74,12 +75,12 @@ type Stop =
   | { kind: "end"; room: number };
 
 const textButton =
-  "text-[0.6875rem] uppercase tracking-[0.3em] [:where(&)]:text-gilt transition-colors hover:text-bone disabled:cursor-not-allowed disabled:opacity-40";
+  "text-ui font-medium [:where(&)]:text-gilt transition-colors hover:text-bone disabled:cursor-not-allowed disabled:opacity-40";
 /** Reporting is there when needed, never loud: bone until hovered, ember then. */
 const quietButton =
-  "text-[0.5625rem] uppercase tracking-[0.3em] text-bone/35 transition-colors hover:text-ember disabled:cursor-default disabled:hover:text-bone/35";
+  "text-ui font-medium text-stone transition-colors hover:text-ember disabled:cursor-default disabled:hover:text-stone";
 const headerPill =
-  "shrink-0 rounded-full border border-bone/20 bg-ink/60 px-4 py-2 text-[0.625rem] uppercase tracking-[0.3em] text-bone/80 backdrop-blur-md transition-colors hover:border-gilt/60 hover:text-bone";
+  "flex min-h-11 shrink-0 items-center rounded-full border border-bone/20 bg-ink/75 px-4 text-ui font-medium text-bone transition-colors hover:border-bone/45 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gilt lg:min-h-10";
 
 function roman(n: number) {
   const table: [number, string][] = [
@@ -581,7 +582,7 @@ export default function MuseumWalk({
       key: open.id,
       src: open.url,
       title,
-      kicker: open.credit ?? [artist.name, open.year].filter(Boolean).join(" — "),
+      kicker: open.credit ?? [artist.name, open.year].filter(Boolean).join(", "),
       medium: details(open, museum.units),
       note: open.note,
       story: open.story,
@@ -592,7 +593,7 @@ export default function MuseumWalk({
         <>
           {admireButton(open)}
           {open.sold ? <SoldMark /> : null}
-          {open.forSale && price ? <span className="font-display text-2xl font-light text-bone lining-nums">{price}</span> : null}
+          {open.forSale && price ? <span className="font-display text-2xl text-bone lining-nums">{price}</span> : null}
           {open.forSale ? (
             <EnquireControl
               museum={museum}
@@ -606,7 +607,7 @@ export default function MuseumWalk({
               type="button"
               onClick={() => void sharePiece(open)}
               aria-label={`Share “${title}”`}
-              className="border-b border-transparent pb-1 text-[0.6875rem] uppercase tracking-[0.3em] text-bone/60 transition-colors duration-300 hover:text-gilt"
+              className="btn-ghost btn-compact"
             >
               Share
             </button>
@@ -616,7 +617,7 @@ export default function MuseumWalk({
               path={`/m/${museum.slug}/w/${open.id}`}
               title={title}
               size={sizeLine(open.widthCm, open.heightCm, museum.units) ?? ""}
-              className="border-b border-transparent pb-1 text-[0.6875rem] uppercase tracking-[0.3em] text-bone/60 transition-colors duration-300 hover:text-gilt"
+              className="btn-ghost btn-compact"
             />
           )}
           {canReport ? (
@@ -797,11 +798,11 @@ export default function MuseumWalk({
           ready ? "opacity-0" : "opacity-100"
         }`}
       >
-        <p className="font-display text-3xl font-light text-bone/85">{museum.name}</p>
+        <p className="font-display text-3xl text-bone/85">{museum.name}</p>
         <div className="h-px w-24 overflow-hidden bg-bone/10">
           <div className="h-full w-1/2 bg-gilt motion-safe:animate-pulse" />
         </div>
-        <p className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/55">Opening the doors…</p>
+        <p className="text-ui text-ash">Opening the doors…</p>
       </div>
 
       {/* where you are */}
@@ -812,18 +813,18 @@ export default function MuseumWalk({
             aria-hidden={!room || outside}
             className={`transition-opacity duration-500 ${room && !outside ? "opacity-100" : "opacity-0"} ${demo ? "max-sm:hidden" : ""}`}
           >
-            <p className="museum-label truncate">{museum.name}</p>
-            <p className="mt-2 truncate font-display text-lg font-light text-bone/85">{room ? roomLine(shown) : ""}</p>
+            <p className="truncate text-ui text-ash">{museum.name}</p>
+            <p className="mt-0.5 truncate font-display text-xl leading-tight text-bone">{room ? roomLine(shown) : ""}</p>
           </div>
           {company ? (
-            <p className="mt-2 flex items-center gap-2 text-xs font-light text-bone/65 lining-nums">
+            <p className="mt-2 flex items-center gap-2 text-note text-ash lining-nums">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-gilt motion-safe:animate-pulse" />
               {company}
               {rooms.length > 1 && besideYou && besideYou < others.length ? `, ${besideYou} in this room` : ""}
             </p>
           ) : null}
           {museum.only && museum.only.moment !== "now" ? (
-            <p className="pointer-events-auto mt-3 text-[0.6875rem] font-light text-bone/60">
+            <p className="pointer-events-auto mt-3 text-note text-ash">
               {museum.only.moment === "past" ? "A past exhibition." : "Not open yet: only you can see it."}{" "}
               <Link href={`/m/${museum.slug}`} className="text-gilt underline decoration-gilt/40 underline-offset-4 hover:text-bone">
                 What&apos;s on now
@@ -831,7 +832,7 @@ export default function MuseumWalk({
             </p>
           ) : null}
           {museum.preview ? (
-            <p className="pointer-events-auto mt-3 text-[0.6875rem] font-light text-bone/60">
+            <p className="pointer-events-auto mt-3 text-note text-ash">
               {museum.hidden ? "Hidden by Muse's moderators after a report: visitors can't open it." : "Private preview: closed to visitors."}{" "}
               <Link href="/studio" className="text-gilt underline decoration-gilt/40 underline-offset-4 hover:text-bone">
                 {museum.hidden ? "More in the Studio" : "Open it from the Studio"}
@@ -847,7 +848,7 @@ export default function MuseumWalk({
               aria-label={`Works in this room: ${room.pieces.length}`}
               className={headerPill}
             >
-              Works <span className="ml-1 text-bone/45 lining-nums">{room.pieces.length}</span>
+              Works <span className="ml-1.5 text-ash lining-nums">{room.pieces.length}</span>
             </button>
           ) : null}
           {demo ? (
@@ -855,7 +856,7 @@ export default function MuseumWalk({
               <Link href="/" className={headerPill}>
                 Back<span className="max-sm:sr-only"> to Muse</span>
               </Link>
-              <Link href={signupHref("resident")} className={`${headerPill} !border-gilt/60 !text-gilt hover:!text-bone`}>
+              <Link href={signupHref("resident")} className={`${headerPill} !border-gilt/60 !text-gilt-bright`}>
                 Start free
               </Link>
             </>
@@ -864,7 +865,7 @@ export default function MuseumWalk({
               href={viewer.isOwner ? "/studio" : "/me"}
               aria-label={viewer.isOwner ? `Signed in as ${viewer.name}. Back to your studio` : `Signed in as ${viewer.name}. Your account`}
               title={viewer.name}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-gilt/40 bg-ink/60 font-display text-base text-gilt backdrop-blur-md transition-colors hover:border-gilt hover:text-bone"
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-gilt/50 bg-ink/75 font-display text-lg text-gilt-bright transition-colors hover:border-gilt hover:text-bone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gilt lg:h-10 lg:w-10"
             >
               <span aria-hidden>{viewer.name.trim().charAt(0).toUpperCase() || "M"}</span>
             </Link>
@@ -880,22 +881,21 @@ export default function MuseumWalk({
       {shown === 0 && outside && !fading ? (
         <section
           aria-label="Welcome"
-          className="absolute inset-x-4 bottom-24 rounded-sm border border-bone/10 bg-ink/85 p-6 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-10 md:top-1/2 md:w-[24rem] md:-translate-y-1/2"
+          className="absolute inset-x-4 bottom-24 rounded-md border border-bone/12 bg-ink/88 p-5 md:inset-x-auto md:bottom-auto md:left-10 md:top-1/2 md:w-[25rem] md:p-7 md:-translate-y-1/2"
         >
-          <p className="museum-label mb-4">Welcome</p>
           {artist.bio ? (
-            <p className="max-h-[24vh] overflow-y-auto whitespace-pre-line text-[0.9375rem] leading-[1.7] text-bone/90 md:max-h-[40vh]">
+            <p className="max-h-[24vh] overflow-y-auto whitespace-pre-line text-copy leading-[1.7] text-bone md:max-h-[40vh]">
               {artist.bio}
             </p>
           ) : (
-            <p className="text-[0.9375rem] leading-[1.7] text-bone/90">
+            <p className="text-copy leading-[1.7] text-bone">
               {artist.name} invites you in. Walk through at your own pace, and click any piece to see it closely.
             </p>
           )}
           {room?.intro ? (
             <div className="mt-5 border-t border-bone/10 pt-5">
-              <h2 className="font-display text-xl font-light text-bone">{room.name}</h2>
-              <p className="mt-2 max-h-[16vh] overflow-y-auto whitespace-pre-line text-[0.875rem] font-light leading-[1.7] text-bone/75 md:max-h-[24vh]">
+              <h2 className="font-display text-2xl leading-tight text-bone">{room.name}</h2>
+              <p className="mt-2 max-h-[16vh] overflow-y-auto whitespace-pre-line text-copy leading-[1.7] text-ash md:max-h-[24vh]">
                 {room.intro}
               </p>
             </div>
@@ -907,14 +907,14 @@ export default function MuseumWalk({
             {followControl()}
           </div>
           <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-            <p className="text-[0.625rem] uppercase tracking-[0.3em] text-bone/50 lining-nums">
+            <p className="text-ui text-ash lining-nums">
               {plural(rooms.length, "room", "rooms")} · {plural(totalWorks, "work", "works")}
               {withVoice ? " · audio guide" : ""}
             </p>
             <button
               type="button"
               onClick={onRead}
-              className="text-xs font-light text-bone/60 underline decoration-bone/25 underline-offset-4 transition-colors hover:text-gilt"
+              className="text-ui text-ash underline decoration-bone/30 underline-offset-4 transition-colors hover:text-bone"
             >
               See it as a page
             </button>
@@ -926,10 +926,10 @@ export default function MuseumWalk({
       {shown > 0 && outside && !fading && room?.intro ? (
         <section
           aria-label={`About ${room.name}`}
-          className="absolute inset-x-4 bottom-24 rounded-sm border border-bone/10 bg-ink/85 p-6 backdrop-blur-md md:inset-x-auto md:bottom-auto md:left-10 md:top-1/2 md:w-[24rem] md:-translate-y-1/2"
+          className="absolute inset-x-4 bottom-24 rounded-md border border-bone/12 bg-ink/88 p-5 md:inset-x-auto md:bottom-auto md:left-10 md:top-1/2 md:w-[25rem] md:p-7 md:-translate-y-1/2"
         >
-          <p className="museum-label mb-4">{roomLine(shown)}</p>
-          <p className="max-h-[24vh] overflow-y-auto whitespace-pre-line text-[0.9375rem] leading-[1.7] text-bone/90 md:max-h-[44vh]">{room.intro}</p>
+          <h2 className="mb-3 font-display text-2xl leading-tight text-bone">{roomLine(shown)}</h2>
+          <p className="max-h-[24vh] overflow-y-auto whitespace-pre-line text-copy leading-[1.7] text-bone md:max-h-[44vh]">{room.intro}</p>
           <button type="button" onClick={() => goTo(at + 1)} className="btn-primary btn-compact mt-6">
             Walk in
           </button>
@@ -940,7 +940,7 @@ export default function MuseumWalk({
       {atEnd && !fading ? (
         <section
           aria-label={demo ? "About this demo" : "About the artist"}
-          className={`absolute inset-x-4 bottom-5 rounded-sm border border-bone/10 bg-ink/85 p-6 backdrop-blur-md md:inset-x-auto md:bottom-8 md:left-1/2 md:w-[28rem] md:-translate-x-1/2 xl:bottom-auto xl:left-10 xl:top-1/2 xl:translate-x-0 xl:-translate-y-1/2 ${
+          className={`absolute inset-x-4 bottom-5 rounded-md border border-bone/12 bg-ink/88 p-5 md:inset-x-auto md:bottom-8 md:p-7 md:left-1/2 md:w-[28rem] md:-translate-x-1/2 xl:bottom-auto xl:left-10 xl:top-1/2 xl:translate-x-0 xl:-translate-y-1/2 ${
             demo ? "xl:w-[21rem]" : "xl:w-[26rem]"
           }`}
         >
@@ -948,7 +948,7 @@ export default function MuseumWalk({
               Below xl it stands on the floor, under the lettering; from xl it moves beside it, with the guestbook opposite. */}
           <h2 className="sr-only">About {artist.name}</h2>
           {artist.bio ? (
-            <p className="mb-6 max-h-[18vh] overflow-y-auto whitespace-pre-line text-[0.9375rem] leading-[1.7] text-bone/90 xl:max-h-[36vh]">
+            <p className="mb-6 max-h-[18vh] overflow-y-auto whitespace-pre-line text-copy leading-[1.7] text-bone xl:max-h-[36vh]">
               {artist.bio}
             </p>
           ) : null}
@@ -958,7 +958,7 @@ export default function MuseumWalk({
                 <Link href={signupHref()} className="btn-primary btn-compact">
                   Start your museum
                 </Link>
-                <span className="text-[0.8125rem] text-bone/90">Free for one room and 20 works.</span>
+                <span className="text-note text-bone/90">Free for one room and 20 works.</span>
               </>
             ) : null}
             {museum.takesEnquiries && !viewer?.isOwner && !museum.preview ? (
@@ -995,22 +995,22 @@ export default function MuseumWalk({
               aria-haspopup="dialog"
               className="group mt-6 flex w-full items-center justify-between gap-4 border-t border-bone/10 pt-5 text-left"
             >
-              <span className="museum-label">Guestbook</span>
-              <span className="text-[0.75rem] font-light text-bone/60 transition-colors group-hover:text-gilt lining-nums">
+              <span className="font-display text-xl text-bone">Guestbook</span>
+              <span className="text-ui text-ash transition-colors group-hover:text-gilt lining-nums">
                 {book.total ? `${book.total} ${book.total === 1 ? "signature" : "signatures"}` : "Be the first to sign"}
-                <span aria-hidden> →</span>
+                <Icon name="right" className="ml-1.5 inline h-3.5 w-3.5" />
               </span>
             </button>
           )}
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-bone/10 pt-5">
             {between ? (
-              <span className="text-xs font-light text-bone/50">Nothing is on show today.</span>
+              <span className="text-note text-stone">Nothing is on show today.</span>
             ) : (
               <div className="flex items-center gap-5">
                 <button type="button" onClick={() => goTo(0)} className={textButton}>
                   Walk again
                 </button>
-                <button type="button" onClick={() => goTo(lastStop - 1)} className={`${textButton} text-bone/60`}>
+                <button type="button" onClick={() => goTo(lastStop - 1)} className={`${textButton} text-ash`}>
                   Back to the rooms
                 </button>
               </div>
@@ -1028,7 +1028,7 @@ export default function MuseumWalk({
                   {reported.has(museum.id) ? "Reported" : "Report"}
                 </button>
               ) : null}
-              <Link href="/" className="text-[0.5625rem] uppercase tracking-[0.3em] text-bone/40 transition-colors hover:text-bone">
+              <Link href="/" className="text-ui font-medium text-stone transition-colors hover:text-bone">
                 Made with Muse
               </Link>
             </div>
@@ -1040,7 +1040,7 @@ export default function MuseumWalk({
       {atEnd && !fading && wide && !demo ? (
         <section
           aria-labelledby="guestbook-wall"
-          className="absolute right-10 top-1/2 flex max-h-[calc(100dvh-11rem)] w-[24rem] -translate-y-1/2 flex-col rounded-sm border border-bone/10 bg-ink/65 backdrop-blur-md"
+          className="absolute right-10 top-1/2 flex max-h-[calc(100dvh-11rem)] w-[24rem] -translate-y-1/2 flex-col rounded-md border border-bone/12 bg-ink/88"
         >
           {guestbookPanel("guestbook-wall")}
         </section>
@@ -1050,23 +1050,23 @@ export default function MuseumWalk({
           bottom right, just above the tour bar's line, so a long title or a note never runs under the bar. */}
       {caption ? (
         <div className="pointer-events-none absolute inset-x-4 bottom-24 flex justify-center md:bottom-28 xl:inset-x-auto xl:bottom-24 xl:right-8 xl:justify-end">
-          <div className="pointer-events-auto flex min-w-0 max-w-md items-end gap-4 rounded-sm border border-bone/10 bg-ink/60 py-3 pl-5 pr-4 backdrop-blur-md transition-colors hover:border-gilt/40">
+          <div className="pointer-events-auto flex min-w-0 max-w-md items-end gap-4 rounded-md border border-bone/14 bg-ink/85 py-3.5 pl-5 pr-4 transition-colors hover:border-gilt/45">
             <button type="button" onClick={() => show(caption.id)} className="min-w-0 flex-1 text-left">
-              <span className="block truncate font-display text-lg font-light text-bone">{caption.title || "Untitled"}</span>
-              <span className="mt-0.5 block truncate text-xs font-light text-bone/50">
+              <span className="block truncate font-display text-[1.375rem] leading-tight text-bone">{caption.title || "Untitled"}</span>
+              <span className="mt-1 block truncate text-ui text-ash">
                 {[caption.credit ?? caption.year, caption.medium].filter(Boolean).join(" · ") || artist.name}
               </span>
               {caption.note ? (
-                <span className="mt-1.5 line-clamp-2 block text-xs font-light italic leading-snug text-bone/70">{caption.note}</span>
+                <span className="mt-1.5 line-clamp-2 block text-ui italic leading-snug text-ash">{caption.note}</span>
               ) : null}
-              <span className="mt-2 block text-[0.5625rem] uppercase tracking-[0.3em] text-gilt">Look closer</span>
+              <span className="mt-2 block text-ui font-medium text-gilt-bright">Look closer</span>
             </button>
             {caption.audio ? (
               <button
                 type="button"
                 onClick={() => toggleListening(caption)}
                 aria-label={speaking ? "Pause the audio guide" : `Listen to the audio guide for “${caption.title || "Untitled"}”, ${clock(caption.audio.seconds)}`}
-                className="flex shrink-0 items-center gap-2 rounded-full border border-gilt/50 px-3 py-2 text-[0.625rem] uppercase tracking-[0.2em] text-gilt transition-colors hover:border-gilt hover:text-bone"
+                className="flex shrink-0 items-center gap-2 rounded-full border border-gilt/50 px-3 py-2 text-ui font-medium text-gilt transition-colors hover:border-gilt hover:text-bone"
               >
                 <PlayMark playing={speaking} className="h-2.5 w-2.5" />
                 <span aria-hidden>{speaking ? "Pause" : "Listen"}</span>
@@ -1090,18 +1090,19 @@ export default function MuseumWalk({
       {/* tour, position and stops */}
       {room ? (
         <div className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center px-4 md:bottom-6">
-          <div className="pointer-events-auto flex w-full max-w-2xl items-center gap-3 rounded-full border border-bone/15 bg-ink/70 px-4 py-3 backdrop-blur-md sm:gap-4 sm:px-5">
+          <div className="pointer-events-auto flex w-full max-w-2xl items-center gap-3 rounded-full border border-bone/15 bg-ink/85 py-1.5 pl-2 pr-2 sm:gap-4">
             <button
               type="button"
               onClick={toggleTour}
               aria-pressed={touring}
-              className="shrink-0 text-[0.625rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone"
+              className="flex min-h-11 shrink-0 items-center gap-2.5 rounded-full bg-bone/8 px-4 text-ui font-medium text-bone transition-colors hover:bg-bone/14 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gilt"
             >
+              <PlayMark playing={touring} className="h-2.5 w-2.5 text-gilt-bright" />
               {touring ? "Pause tour" : "Guided tour"}
             </button>
             <label className="flex min-w-0 flex-1 items-center gap-3">
               <span className="sr-only">Where you stand in the room</span>
-              <span aria-hidden className="hidden text-[0.625rem] uppercase tracking-[0.3em] text-bone/45 sm:inline">
+              <span aria-hidden className="hidden text-ui text-ash sm:inline">
                 Door
               </span>
               <input
@@ -1115,21 +1116,21 @@ export default function MuseumWalk({
                 }}
                 className="h-px min-w-0 flex-1 cursor-pointer appearance-none bg-bone/20 accent-gilt focus:outline-none focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-gilt/70"
               />
-              <span aria-hidden className="hidden text-[0.625rem] uppercase tracking-[0.3em] text-bone/45 sm:inline">
+              <span aria-hidden className="hidden text-ui text-ash sm:inline">
                 Back
               </span>
             </label>
-            <nav aria-label="Tour stops" className="flex shrink-0 items-center gap-1 border-l border-bone/15 pl-3">
+            <nav aria-label="Tour stops" className="flex shrink-0 items-center">
               <button
                 type="button"
                 onClick={() => goTo(at - 1)}
                 disabled={at === 0}
                 aria-label="Previous stop"
-                className="flex h-7 w-7 items-center justify-center rounded-full text-bone/70 transition-colors hover:text-gilt disabled:opacity-25"
+                className="flex h-11 w-10 items-center justify-center rounded-full text-bone transition-colors hover:bg-bone/8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gilt disabled:opacity-25"
               >
-                ‹
+                <Icon name="left" className="h-4 w-4" />
               </button>
-              <span data-stop-counter className="min-w-[2.5rem] text-center text-[0.625rem] tracking-[0.2em] text-bone/55 lining-nums">
+              <span data-stop-counter className="min-w-[2.75rem] text-center text-ui text-ash lining-nums">
                 <span aria-hidden>
                   {at + 1}/{stops.length}
                 </span>
@@ -1141,9 +1142,9 @@ export default function MuseumWalk({
                 type="button"
                 onClick={() => goTo(at + 1)}
                 aria-label={at === lastStop - 1 ? "To the last wall" : "Next stop"}
-                className="flex h-7 w-7 items-center justify-center rounded-full text-bone/70 transition-colors hover:text-gilt"
+                className="flex h-11 w-10 items-center justify-center rounded-full text-bone transition-colors hover:bg-bone/8 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gilt"
               >
-                ›
+                <Icon name="right" className="h-4 w-4" />
               </button>
             </nav>
           </div>
@@ -1155,8 +1156,8 @@ export default function MuseumWalk({
           <div className="flex flex-col">
             <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-bone/10 bg-[#0e0d0c] px-6 py-5">
               <div>
-                <p className="museum-label">Works</p>
-                <h2 className="mt-2 font-display text-2xl font-light text-bone">{room.name}</h2>
+                <h2 className="font-display text-[1.75rem] leading-tight text-bone">{room.name}</h2>
+                <p className="mt-1 text-ui text-ash">{plural(room.pieces.length, "work", "works")}</p>
               </div>
               <CloseButton onClick={() => setListOpen(false)} />
             </div>
@@ -1171,18 +1172,18 @@ export default function MuseumWalk({
                         setListOpen(false);
                         show(p.id);
                       }}
-                      className="flex w-full items-center gap-4 rounded-sm p-2 text-left transition-colors hover:bg-bone/5"
+                      className="flex w-full items-center gap-4 rounded-md p-2 text-left transition-colors hover:bg-bone/6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gilt"
                     >
-                      <span className="h-16 w-16 shrink-0 overflow-hidden rounded-[2px] bg-charcoal">
-                        <Thumb src={p.thumbUrl ?? p.url} alt="" className="h-full w-full object-cover" />
+                      <span className="h-20 w-20 shrink-0 overflow-hidden rounded-sm bg-charcoal">
+                        <Thumb src={p.thumbUrl ?? p.url} alt="" className="h-full w-full object-contain p-1.5" />
                       </span>
                       <span className="min-w-0">
-                        <span className="block truncate font-display text-lg font-light text-bone">{p.title || "Untitled"}</span>
-                        <span className="block truncate text-xs font-light text-bone/45">
+                        <span className="block truncate font-display text-xl leading-snug text-bone">{p.title || "Untitled"}</span>
+                        <span className="block truncate text-ui text-ash">
                           {[p.credit ?? p.year, p.medium].filter(Boolean).join(" · ") || " "}
                         </span>
                         {p.forSale || p.audio ? (
-                          <span className="mt-1 block text-[0.5625rem] uppercase tracking-[0.28em] text-gilt">
+                          <span className="mt-1 block text-ui text-gilt">
                             {[p.forSale && "For sale", p.audio && "Audio guide"].filter(Boolean).join(" · ")}
                           </span>
                         ) : null}

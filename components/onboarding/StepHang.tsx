@@ -1,19 +1,27 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { hangShow } from "@/app/onboarding/actions";
 import type { ArtworkItem, PlacementItem } from "@/app/onboarding/types";
 import { HANG_Y, WALL_LABELS, isRoomStyle, pictureSize, roomShape, type RoomShape, type RoomStyle, type Wall } from "@/lib/room";
-import { FormNotice } from "@/components/auth/fields";
+import { FormNotice, textLink } from "@/components/auth/fields";
 import { WALL_ORDER, WALL_TONE } from "@/components/room/tones";
-import { StepActions, StepHeader, Thumb } from "./ui";
+import { backButton, StepActions, StepHeader, Thumb } from "./ui";
 import type { StepProps } from "./Wizard";
 
 const ORDER = WALL_ORDER;
-/** Walls are drawn to one scale: this many metres fill the column, so a small room looks small. */
-const PLAN_METRES = 13;
+/**
+ * Walls are drawn to one scale: --plan metres fill the column. On phones that is the longest
+ * wall in use; on wider screens they stand side by side, and one short wall stays drawing-sized.
+ */
+const PLAN = "[--plan:var(--longest)] md:[--plan:var(--together)]";
+
+function planOf(lengths: number[]) {
+  const together = lengths.reduce((sum, metres) => sum + metres, 0);
+  return { "--longest": Math.max(...lengths, 1), "--together": Math.min(24, Math.max(12, together)) } as CSSProperties;
+}
 
 /** One wall drawn to scale, with its pictures arriving one after another. */
 function WallDrawing({
@@ -31,9 +39,9 @@ function WallDrawing({
 }) {
   const length = shape.walls[wall];
   return (
-    <figure className="flex flex-col gap-3" style={{ width: `${Math.min(100, (length / Math.max(shape.depth, PLAN_METRES)) * 100)}%` }}>
+    <figure className="flex flex-col gap-2.5" style={{ width: `calc((100% + 1.5rem) * ${length} / var(--plan) - 1.5rem)` }}>
       <div
-        className="relative w-full overflow-hidden rounded-[2px] border border-bone/10"
+        className="relative w-full overflow-hidden rounded-md border border-bone/10"
         style={{ aspectRatio: `${length} / ${shape.height}`, background: tone.wall }}
       >
         {/* floor line */}
@@ -92,7 +100,7 @@ function WallDrawing({
           );
         })}
       </div>
-      <figcaption className="text-[0.5625rem] uppercase tracking-[0.3em] text-bone/45">
+      <figcaption className="text-ui text-ash">
         {WALL_LABELS[wall]}
         {hung.length ? ` · ${hung.length} piece${hung.length === 1 ? "" : "s"}` : ""}
       </figcaption>
@@ -146,21 +154,14 @@ export default function StepHang({ museum, artworks, rooms, placements, setHangi
       ...group,
       startIndex: grouped.slice(0, i).reduce((n, g) => n + g.hung.length, 0),
     }))
-    .filter((w) => w.wall !== "entrance" || w.hung.length > 0);
+    .filter((w) => w.hung.length > 0);
 
   const ready = Boolean(result) && !uploading;
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-1 flex-col">
       <StepHeader
-        step={5}
-        title={
-          <>
-            Hanging
-            <br />
-            <span className="italic">the show.</span>
-          </>
-        }
+        title="Hanging the show."
         lede={
           ready
             ? `${roomPlacements.length} piece${roomPlacements.length === 1 ? "" : "s"} on the walls of ${room?.name ?? "your first room"}, spaced around the room in the order you uploaded them. You can rearrange everything from your studio.`
@@ -177,34 +178,36 @@ export default function StepHang({ museum, artworks, rooms, placements, setHangi
       ) : null}
 
       {ready ? (
-        <div className="mt-12 flex w-full max-w-4xl flex-col items-center gap-8">
+        <div className={`mb-12 mt-10 flex w-full flex-wrap items-end gap-x-6 gap-y-8 ${PLAN}`} style={planOf(walls.map(({ wall }) => shape.walls[wall]))}>
           {walls.map(({ wall, hung, startIndex }) => (
             <WallDrawing key={wall} shape={shape} wall={wall} hung={hung} tone={WALL_TONE[style]} startIndex={startIndex} />
           ))}
           {result?.unhung ? (
-            <FormNotice tone="info">
-              {result.unhung} piece{result.unhung === 1 ? " waits" : "s wait"} in storage: a Resident museum has one
-              room.{" "}
-              <Link href="/pricing" className="nav-link text-gilt">
-                Become a Curator to open more.
-              </Link>
-            </FormNotice>
+            <div className="basis-full">
+              <FormNotice tone="info">
+                {result.unhung} piece{result.unhung === 1 ? " waits" : "s wait"} in storage: a Resident museum has one
+                room.{" "}
+                <Link href="/pricing" className={textLink}>
+                  Become a Curator to open more.
+                </Link>
+              </FormNotice>
+            </div>
           ) : otherRooms > 0 ? (
-            <p className="text-xs font-light text-bone/45">
+            <p className="basis-full text-ui text-ash">
               The rest hang in {otherRooms} more room{otherRooms === 1 ? "" : "s"}; you&apos;ll find them in your studio.
             </p>
           ) : null}
         </div>
       ) : (
-        <div className="mt-12 flex w-full max-w-4xl flex-col gap-8" aria-hidden>
+        <div className="mb-12 mt-10 flex w-full flex-col gap-8" aria-hidden>
           {[0, 1].map((i) => (
-            <div key={i} className="aspect-[22/6] w-full rounded-[2px] bg-bone/5 motion-safe:animate-pulse" />
+            <div key={i} className="aspect-[22/6] w-full rounded-md bg-bone/5 motion-safe:animate-pulse" />
           ))}
         </div>
       )}
 
       <StepActions>
-        <button type="button" onClick={() => go(4)} disabled={busy} className="btn-ghost">
+        <button type="button" onClick={() => go(4)} disabled={busy} className={backButton}>
           Back
         </button>
         <button

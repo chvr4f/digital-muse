@@ -5,9 +5,9 @@ import { finishOnboarding, setPublished } from "@/app/onboarding/actions";
 import { screenQr } from "@/lib/qr";
 import { readiness } from "@/lib/readiness";
 import { museumDomain, museumUrl } from "@/lib/slug";
-import { FormNotice } from "@/components/auth/fields";
+import { FormNotice, textLink } from "@/components/auth/fields";
 import { useOpenDoors } from "@/components/studio/OpenDoors";
-import { StepActions, StepHeader } from "./ui";
+import { backButton, StepActions, StepHeader } from "./ui";
 import type { StepProps } from "./Wizard";
 
 export default function StepPublish({ data, museum, setMuseum, artworks, placements, rooms, go, busy }: StepProps) {
@@ -66,16 +66,9 @@ export default function StepPublish({ data, museum, setMuseum, artworks, placeme
   };
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-1 flex-col">
       <StepHeader
-        step={7}
-        title={
-          <>
-            Open
-            <br />
-            <span className="italic">the doors.</span>
-          </>
-        }
+        title="Open the doors."
         lede={
           open
             ? "Your museum is open. Anyone with the link can walk in."
@@ -85,7 +78,7 @@ export default function StepPublish({ data, museum, setMuseum, artworks, placeme
         }
       />
 
-      <div className="mt-12 grid w-full max-w-3xl items-center gap-10 rounded-sm border border-gilt/30 bg-[#141210]/70 p-8 backdrop-blur-md md:grid-cols-[1fr_auto] md:p-10">
+      <div className="mb-12 mt-10 grid w-full items-center gap-10 rounded-md border border-bone/12 bg-plaque p-6 sm:p-8 md:grid-cols-[minmax(0,1fr)_auto] md:p-10">
         <div className="flex flex-col gap-8 text-left">
           <button
             type="button"
@@ -93,7 +86,7 @@ export default function StepPublish({ data, museum, setMuseum, artworks, placeme
             aria-checked={open}
             onClick={() => doors.request(!open)}
             disabled={saving}
-            className="group flex items-center gap-5 text-left disabled:opacity-60"
+            className="group flex items-center gap-4 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gilt disabled:opacity-60"
           >
             <span
               aria-hidden
@@ -108,26 +101,26 @@ export default function StepPublish({ data, museum, setMuseum, artworks, placeme
               />
             </span>
             <span className="flex flex-col gap-1">
-              <span className="text-[0.6875rem] uppercase tracking-[0.32em] text-bone">
+              <span className="text-base font-medium text-bone">
                 {saving ? "Saving…" : open ? "Open to visitors" : "Closed: private preview"}
               </span>
-              <span className="text-xs font-light text-bone/50">
+              <span className="text-ui text-ash">
                 {open ? "Close it again any time from your studio." : "Switch on to let visitors in."}
               </span>
             </span>
           </button>
 
-          <div className="flex flex-col gap-3">
-            <p className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/55">Its address</p>
-            <p className="font-display text-3xl font-light text-bone">{museumDomain(slug)}</p>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <a href={url} target="_blank" rel="noreferrer" className="nav-link break-all text-xs font-light text-bone/60 hover:text-bone">
+          <div className="flex flex-col gap-2 border-t border-bone/10 pt-7">
+            <p className="text-ui text-ash">Its address</p>
+            <p className="break-words font-display text-3xl leading-tight text-bone">{museumDomain(slug)}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              <a href={url} target="_blank" rel="noreferrer" className={`${textLink} break-all text-ui`}>
                 {url}
               </a>
               <button
                 type="button"
                 onClick={copy}
-                className="text-[0.625rem] uppercase tracking-[0.3em] text-gilt transition-colors hover:text-bone"
+                className="btn-ghost btn-compact"
               >
                 {copied ? "Copied" : "Copy link"}
               </button>
@@ -145,13 +138,13 @@ export default function StepPublish({ data, museum, setMuseum, artworks, placeme
             className={`w-40 overflow-hidden rounded-sm transition-opacity [&>svg]:h-auto [&>svg]:w-full ${open ? "" : "opacity-60"}`}
             dangerouslySetInnerHTML={{ __html: qr }}
           />
-          <figcaption className="text-[0.5625rem] uppercase tracking-[0.3em] text-bone/45">Scan to visit</figcaption>
+          <figcaption className="text-ui text-ash">Scan to visit</figcaption>
         </figure>
       </div>
 
       {doors.dialog}
-      <StepActions note={error ? <div className="w-full max-w-md"><FormNotice>{error}</FormNotice></div> : null}>
-        <button type="button" onClick={() => go(6)} disabled={busy || leaving} className="btn-ghost">
+      <StepActions note={error ? <FormNotice>{error}</FormNotice> : null}>
+        <button type="button" onClick={() => go(6)} disabled={busy || leaving} className={backButton}>
           Back
         </button>
         <button type="button" onClick={finish} disabled={busy || leaving} className="btn-primary disabled:opacity-60">

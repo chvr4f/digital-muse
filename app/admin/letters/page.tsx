@@ -16,7 +16,6 @@ export default async function LettersPage({ searchParams }: PageProps<"/admin/le
   return (
     <div className="flex flex-col gap-10">
       <PageHeader
-        label="Back room"
         title={archive ? "Archive" : "Letters"}
         lede={archive ? "Letters that were put away." : "What people wrote from the contact page. Your reply goes from your own mail."}
         actions={

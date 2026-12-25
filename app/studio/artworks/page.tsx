@@ -3,7 +3,7 @@ import ArtworkLibrary from "@/components/studio/ArtworkLibrary";
 import { aiEnabled } from "@/lib/ai";
 import { isCurrency } from "@/lib/money";
 import { isUnits } from "@/lib/units";
-import { isSort } from "../types";
+import { isShow, isSort } from "../types";
 import { getArtworks, getPlacements, getRooms, getStudio } from "../data";
 
 export const metadata: Metadata = { title: "Artworks" };
@@ -15,6 +15,7 @@ export default async function ArtworksPage({ searchParams }: PageProps<"/studio/
   const [params, artworks, rooms] = await Promise.all([searchParams, getArtworks(member.userId), getRooms(museum.id)]);
   const placements = await getPlacements(rooms.map((r) => r.id));
   const sort = one(params.sort);
+  const show = one(params.show);
 
   // which rooms each piece hangs in, in room order
   const roomName = new Map(rooms.map((r) => [r.id, r.name]));
@@ -41,6 +42,7 @@ export default async function ArtworksPage({ searchParams }: PageProps<"/studio/
         tag: one(params.tag).slice(0, 40),
         view: one(params.view) === "list" ? "list" : "grid",
         sort: isSort(sort) ? sort : "newest",
+        show: isShow(show) ? show : "all",
         edit: one(params.edit) || null,
         upload: one(params.upload) === "1",
         label: one(params.label) === "1",

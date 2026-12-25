@@ -5,8 +5,7 @@ function Frame({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div aria-busy="true" aria-label={label} className="flex flex-col gap-10 motion-safe:animate-pulse">
       <div className="flex flex-col gap-4">
-        <div className="h-2.5 w-28 rounded-full bg-gilt/20" />
-        <div className="h-10 w-full max-w-sm rounded-sm bg-bone/8" />
+        <div className="h-11 w-full max-w-sm rounded-md bg-bone/8" />
         <div className="h-3 w-full max-w-md rounded-full bg-bone/5" />
       </div>
       {children}
@@ -14,20 +13,19 @@ function Frame({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const block = "rounded-sm border border-bone/5 bg-bone/[0.04]";
+const block = "rounded-md border border-bone/5 bg-bone/[0.04]";
 
 export function HomeSkeleton() {
   return (
     <Frame label="Loading your studio">
-      <div className={`h-64 ${block}`} />
-      <div className="grid gap-4 md:grid-cols-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className={`h-28 ${block}`} />
-        ))}
-      </div>
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className={`h-[21rem] ${block}`} />
+      <div className="grid grid-cols-2 gap-8 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className={`h-24 ${block}`} />
+          <div key={i} className="flex flex-col gap-3">
+            <div className="h-3 w-24 rounded-full bg-bone/8" />
+            <div className="h-10 w-16 rounded-md bg-bone/8" />
+            <div className="h-3 w-32 rounded-full bg-bone/5" />
+          </div>
         ))}
       </div>
     </Frame>
@@ -53,8 +51,8 @@ export function GridSkeleton() {
 export function RoomsSkeleton() {
   return (
     <Frame label="Loading your rooms">
-      {[0, 1].map((i) => (
-        <div key={i} className={`h-36 ${block}`} />
+      {[0, 1, 2].map((i) => (
+        <div key={i} className={`h-52 ${block}`} />
       ))}
     </Frame>
   );

@@ -28,7 +28,7 @@ export default function FollowButton({
       <span>{following ? "Following" : "Follow"}</span>
       <span className="sr-only"> {name},</span>
       <span aria-hidden className="h-3 w-px bg-current opacity-30" />
-      <span className="text-[0.6875rem] tracking-normal text-bone/70 lining-nums">
+      <span className="text-note tracking-normal text-ash lining-nums">
         <span aria-hidden>{compact.format(count)}</span>
         <span className="sr-only">{` ${count} ${followers(count)}`}</span>
       </span>
@@ -40,8 +40,8 @@ export default function FollowButton({
 export function FollowerCount({ count }: { count: number }) {
   return (
     <span
-      className={`inline-flex shrink-0 items-center rounded-full border px-4 py-2.5 text-[0.625rem] uppercase tracking-[0.28em] lining-nums ${
-        count ? "border-gilt/25 text-gilt" : "border-bone/10 text-bone/45"
+      className={`inline-flex shrink-0 items-center rounded-full border px-4 py-2.5 text-ui lining-nums ${
+        count ? "border-gilt/25 text-gilt" : "border-bone/10 text-stone"
       }`}
     >
       {count ? `${count} ${followers(count)}` : "No followers yet"}

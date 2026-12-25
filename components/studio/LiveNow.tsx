@@ -7,7 +7,7 @@ import { CROWD } from "@/lib/presence";
 export default function LiveNow({ museumId, className = "" }: { museumId: string; className?: string }) {
   const n = useOthers({ museumId, on: true, place: null }).length;
   return (
-    <p role="status" className={`flex items-center gap-2.5 text-sm font-light text-bone/80 lining-nums ${n ? "" : "sr-only"} ${className}`}>
+    <p role="status" className={`flex items-center gap-2.5 text-ui text-bone/80 lining-nums ${n ? "" : "sr-only"} ${className}`}>
       {n ? (
         <>
           <span aria-hidden className="h-2 w-2 rounded-full bg-gilt motion-safe:animate-pulse" />

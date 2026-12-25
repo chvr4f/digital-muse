@@ -35,7 +35,7 @@ export const PLANS: Plan[] = [
       { name: "Guestbook and weekly visitors" },
     ],
     featured: false,
-    cta: "Start Free",
+    cta: "Start free",
   },
   {
     slug: "curator",

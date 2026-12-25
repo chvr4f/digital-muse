@@ -27,7 +27,7 @@ export function FollowControl({
 }
 
 const enquireLink =
-  "inline-block border-b border-gilt/50 pb-1 text-[0.6875rem] uppercase tracking-[0.3em] text-gilt transition-colors duration-300 hover:border-gilt";
+  "inline-block border-b border-gilt/50 pb-1 text-ui font-medium text-gilt transition-colors duration-300 hover:border-gilt";
 
 /** For a piece that is for sale: write here where the artist keeps an inbox, else by email, else at their website. */
 export function EnquireControl({
@@ -65,14 +65,14 @@ export function EnquireControl({
     );
   }
   return (
-    <span className="rounded-full border border-bone/15 px-3 py-1 text-[0.5625rem] uppercase tracking-[0.28em] text-bone/50">For sale</span>
+    <span className="rounded-full border border-bone/15 px-3 py-1 text-ui text-stone">For sale</span>
   );
 }
 
 /** The red dot, as galleries mark what has found its owner. */
 export function SoldMark() {
   return (
-    <span className="flex items-center gap-2.5 text-[0.6875rem] uppercase tracking-[0.3em] text-bone/70">
+    <span className="flex items-center gap-2.5 text-ui text-ash">
       <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-[#b3261e]" />
       Sold
     </span>

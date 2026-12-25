@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import PlaceholderPage from "@/components/ui/PlaceholderPage";
 import LoginForm from "@/components/auth/LoginForm";
 import { FormNotice } from "@/components/auth/fields";
+import SplitPage from "@/components/ui/SplitPage";
 import { safeNext } from "@/lib/validation/auth";
 
-export const metadata: Metadata = { title: "Login", robots: { index: false } };
+export const metadata: Metadata = { title: "Sign in", robots: { index: false } };
 
 /** Messages for the ?error= and ?notice= values that /auth/callback sends back here. */
 const ERRORS: Record<string, string> = {
@@ -27,15 +27,13 @@ export default async function LoginPage({
   const noticeText = typeof notice === "string" ? NOTICES[notice] : undefined;
 
   return (
-    <PlaceholderPage label="Members' entrance" title="Welcome back.">
+    <SplitPage title="Welcome back." lede="Sign in to your Studio, or to the museums and works you keep." still="discobolus">
       {errorText || noticeText ? (
-        <div className="mb-8 w-full max-w-sm text-left">
+        <div className="mb-7">
           <FormNotice tone={errorText ? "error" : "info"}>{errorText ?? noticeText}</FormNotice>
         </div>
       ) : null}
-      <div className="w-full max-w-sm">
-        <LoginForm next={target} />
-      </div>
-    </PlaceholderPage>
+      <LoginForm next={target} />
+    </SplitPage>
   );
 }

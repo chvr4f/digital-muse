@@ -226,5 +226,6 @@ export const DEMO_CREDITS = [...WEATHER, ...INDOORS].map((w) => ({
   file: `demo/${w.file}`,
   title: w.title,
   byline: `${w.by}, ${w.date}`,
+  aspect: w.aspect,
   source: `https://www.metmuseum.org/art/collection/search/${w.met}`,
 }));

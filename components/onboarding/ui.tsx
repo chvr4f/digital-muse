@@ -6,44 +6,30 @@ export const STEP_COUNT = STEPS.length;
 /** Shown when the plan's artwork limit is reached. */
 export const LIMIT_MESSAGE = "Your Resident museum holds 20 pieces.";
 
-/** The label, headline and lede that open each step. */
-export function StepHeader({
-  step,
-  title,
-  lede,
-  align = "center",
-}: {
-  step: number;
-  title: ReactNode;
-  lede?: ReactNode;
-  align?: "center" | "left";
-}) {
-  const centered = align === "center";
+/** The headline and lede that open each step (which step it is stands in the header). */
+export function StepHeader({ title, lede }: { title: ReactNode; lede?: ReactNode }) {
   return (
-    <header className={`flex flex-col ${centered ? "items-center text-center" : "items-start text-left"}`}>
-      <p className="museum-label mb-5">
-        Step {step} of {STEP_COUNT} · {STEPS[step - 1]}
-      </p>
-      <h1 className="headline text-bone" style={{ fontSize: "clamp(2.1rem, 4.6vw, 3.8rem)" }}>
+    <header>
+      <h1 className="headline text-bone" style={{ fontSize: "clamp(2.4rem, 4.8vw, 3.75rem)" }}>
         {title}
       </h1>
-      <div className={`gilt-rule my-7 w-24 ${centered ? "mx-auto" : ""}`} />
-      {lede ? (
-        <p className="max-w-xl text-sm font-light leading-relaxed text-bone/60 md:text-base">{lede}</p>
-      ) : null}
+      {lede ? <p className="mt-4 max-w-2xl text-base leading-relaxed text-ash md:text-lg">{lede}</p> : null}
     </header>
   );
 }
 
-/** Back and continue, at the foot of a step. */
+/** Back and continue: a bar at the foot of the window, so a long step never hides the way on. */
 export function StepActions({ children, note }: { children: ReactNode; note?: ReactNode }) {
   return (
-    <div className="mt-12 flex flex-col items-center gap-4">
+    <div className="sticky bottom-0 isolate z-30 mt-auto flex flex-col gap-3 py-3.5 before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 before:border-t before:border-bone/10 before:bg-ink/95">
       {note}
-      <div className="flex flex-col-reverse items-center gap-4 sm:flex-row">{children}</div>
+      <div className="flex flex-wrap items-center justify-end gap-3">{children}</div>
     </div>
   );
 }
+
+/** The way back stays on the left of the bar. */
+export const backButton = "btn-ghost mr-auto";
 
 /** Uploaded images are already resized, so they're shown as they are (no image optimiser). */
 export function Thumb({ alt = "", ...props }: ImgHTMLAttributes<HTMLImageElement>) {

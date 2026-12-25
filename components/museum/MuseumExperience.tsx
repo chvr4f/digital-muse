@@ -11,18 +11,18 @@ import type { MuseumViewer, PublicGuestbook, PublicMuseum } from "./types";
 function Opening({ name, page }: { name: string; page: string | null }) {
   return (
     <div className="flex h-dvh w-full flex-col items-center justify-center gap-5 bg-ink">
-      <p className="font-display text-3xl font-light text-bone/85">{name}</p>
+      <p className="font-display text-3xl text-bone/85">{name}</p>
       <div className="h-px w-24 overflow-hidden bg-bone/10">
         <div className="h-full w-1/2 bg-gilt motion-safe:animate-pulse" />
       </div>
-      <p className="text-[0.625rem] uppercase tracking-[0.35em] text-bone/55">Opening the doors…</p>
+      <p className="text-ui text-ash">Opening the doors…</p>
       <noscript>
         {page ? (
-          <a href={page} className="mt-4 block text-sm text-gilt underline underline-offset-4">
+          <a href={page} className="mt-4 block text-ui text-gilt underline underline-offset-4">
             The rooms need JavaScript. See the museum as a page
           </a>
         ) : (
-          <p className="mt-4 text-sm text-bone/75">The rooms need JavaScript.</p>
+          <p className="mt-4 text-ui text-bone/75">The rooms need JavaScript.</p>
         )}
       </noscript>
     </div>

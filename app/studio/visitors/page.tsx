@@ -28,14 +28,14 @@ function Bar({ percent }: { percent: number }) {
 
 function Spans({ current }: { current: number }) {
   return (
-    <nav aria-label="Period" className="flex flex-wrap gap-2">
+    <nav aria-label="Period" className="flex flex-wrap gap-1.5">
       {SPANS.map((s) => (
         <Link
           key={s.days}
           href={`/studio/visitors?days=${s.days}`}
           aria-current={s.days === current ? "page" : undefined}
-          className={`flex min-h-11 items-center rounded-full border px-5 text-[0.75rem] uppercase tracking-[0.25em] transition-colors lining-nums lg:min-h-9 ${
-            s.days === current ? "border-gilt text-gilt" : "border-bone/20 text-bone/60 hover:border-bone/45 hover:text-bone"
+          className={`flex min-h-11 items-center rounded-full px-4 text-ui font-medium transition-colors lining-nums focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gilt lg:min-h-9 ${
+            s.days === current ? "bg-bone text-ink" : "bg-bone/6 text-ash hover:bg-bone/11 hover:text-bone"
           }`}
         >
           {s.label}
@@ -58,10 +58,10 @@ function TheWalk({ report, rooms }: { report: VisitorReport; rooms: StudioRoom[]
     { key: "end", name: "The last wall", visits: report.reachedEnd, seconds: null, left: null },
   ];
   return (
-    <table className="w-full text-left text-sm font-light lining-nums">
+    <table className="w-full text-left text-ui lining-nums">
       <caption className="sr-only">How far visits went, from the first door to the last wall</caption>
       <thead>
-        <tr className="text-[0.75rem] uppercase tracking-[0.2em] text-bone/40">
+        <tr className="text-ui text-stone">
           <th scope="col" className="pb-3 font-normal">
             Place
           </th>
@@ -79,9 +79,9 @@ function TheWalk({ report, rooms }: { report: VisitorReport; rooms: StudioRoom[]
       <tbody>
         {rows.map((row) => (
           <tr key={row.key} className="border-t border-bone/8 align-middle">
-            <th scope="row" className="py-3.5 pr-4 font-light text-bone/85">
+            <th scope="row" className="py-3.5 pr-4 text-bone/85">
               {row.name}
-              {row.seconds ? <span className="mt-0.5 block text-xs text-bone/45 sm:hidden">{duration(row.seconds)}</span> : null}
+              {row.seconds ? <span className="mt-0.5 block text-note text-stone sm:hidden">{duration(row.seconds)}</span> : null}
             </th>
             <td className="py-3.5 pr-2">
               <span className="flex items-center gap-3">
@@ -89,8 +89,8 @@ function TheWalk({ report, rooms }: { report: VisitorReport; rooms: StudioRoom[]
                 <span className="w-8 shrink-0 text-right tabular-nums text-bone/85">{row.visits}</span>
               </span>
             </td>
-            <td className="hidden py-3.5 text-right tabular-nums text-bone/60 sm:table-cell">{row.seconds ? duration(row.seconds) : "—"}</td>
-            <td className="py-3.5 text-right tabular-nums text-bone/60">{row.left ?? "—"}</td>
+            <td className="hidden py-3.5 text-right tabular-nums text-ash sm:table-cell">{row.seconds ? duration(row.seconds) : "—"}</td>
+            <td className="py-3.5 text-right tabular-nums text-ash">{row.left ?? "—"}</td>
           </tr>
         ))}
       </tbody>
@@ -105,7 +105,7 @@ function StoppedAt({ report, artworks }: { report: VisitorReport; artworks: Map<
   });
   if (!pieces.length) {
     return (
-      <p className="text-sm font-light leading-relaxed text-bone/55">
+      <p className="text-copy leading-relaxed text-ash">
         Nobody has stood in front of a piece for more than a moment yet.
       </p>
     );
@@ -118,11 +118,11 @@ function StoppedAt({ report, artworks }: { report: VisitorReport; artworks: Map<
             <Thumb src={art.thumb_url ?? art.image_url} alt="" className="h-12 w-12 shrink-0 rounded-sm object-cover" />
             <span className="flex min-w-0 flex-1 flex-col gap-2">
               <span className="flex items-baseline justify-between gap-4">
-                <span className="truncate text-sm font-light text-bone/85 transition-colors group-hover:text-gilt">{art.title || "Untitled"}</span>
-                <span className="shrink-0 text-sm font-light tabular-nums text-bone/85 lining-nums">
+                <span className="truncate text-ui text-bone/85 transition-colors group-hover:text-gilt">{art.title || "Untitled"}</span>
+                <span className="shrink-0 text-ui tabular-nums text-bone/85 lining-nums">
                   {visits}
                   <span className="sr-only"> {visits === 1 ? "visit" : "visits"}, typically for </span>
-                  <span className="ml-3 inline-block min-w-[4.5rem] text-right text-bone/50">{duration(seconds)}</span>
+                  <span className="ml-3 inline-block min-w-[4.5rem] text-right text-stone">{duration(seconds)}</span>
                 </span>
               </span>
               <Bar percent={share(visits, report.timed)} />
@@ -141,7 +141,9 @@ function passedBy(report: VisitorReport, rooms: StudioRoom[], placements: Studio
   const open = new Set(rooms.filter((r) => roomMoment({ opensOn: r.opens_on, closesOn: r.closes_on }) === "now").map((r) => r.id));
   return placements.flatMap((p) => {
     const art = artworks.get(p.artwork_id);
-    return art && !art.is_hidden && open.has(p.room_id) && !seen.has(art.id) ? [{ id: art.id, title: art.title || "Untitled", room: p.room_id }] : [];
+    if (!art || art.is_hidden || !open.has(p.room_id) || seen.has(art.id)) return [];
+    seen.add(art.id); // a piece can hang in several rooms: name it once
+    return [{ id: art.id, title: art.title || "Untitled", room: p.room_id }];
   });
 }
 
@@ -156,7 +158,6 @@ export default async function VisitorsPage({ searchParams }: PageProps<"/studio/
 
   const header = (
     <PageHeader
-      label="Studio · Visitors"
       title={
         <>
           Who <span className="italic">walked through.</span>
@@ -237,7 +238,7 @@ export default async function VisitorsPage({ searchParams }: PageProps<"/studio/
       {header}
       <div className="flex flex-col gap-6">
         <Spans current={days} />
-        <p className="max-w-3xl font-display text-2xl font-light leading-snug text-bone/90 lining-nums md:text-[1.75rem]">
+        <p className="max-w-3xl font-display text-2xl leading-snug text-bone/90 lining-nums md:text-[1.75rem]">
           {inWords(report, days, names).join(" ")}
         </p>
       </div>
@@ -262,7 +263,7 @@ export default async function VisitorsPage({ searchParams }: PageProps<"/studio/
       </section>
 
       <Panel>
-        <SectionTitle aside={weekly ? <span className="text-xs font-light text-bone/45">Each visitor counts once a day</span> : null}>
+        <SectionTitle aside={weekly ? <span className="text-note text-stone">Each visitor counts once a day</span> : null}>
           {weekly ? "Week by week" : "Day by day"}
         </SectionTitle>
         <VisitorsChart
@@ -279,12 +280,12 @@ export default async function VisitorsPage({ searchParams }: PageProps<"/studio/
             <TheWalk report={report} rooms={rooms} />
           </Panel>
           <Panel>
-            <SectionTitle aside={<span className="text-xs font-light text-bone/45">Visits · typical look</span>}>What they stopped at</SectionTitle>
+            <SectionTitle aside={<span className="text-note text-stone">Visits · typical look</span>}>What they stopped at</SectionTitle>
             <StoppedAt report={report} artworks={artworks} />
             {missed.length ? (
-              <p className="mt-6 border-t border-bone/10 pt-5 text-sm font-light leading-relaxed text-bone/55">
+              <p className="mt-6 border-t border-bone/10 pt-5 text-copy leading-relaxed text-ash">
                 Nobody stopped at {missed.slice(0, 2).map((m) => `“${m.title}”`).join(missed.length === 2 ? " or " : ", ")}
-                {missed.length > 2 ? ` and ${missed.length - 2} more` : ""}. Try one of them nearer the door.{" "}
+                {missed.length > 2 ? ` and ${missed.length - 2} more` : ""}. Try {missed.length === 1 ? "it" : "one of them"} nearer the door.{" "}
                 <Link
                   href={`/studio/rooms/${missedRoom}`}
                   className="text-gilt underline decoration-gilt/40 underline-offset-4 transition-colors hover:text-bone"
@@ -297,7 +298,7 @@ export default async function VisitorsPage({ searchParams }: PageProps<"/studio/
         </div>
       ) : null}
 
-      <p className="text-xs font-light leading-relaxed text-bone/40">
+      <p className="text-note leading-relaxed text-stone">
         Counted without names: Muse can tell that someone came back, never who they are. Your own walks don&apos;t count. Days are
         counted in UTC.
       </p>

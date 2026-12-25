@@ -13,7 +13,6 @@ export default async function GuestbookPage() {
   return (
     <div className="flex flex-col gap-10">
       <PageHeader
-        label="Studio · Guestbook"
         title="Guestbook"
         lede="What visitors wrote on the last wall of your museum, newest first. Hide an entry and it leaves the museum; show it again whenever you like."
         actions={

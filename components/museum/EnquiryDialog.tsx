@@ -9,9 +9,9 @@ import { FormNotice } from "@/components/auth/fields";
 /** What the visitor writes about: a piece, or the museum in general (`piece: null`). */
 export type EnquirySubject = { piece: { id: string; title: string; price: string | null } | null };
 
-const label = "text-[0.625rem] uppercase tracking-[0.35em] text-bone/55";
+const label = "text-ui text-ash";
 const input =
-  "w-full rounded-none border-0 border-b border-bone/20 bg-transparent px-0 py-2.5 text-[0.9375rem] font-light text-bone transition-colors placeholder:text-bone/25 hover:border-bone/35 focus:border-gilt focus:outline-none aria-[invalid=true]:border-ember/80";
+  "w-full rounded-none border-0 border-b border-bone/20 bg-transparent px-0 py-2.5 text-copy text-bone transition-colors placeholder:text-stone hover:border-bone/35 focus:border-gilt focus:outline-none aria-[invalid=true]:border-ember/80";
 
 /** Writes to the artist without leaving the museum. The message waits for them in their Studio. */
 export default function EnquiryDialog({
@@ -101,7 +101,7 @@ function EnquiryForm({
   });
   const problem = (name: string) =>
     errors[name] ? (
-      <p id={`${id}-${name}-error`} className="text-xs font-light text-ember">
+      <p id={`${id}-${name}-error`} className="text-note text-ember">
         {errors[name]}
       </p>
     ) : null;
@@ -110,19 +110,18 @@ function EnquiryForm({
     <div className="flex flex-col gap-6 p-7 md:p-9">
       <div className="flex items-start justify-between gap-6">
         <div className="min-w-0">
-          <p className="museum-label">{sentTo ? "Sent" : "Enquiry"}</p>
-          <h2 className="mt-3 break-words font-display text-2xl font-light leading-snug text-bone">
+          <h2 className="break-words font-display text-[1.75rem] leading-tight text-bone">
             {sentTo ? `${artist} has your message.` : heading}
           </h2>
           {!sentTo && subject.piece?.price ? (
-            <p className="mt-2 font-display text-lg font-light text-bone/70 lining-nums">{subject.piece.price}</p>
+            <p className="mt-2 font-display text-lg text-ash lining-nums">{subject.piece.price}</p>
           ) : null}
         </div>
         <CloseButton onClick={onClose} />
       </div>
       {sentTo ? (
         <>
-          <p role="status" className="text-sm font-light leading-relaxed text-bone/70">
+          <p role="status" className="text-copy leading-relaxed text-ash">
             They&apos;ll answer at {sentTo}. Muse passes messages on and takes no part in a sale.
           </p>
           <button type="button" onClick={onClose} className="btn-ghost btn-compact self-start">
@@ -193,13 +192,13 @@ function EnquiryForm({
             {email ? (
               <a
                 href={`mailto:${email}${subject.piece ? `?subject=${encodeURIComponent(`About “${subject.piece.title}”`)}` : ""}`}
-                className="text-xs font-light text-bone/55 underline decoration-bone/25 underline-offset-4 transition-colors hover:text-gilt"
+                className="text-note text-ash underline decoration-bone/25 underline-offset-4 transition-colors hover:text-gilt"
               >
                 Or write from your own mail
               </a>
             ) : null}
           </div>
-          <p className="text-xs font-light leading-relaxed text-bone/40">
+          <p className="text-note leading-relaxed text-stone">
             {artist} sees your name, email and message. Nobody else does.
           </p>
         </form>

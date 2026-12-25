@@ -14,23 +14,37 @@
   --color-charcoal: #131316;
   --color-concrete: #232327;
   --color-bone: #ece7dd;
-  --color-stone: #8a857b;
-  --color-gilt: #bd9160;
+  /* the two greys for words: ash for sentences beside a heading (9:1 on ink), stone for dates and counts (5.5:1) */
+  --color-ash: #b9b3a7;
+  --color-stone: #928d83;
+  --color-gilt: #c69a68;
+  --color-gilt-bright: #dcbe92;
   --color-gilt-deep: #8f6d42;
+  /* the warm darks things stand on: a panel, then something lifted off it */
+  --color-plaque: #141210;
+  --color-ledge: #1e1b18;
   /* warm red for form errors, quiet enough to sit beside the gilt */
   --color-ember: #de9277;
 
   --font-display: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
   --font-body: var(--font-inter), "Inter", system-ui, sans-serif;
+
+  /* the reading sizes: notes (dates, counts), the interface itself, and sentences */
+  --text-note: 0.8125rem;
+  --text-note--line-height: 1.45;
+  --text-ui: 0.875rem;
+  --text-ui--line-height: 1.45;
+  --text-copy: 0.9375rem;
+  --text-copy--line-height: 1.6;
 }
 
 :root {
   /* height of the fixed nav; text panels and pages start below it */
-  --header-h: 5.5rem;
+  --header-h: 4rem;
 }
 @media (min-width: 48rem) {
   :root {
-    --header-h: 6.5rem;
+    --header-h: 4.75rem;
   }
 }
 
@@ -62,8 +76,23 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* No single word left alone on a paragraph's last line; headings break evenly */
+@layer base {
+  p,
+  li,
+  dd,
+  figcaption {
+    text-wrap-style: pretty;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap-style: balance;
+  }
+}
+
 ::selection {
-  background: rgba(189, 145, 96, 0.28);
+  background: rgba(198, 154, 104, 0.28);
   color: var(--color-bone);
 }
 
@@ -86,6 +115,20 @@ body {
     #09090b;
 }
 
+/* A room's wall with words on it, lit from above (see WALL_WORDS) */
+.wall {
+  color: var(--color-bone);
+  background:
+    radial-gradient(ellipse 75% 34rem at 50% 0, rgba(255, 226, 180, 0.09), transparent),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.24), transparent 16rem),
+    var(--wall);
+}
+.wall[data-style="white_cube"] {
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.07), transparent 12rem),
+    var(--wall);
+}
+
 /* Soft dark halo behind text that can land on bright parts of the scene */
 .text-scrim {
   position: relative;
@@ -101,21 +144,29 @@ body {
   background: radial-gradient(closest-side, rgba(9, 9, 11, 0.72), rgba(9, 9, 11, 0.4) 60%, transparent);
 }
 
-/* Museum label small-caps utility */
+/* The one line set in capitals: a museum's own label over a room, a show or a plan */
 .museum-label {
   font-family: var(--font-body);
-  font-size: 0.6875rem;
-  letter-spacing: 0.42em;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--color-gilt);
-  font-weight: 400;
+  font-weight: 500;
 }
 
 .headline {
   font-family: var(--font-display);
-  font-weight: 400;
-  line-height: 1.02;
-  letter-spacing: -0.015em;
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -0.018em;
+  text-wrap-style: balance; /* not the text-wrap shorthand: it would undo whitespace-nowrap */
+}
+@layer components {
+  /* Cormorant is a fine face: below headline size it needs the weight to stay readable on the dark */
+  .font-display {
+    font-weight: 500;
+  }
 }
 
 /* Hairline rule with bronze fade */
@@ -124,67 +175,133 @@ body {
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(189, 145, 96, 0.55),
+    rgba(198, 154, 104, 0.55),
     transparent
   );
 }
 
-/* Buttons */
-.btn-primary {
+/* Buttons: one brass, one outlined */
+.btn-primary,
+.btn-ghost,
+.btn-danger {
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 1rem 2.4rem;
-  font-size: 0.75rem;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-  color: #0c0b09;
-  background: linear-gradient(135deg, #d9ba8c, #a8834f);
+  justify-content: center;
+  gap: 0.625rem;
+  padding: 0.875rem 1.75rem;
+  font-size: 0.9375rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  border: 1px solid transparent;
   border-radius: 999px;
   transition:
-    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 0.5s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.5s;
-  box-shadow: 0 0 0 0 rgba(189, 145, 96, 0);
+    background-color 0.25s,
+    border-color 0.25s,
+    color 0.25s,
+    transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btn-primary {
+  color: #14100a;
+  background: #d6b27f;
 }
 .btn-primary:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.06);
-  box-shadow: 0 12px 40px -8px rgba(189, 145, 96, 0.45);
+  background: #e6c999;
 }
-
+/* for what can't be undone */
+.btn-danger {
+  color: #1d0d07;
+  background: var(--color-ember);
+}
+.btn-danger:hover {
+  background: #eaa88f;
+}
 .btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem 2.4rem;
-  font-size: 0.75rem;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
   color: var(--color-bone);
-  border: 1px solid rgba(236, 231, 221, 0.22);
-  border-radius: 999px;
-  backdrop-filter: blur(6px);
-  transition:
-    border-color 0.5s,
-    background-color 0.5s,
-    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  border-color: rgba(236, 231, 221, 0.26);
 }
 .btn-ghost:hover {
-  border-color: rgba(189, 145, 96, 0.6);
-  background: rgba(189, 145, 96, 0.07);
-  transform: translateY(-2px);
+  border-color: rgba(236, 231, 221, 0.5);
+  background: rgba(236, 231, 221, 0.06);
+}
+.btn-primary:active,
+.btn-ghost:active,
+.btn-danger:active {
+  transform: scale(0.975);
+}
+.btn-primary:disabled,
+.btn-ghost:disabled,
+.btn-danger:disabled,
+.btn-primary[aria-disabled="true"],
+.btn-ghost[aria-disabled="true"] {
+  cursor: not-allowed;
 }
 
 /* Smaller buttons for toolbars and dialogs (studio) */
 .btn-compact {
-  padding: 0.75rem 1.6rem;
-  font-size: 0.6875rem;
+  padding: 0.5625rem 1.125rem;
+  font-size: 0.875rem;
+}
+
+/* Fields: a box to click into, not a line to find. 16 px on phones, or iOS zooms the page in. */
+@layer components {
+  .field {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.625rem 0.875rem;
+    font-size: 1rem;
+    line-height: 1.375rem;
+    color: var(--color-bone);
+    background-color: rgba(236, 231, 221, 0.05);
+    border: 1px solid rgba(236, 231, 221, 0.2);
+    border-radius: 0.375rem;
+    transition:
+      border-color 0.2s,
+      background-color 0.2s,
+      box-shadow 0.2s;
+  }
+  @media (min-width: 48rem) {
+    .field {
+      font-size: 0.9375rem;
+    }
+  }
+  .field::placeholder {
+    color: #7d786f;
+  }
+  .field:hover {
+    border-color: rgba(236, 231, 221, 0.34);
+  }
+  .field:focus {
+    outline: none;
+    border-color: var(--color-gilt);
+    background-color: rgba(236, 231, 221, 0.07);
+    box-shadow: 0 0 0 3px rgba(198, 154, 104, 0.22);
+  }
+  .field[aria-invalid="true"] {
+    border-color: var(--color-ember);
+  }
+  .field:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+  select.field {
+    cursor: pointer;
+    appearance: none;
+    padding-right: 2.25rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c69a68' stroke-width='1.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.875rem center;
+    background-size: 0.625rem;
+  }
+  select.field option {
+    color: var(--color-bone);
+    background: var(--color-plaque);
+  }
 }
 
 /* Keyboard focus, on every page: the gilt ring instead of the browser's own */
 .btn-primary:focus-visible,
 .btn-ghost:focus-visible,
+.btn-danger:focus-visible,
 .nav-link:focus-visible {
   outline: 2px solid var(--color-gilt);
   outline-offset: 4px;
@@ -196,50 +313,19 @@ body {
   transform: scaleX(1);
 }
 
-/* ——— the Studio: its small print a step up (12 px at least), for work done close up ——— */
-.studio .museum-label {
-  font-size: 0.75rem;
-  letter-spacing: 0.36em;
-}
-.studio .btn-compact {
-  font-size: 0.75rem;
-}
-
 /* ——— the landing page: larger type than the app's own screens, read at a distance over the museum ——— */
-.landing {
-  --header-h: 4rem;
-}
-@media (min-width: 48rem) {
-  .landing {
-    --header-h: 4.75rem;
-  }
-}
-.landing .museum-label {
-  font-size: 0.8125rem;
-  letter-spacing: 0.12em;
-  color: #d9b286;
-}
-@media (min-width: 48rem) {
-  .landing .museum-label {
-    letter-spacing: 0.2em;
-  }
-}
-.landing .headline {
-  text-wrap-style: balance; /* not the text-wrap shorthand: it would undo whitespace-nowrap */
-}
 .landing .btn-primary,
 .landing .btn-ghost {
-  font-size: 0.8125rem;
-  letter-spacing: 0.16em;
+  padding: 1rem 2rem;
+  font-size: 1rem;
 }
 .landing .btn-ghost {
-  background: rgba(9, 9, 11, 0.55);
-  border-color: rgba(236, 231, 221, 0.4);
-  backdrop-filter: none;
+  background: rgba(9, 9, 11, 0.6);
+  border-color: rgba(236, 231, 221, 0.42);
 }
 .landing .btn-ghost:hover {
-  border-color: var(--color-gilt);
-  background: rgba(9, 9, 11, 0.75);
+  border-color: var(--color-bone);
+  background: rgba(9, 9, 11, 0.8);
 }
 .landing-copy {
   font-size: 1rem;
@@ -259,8 +345,7 @@ body {
   .landing {
     --header-h: 3.25rem;
   }
-  .landing [data-panel] .museum-label,
-  .landing [data-panel] .gilt-rule {
+  .landing [data-panel] [data-label] {
     display: none;
   }
   .landing [data-panel] .headline {
@@ -273,8 +358,8 @@ body {
   }
   .landing [data-panel] .btn-primary,
   .landing [data-panel] .btn-ghost {
-    padding: 0.7rem 1.1rem;
-    letter-spacing: 0.08em;
+    padding: 0.625rem 1rem;
+    font-size: 0.875rem;
   }
 }
 
@@ -285,7 +370,7 @@ body {
   inset: calc(var(--header-h) * -1) 0 0;
   z-index: -1;
   pointer-events: none;
-  background: linear-gradient(0deg, rgba(9, 9, 11, 0.94) 0%, rgba(9, 9, 11, 0.86) 48%, rgba(9, 9, 11, 0) 78%);
+  background: linear-gradient(0deg, rgba(9, 9, 11, 0.94) 0%, rgba(9, 9, 11, 0.86) var(--words), rgba(9, 9, 11, 0) calc(var(--words) + 26%));
 }
 @media (min-width: 48rem) and (min-aspect-ratio: 6/5) {
   .wall-shade[data-side="left"] {
@@ -335,7 +420,7 @@ body {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, transparent, #bd9160);
+  background: linear-gradient(to bottom, transparent, var(--color-gilt));
   animation: scroll-drop 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 

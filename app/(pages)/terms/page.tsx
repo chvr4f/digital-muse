@@ -1,31 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import PlaceholderPage, { Actions, Lede } from "@/components/ui/PlaceholderPage";
+import SplitPage from "@/components/ui/SplitPage";
 
 export const metadata: Metadata = { title: "Terms of service" };
 
 // TODO: replace with the real terms of service before launch.
 export default function TermsPage() {
   return (
-    <PlaceholderPage
-      label="Terms of service"
-      title={
-        <>
-          The house rules
-          <br />
-          <span className="italic">are being written.</span>
-        </>
-      }
+    <SplitPage
+      title="The house rules are being written."
+      lede="Muse is still being built. Our full terms of service will hang here before the doors open to the public. Questions until then? A person will answer."
+      still="thinker"
     >
-      <Lede>
-        Muse is still being built. Our full terms of service will hang here before the doors open to the
-        public. Questions until then? A curator will answer.
-      </Lede>
-      <Actions>
-        <Link href="/contact" className="btn-ghost">
-          Talk to a Human Curator
+      <div className="flex flex-col gap-3 sm:flex-row">
+        <Link href="/contact" className="btn-primary">
+          Write to us
         </Link>
-      </Actions>
-    </PlaceholderPage>
+        <Link href="/privacy" className="btn-ghost">
+          Privacy
+        </Link>
+      </div>
+    </SplitPage>
   );
 }

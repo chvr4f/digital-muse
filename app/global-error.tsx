@@ -26,7 +26,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           textAlign: "center",
         }}
       >
-        <title>Something went wrong — Muse</title>
+        <title>Something went wrong · Muse</title>
         <h1 style={{ margin: 0, fontWeight: 400, fontSize: "clamp(2rem, 5vw, 3.2rem)" }}>The lights went out.</h1>
         <p role="alert" style={{ margin: 0, maxWidth: "28rem", lineHeight: 1.6, opacity: 0.8 }}>
           Something on our side failed. Trying again usually brings them back.

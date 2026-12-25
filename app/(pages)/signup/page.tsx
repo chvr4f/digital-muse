@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import PlaceholderPage from "@/components/ui/PlaceholderPage";
-import PlanFeatureName from "@/components/ui/PlanFeatureName";
 import SignupForm from "@/components/auth/SignupForm";
-import { PLANS, findPlan, parseBilling, signupHref } from "@/lib/plans";
+import Icon from "@/components/ui/Icon";
+import PlanFeatureName from "@/components/ui/PlanFeatureName";
+import SplitPage from "@/components/ui/SplitPage";
+import { FREE_TIER_LINE, PLANS, findPlan, parseBilling, signupHref } from "@/lib/plans";
 
 export const metadata: Metadata = { title: "Start your museum" };
 
@@ -19,17 +20,30 @@ export default async function SignupPage({
   const price = selected.price[billing];
 
   return (
-    <PlaceholderPage
-      label="Start your museum"
-      title={
-        <>
-          Open the doors
-          <br />
-          <span className="italic">to your work.</span>
-        </>
+    <SplitPage
+      title="Open the doors to your work."
+      still="muse"
+      aside={
+        <section aria-label={`What ${selected.tier} holds`} className="rounded-md border border-bone/14 bg-ink/85 p-6 md:p-7">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+            <h2 className="font-display text-2xl text-bone">{selected.tier}</h2>
+            <p className="text-ui text-ash">
+              <span className="font-display text-2xl text-gilt-bright lining-nums">{price.amount}</span> {price.cadence}
+            </p>
+          </div>
+          <p className="mt-2 text-copy text-ash">{selected.copy}</p>
+          <ul className="mt-5 grid gap-x-6 gap-y-2.5 border-t border-bone/12 pt-5 sm:grid-cols-2">
+            {selected.features.map((f) => (
+              <li key={f.name} className="flex items-start gap-2.5 text-ui text-bone">
+                <Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-gilt" />
+                <PlanFeatureName feature={f} />
+              </li>
+            ))}
+          </ul>
+        </section>
       }
     >
-      <nav aria-label="Plans" className="flex gap-2">
+      <nav aria-label="Plans" className="grid grid-cols-3 gap-1 rounded-full bg-bone/7 p-1">
         {PLANS.map((p) => {
           const active = p.slug === selected.slug;
           return (
@@ -39,8 +53,8 @@ export default async function SignupPage({
               replace
               scroll={false}
               aria-current={active ? "true" : undefined}
-              className={`rounded-full border px-5 py-2 text-[0.6875rem] uppercase tracking-[0.28em] transition-colors duration-300 ${
-                active ? "border-gilt/70 text-gilt" : "border-bone/15 text-bone/60 hover:border-bone/35 hover:text-bone"
+              className={`flex min-h-11 items-center justify-center rounded-full text-ui font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gilt lg:min-h-10 ${
+                active ? "bg-bone text-ink" : "text-ash hover:text-bone"
               }`}
             >
               {p.tier}
@@ -48,32 +62,12 @@ export default async function SignupPage({
           );
         })}
       </nav>
-
-      <div className="mt-10 grid w-full items-start gap-12 text-left md:grid-cols-2 md:gap-10">
-        <div className="w-full rounded-sm border border-gilt/40 bg-[#141210]/70 p-7 backdrop-blur-md">
-          <p className="text-[0.625rem] uppercase tracking-[0.35em] text-gilt">{selected.tier}</p>
-          <p className="font-display mt-4 text-5xl font-light text-bone">
-            {price.amount}
-            <span className="ml-2 align-middle font-sans text-sm text-bone/75">{price.cadence}</span>
-          </p>
-          <p className="mt-4 text-[0.9375rem] leading-relaxed text-bone/80">{selected.copy}</p>
-          <ul className="mt-6 space-y-2.5 border-t border-bone/10 pt-6">
-            {selected.features.map((f) => (
-              <li key={f.name} className="flex items-baseline gap-3 text-[0.9375rem] text-bone/85">
-                <span aria-hidden className="text-[0.5rem] text-gilt">◆</span>
-                <PlanFeatureName feature={f} />
-              </li>
-            ))}
-          </ul>
-          {selected.slug !== "resident" ? (
-            <p className="mt-6 border-t border-bone/10 pt-6 text-sm leading-relaxed text-bone/85">
-              {`You'll open on Resident while ${selected.tier} billing gets ready. We'll remember your choice and let you know the moment it opens.`}
-            </p>
-          ) : null}
-        </div>
-
-        <SignupForm plan={selected.slug} billing={billing} cta={selected.cta} />
-      </div>
-    </PlaceholderPage>
+      <p className="mb-7 mt-4 text-ui leading-relaxed text-ash">
+        {selected.slug === "resident"
+          ? FREE_TIER_LINE
+          : `You'll open on Resident while ${selected.tier} billing gets ready. We'll remember your choice and let you know the moment it opens.`}
+      </p>
+      <SignupForm plan={selected.slug} billing={billing} cta={selected.cta} />
+    </SplitPage>
   );
 }
