@@ -1,0 +1,65 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AI_PROVIDER: fake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Lint, types and unit tests
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+
+      - name: Start a local Supabase
+        env:
+          # Google sign-in isn't tested here, but the configuration asks for a client
+          SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID: not-used
+          SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET: not-used
+        run: |
+          npx -y supabase@latest start --exclude studio,edge-runtime,logflare,vector,supavisor
+          npx -y supabase@latest status -o json > status.json
+          node -e '
+            const s = require("./status.json");
+            const fs = require("fs");
+            fs.writeFileSync(".env.local", [
+              `NEXT_PUBLIC_SUPABASE_URL=${s.API_URL}`,
+              `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=${s.PUBLISHABLE_KEY}`,
+              `SUPABASE_SECRET_KEY=${s.SECRET_KEY}`,
+            ].join("\n") + "\n");
+            fs.unlinkSync("status.json");
+          '
+
+      - name: Database rules
+        run: npm run test:db
+
+      - name: Build
+        run: npm run build
+
+      - name: In a browser
+        run: |
+          npx playwright install --with-deps chromium
+          npm start > server.log 2>&1 &
+          npx -y wait-on@8 -t 60000 http://localhost:3000/robots.txt
+          npm run test:e2e || { cat server.log; exit 1; }
